@@ -15,7 +15,7 @@ public static class HostFactory
         var options = StartupOptions.Parse(args);
 
         // --demo, and --screenshot which implies it, must keep working after
-        // integration: the demo is how the window gets looked at without
+        // integration, because the demo is how the window gets looked at without
         // touching the port, Discord or the real settings.
         if (options.UsesDemoHost)
             return new DemoHost(startPhase: options.DemoPhase, tailscaleState: options.DemoTailscale);

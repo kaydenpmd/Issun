@@ -5,7 +5,7 @@ using System.Text;
 namespace Issun.Core.Platform;
 
 /// <param name="Started">False when the program could not be launched at all; see <see cref="StartError"/>.</param>
-/// <param name="ExitCode">Null when it never finished — not started, or killed at the timeout.</param>
+/// <param name="ExitCode">Null when it never finished, either not started or killed at the timeout.</param>
 /// <param name="StdOut">Everything written before it exited or was killed.</param>
 public sealed record ProcessResult(
     bool Started, int? ExitCode, string StdOut, string StdErr, bool TimedOut, string? StartError = null)
@@ -15,12 +15,12 @@ public sealed record ProcessResult(
     public static ProcessResult NotStarted(string error) => new(false, null, "", "", false, error);
 }
 
-/// <summary>Runs a console program to completion. The seam tests use to stand in for tailscale.exe.</summary>
+/// <summary>Runs a console program to completion. The seam tests use to replace tailscale.exe.</summary>
 public interface IProcessRunner
 {
     /// <summary>
-    /// Never throws for the program's own failures — not found, non-zero exit,
-    /// timeout — only <see cref="OperationCanceledException"/> when
+    /// Never throws for the program's own failures, meaning not found, non-zero exit,
+    /// or timeout. It throws only <see cref="OperationCanceledException"/> when
     /// <paramref name="ct"/> is cancelled.
     /// </summary>
     Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct);
@@ -49,7 +49,7 @@ public sealed class ProcessRunner : IProcessRunner
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             // Closed straight away below, so anything that stops to ask a
-            // question reads end-of-input and carries on or fails, instead of
+            // question reads end-of-input and continues or fails, instead of
             // waiting for an answer until the timeout.
             RedirectStandardInput = true,
             StandardOutputEncoding = Encoding.UTF8,
@@ -73,9 +73,9 @@ public sealed class ProcessRunner : IProcessRunner
         catch (IOException) { /* already gone; nothing was going to be read anyway */ }
 
         // Read by hand into buffers rather than ReadToEndAsync, so a process
-        // killed at the timeout still hands back what it printed before then.
+        // killed at the timeout still returns what it printed before then.
         // tailscale funnel prints the link that enables Funnel for the tailnet
-        // and then waits for someone to open it — that link is the whole answer.
+        // and then waits for someone to open it. That link is the whole answer.
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
         var pumps = Task.WhenAll(

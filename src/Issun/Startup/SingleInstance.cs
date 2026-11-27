@@ -5,12 +5,12 @@ using Issun.Core;
 namespace Issun.Startup;
 
 /// <summary>
-/// One Issun per signed-in user. Two copies would fight over the port and
+/// One Issun per signed-in user. Two copies would conflict over the port and
 /// both talk to Discord, the same failure the Ammy rename caused when the old
 /// app and the new one both pushed to the relay.
 ///
-/// A second launch — double-clicking the .exe while Issun sits in the tray,
-/// usually — sets a named event and exits; the first copy is waiting on that
+/// A second launch, usually from double-clicking the .exe while Issun is in the tray,
+/// sets a named event and exits; the first copy is waiting on that
 /// event and brings its window forward.
 /// </summary>
 public sealed class SingleInstance : IDisposable
@@ -40,7 +40,7 @@ public sealed class SingleInstance : IDisposable
     /// <summary>
     /// Asks a running Issun to quit, for installing over it or uninstalling
     /// it, and waits until it has. False when it is still running after
-    /// <paramref name="timeout"/>: builds from before the setup window don't
+    /// <paramref name="timeout"/>. Builds from before the setup window don't
     /// listen for this, and have to be quit from the tray.
     /// </summary>
     public static bool AskRunningToQuit(string scope, TimeSpan timeout)
@@ -78,7 +78,7 @@ public sealed class SingleInstance : IDisposable
     }
 
     /// <summary>
-    /// Becomes the one instance, or — when another already is — asks it to
+    /// Becomes the one instance, or, when another already is, asks it to
     /// show its window (unless <paramref name="signalExisting"/> is false) and
     /// returns null.
     /// </summary>
@@ -89,7 +89,7 @@ public sealed class SingleInstance : IDisposable
 
         // The event is created (or opened) before the mutex is tested, so a
         // second launch arriving while the first is still starting finds the
-        // event already there. It is auto-reset: a signal set before the first
+        // event already there. It is auto-reset. A signal set before the first
         // copy begins waiting stays set until it does.
         var showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, baseName + "-show");
         var mutex = new Mutex(initiallyOwned: true, baseName, out var createdNew);
@@ -100,7 +100,7 @@ public sealed class SingleInstance : IDisposable
         if (signalExisting)
         {
             // The launch the person just made is the foreground process, and
-            // Windows lets only the foreground process hand focus on. Without
+            // Windows lets only the foreground process pass focus on. Without
             // this the first copy's window would flash in the taskbar instead
             // of coming forward.
             AllowSetForegroundWindow(AsfwAny);
@@ -132,7 +132,7 @@ public sealed class SingleInstance : IDisposable
         }, null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
-    /// <summary>Idempotent: Quit and application exit both call it.</summary>
+    /// <summary>Idempotent, because Quit and application exit both call it.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -141,7 +141,7 @@ public sealed class SingleInstance : IDisposable
         _wait?.Unregister(null);
         _quitWait?.Unregister(null);
         try { _mutex.ReleaseMutex(); }
-        catch (ApplicationException) { /* not owned by this thread: closing the handle releases it */ }
+        catch (ApplicationException) { /* not owned by this thread. Closing the handle releases it */ }
         _mutex.Dispose();
         _showRequest.Dispose();
         _quitRequest.Dispose();

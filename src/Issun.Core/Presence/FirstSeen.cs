@@ -4,7 +4,7 @@ namespace Issun.Core.Presence;
 /// "Log this once per value", safe across threads. The activity is rebuilt
 /// every second against a reading the phone refreshes every thirty, so any
 /// line written from inside a build is written thirty times a heartbeat unless
-/// something remembers it already has been — relay.py 1.3.0 wrote 189
+/// something remembers it already has been. relay.py 1.3.0 wrote 189
 /// identical padding lines over one song before 1.3.1 added exactly this.
 ///
 /// Never trimmed, as relay.py's sets never were. Entries are one per distinct

@@ -24,7 +24,7 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Raised on the UI thread with text to append, or with Reload set when the
     /// view should replace its text with <see cref="LogText"/>. An event rather
-    /// than a bound property: rebinding 300 lines on every new one would make
+    /// than a bound property, because rebinding 300 lines on every new one would make
     /// the text box lose its scroll position and its selection.
     /// </summary>
     public event Action<string, bool>? LogUpdated;
@@ -35,7 +35,7 @@ public sealed partial class MainViewModel
     {
         _logFlush = new Coalescer(_dispatcher, TimeSpan.FromMilliseconds(200), "log refresh", FlushLog);
 
-        // Subscribe first, then take the snapshot: a line written in between
+        // Subscribe first, then take the snapshot. A line written in between
         // arrives both ways and LogTail drops the duplicate, where the other
         // order would lose it.
         Log.Written += OnLogWritten;

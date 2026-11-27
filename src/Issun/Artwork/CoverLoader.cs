@@ -6,8 +6,8 @@ namespace Issun.Artwork;
 
 /// <summary>
 /// Fetches cover art for the now-playing card, off the UI thread, and
-/// remembers it. A WinUI image belongs to the thread that made it, so this
-/// hands back the bytes, and the view model decodes them at the card's size.
+/// caches it. A WinUI image belongs to the thread that made it, so this
+/// returns the bytes, and the view model decodes them at the card's size.
 ///
 /// The URL is whatever Discord was given: an Apple CDN address from the
 /// store-ID lookup, or &lt;public base&gt;/art/&lt;hash&gt;.jpg for a JPEG the phone
@@ -15,7 +15,7 @@ namespace Issun.Artwork;
 /// the same URL every 30 s, so without a cache the window would re-download the
 /// same cover on every check-in.
 ///
-/// A failed cover is logged once and then left alone for a while: the card
+/// A failed cover is logged once and then left alone for a while. The card
 /// falls back to its placeholder, and retrying on every refresh would turn one
 /// unreachable image into a line in the log four times a second.
 /// </summary>
@@ -88,7 +88,7 @@ public sealed class CoverLoader
     private static async Task<byte[]?> ReadAsync(string url)
     {
         // Checked before Uri parsing, which refuses anything over 65,519
-        // characters — and a base64 cover is several times that.
+        // characters, and a base64 cover is several times that.
         if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             // Only the demo produces these; the real host never does.

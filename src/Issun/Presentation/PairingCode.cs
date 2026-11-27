@@ -4,18 +4,18 @@ using QRCoder;
 namespace Issun.Presentation;
 
 /// <summary>
-/// The QR code that hands a source its endpoint and key in one scan.
+/// The QR code that gives a source its endpoint and key in one scan.
 ///
 /// The payload is plain JSON, <c>{"endpoint": "...", "key": "..."}</c>, the
 /// two values the window shows under the same names, so any source can read
-/// it: Issun is a receiver for any source, and the code mustn't name one. It
+/// it. Issun is a receiver for any source, and the code mustn't name one. It
 /// is not a link. A link would have to name an app to open, and the phone's
 /// camera would offer to open a URL with the key in it.
 /// </summary>
 public static class PairingCode
 {
     /// <summary>
-    /// Either value may be left out (the owner, 12 Nov 2026): a code with only
+    /// Either value may be left out (the owner, 12 Nov 2026). A code with only
     /// the key, or only the endpoint, fills in just that field and leaves the
     /// source's other one as it was.
     /// </summary>
@@ -35,7 +35,7 @@ public static class PairingCode
     /// "inverted" kind the QR standard allows; whether Ammy's scanner reads
     /// them is for the phone to show.
     ///
-    /// Drawn here as pixels rather than as a PNG for WPF to decode: WinUI has
+    /// Drawn here as pixels rather than as a PNG for WPF to decode. WinUI has
     /// no blur effect, so the hidden code is blurred in these pixels
     /// (<see cref="Blur"/>) and the view shows whichever it needs.
     /// </summary>

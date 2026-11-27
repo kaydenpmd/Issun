@@ -3,28 +3,28 @@ using System.Globalization;
 namespace Issun.Core.Presence;
 
 /// <summary>
-/// relay.py's <c>Playhead</c>: holds <c>start</c> steady for the length of a
+/// relay.py's <c>Playhead</c>: keeps <c>start</c> steady for the length of a
 /// track.
 ///
 /// Discord renders the position as <c>now - start</c>, so <c>start</c> is an
 /// anchor, not a reading. Recomputing it on every build is what made the bar
-/// twitch before relay 1.2.0: the anchor moved, and the bar jumped with it.
+/// twitch before relay 1.2.0. The anchor moved, and the bar jumped with it.
 ///
-/// The anchor comes from the phone's <c>elapsed</c>, which can be stale —
+/// The anchor comes from the phone's <c>elapsed</c>, which can be stale.
 /// <c>currentPlaybackTime</c> is not updated eagerly for a backgrounded app.
-/// That staleness is one-sided: a late read makes the song look *earlier*
+/// That staleness is one-sided. A late read makes the song look *earlier*
 /// than it is and can never make it look later, so of two candidate anchors
 /// the smaller is the less stale one, and keeping the minimum converges on the
-/// truth instead of wandering around it. (In practice no staleness has been
+/// truth instead of varying around it. (In practice no staleness has been
 /// observed since the arrival-time fix, so that rule has never fired on the
-/// owner's phone. It is insurance, not evidence that staleness exists.)
+/// owner's phone. It is a precaution, not evidence that staleness exists.)
 ///
 /// Three cases break the rule and are handled explicitly:
 /// <list type="bullet">
-/// <item>A different track — nothing worth keeping.</item>
-/// <item>A seek — a deliberate jump either way, told apart from staleness by
+/// <item>A different track, so nothing is worth keeping.</item>
+/// <item>A seek, a deliberate jump either way, told apart from staleness by
 /// size (<see cref="Timing.PlayheadSeekTolerance"/>).</item>
-/// <item>The seconds just after a track change — <c>currentPlaybackTime</c> can
+/// <item>The seconds just after a track change, when <c>currentPlaybackTime</c> can
 /// still report the previous song, which reads as further along and would
 /// otherwise be locked in as a great anchor. Ammy's correction push 2.5 s
 /// later must be able to move it back, so inside
@@ -52,14 +52,14 @@ public sealed class Playhead
     /// <paramref name="observedAt"/>.
     ///
     /// relay.py named that parameter <c>now</c>, and passing the actual current
-    /// time is the single most expensive bug the project has had: the worker
+    /// time is the single most expensive bug the project has had. The worker
     /// builds once a second, the phone refreshes <c>elapsed</c> once every
     /// thirty, so for thirty builds the same frozen reading is in hand and
     /// <c>now - elapsed</c> slides the anchor forward one second per second. The
     /// bar fell behind for thirty seconds and snapped forward on the next push.
     /// The giveaway in relay.log was "[playhead] re-anchored +10.0s" repeating
-    /// with identical drift — a noisy sensor gives varying numbers; a constant
-    /// drift is a clock.
+    /// with identical drift. A noisy sensor gives varying numbers; a constant
+    /// drift comes from a clock.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The reading gives no finite anchor. relay.py stored a NaN anchor in that
@@ -118,7 +118,7 @@ public sealed class Playhead
     }
 
     /// <summary>
-    /// Playback stopped. A pause of unknown length invalidates the anchor —
+    /// Playback stopped. A pause of unknown length invalidates the anchor.
     /// Discord would otherwise keep ticking through it.
     /// </summary>
     public void Reset()

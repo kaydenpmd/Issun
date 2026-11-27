@@ -5,9 +5,9 @@ using Microsoft.Win32;
 namespace Issun.Core.Platform;
 
 /// <summary>
-/// Issun installs itself. A release is one .exe that lands wherever the browser
+/// Issun installs itself. A release is one .exe that ends up wherever the browser
 /// put it; the first time it runs from anywhere else, it copies itself to
-/// <c>%LOCALAPPDATA%\Programs\Issun\Issun.exe</c>, where per-user apps live on
+/// <c>%LOCALAPPDATA%\Programs\Issun\Issun.exe</c>, where per-user apps are installed on
 /// Windows, registers an entry in Settings › Apps so it can be uninstalled
 /// like anything else, and hands over to the copy. No installer, no admin.
 ///
@@ -18,12 +18,12 @@ namespace Issun.Core.Platform;
 /// ("Updating the installed copy"), rename first, because Windows lets a
 /// running .exe be renamed but not overwritten.
 ///
-/// The Run key and the Start menu entry need nothing from here: both already
+/// The Run key and the Start menu entry need nothing from here. Both already
 /// repoint themselves at whichever copy is running
 /// (<see cref="Autostart.RepairIfMoved"/>, <see cref="StartMenuShortcut.Ensure"/>).
 ///
 /// Local builds (build 0) never install, for the same reason they leave the
-/// Start menu alone: a bin folder is not somewhere to point the owner's setup.
+/// Start menu alone. A bin folder is not somewhere to point the owner's setup.
 /// </summary>
 public sealed class SelfInstall
 {
@@ -35,7 +35,7 @@ public sealed class SelfInstall
     private readonly string _uninstallKeyPath;
     private readonly bool _releaseBuild;
 
-    /// <param name="installDir">Where Issun lives once installed; null means <see cref="DefaultInstallDir"/>.</param>
+    /// <param name="installDir">Where Issun is installed; null means <see cref="DefaultInstallDir"/>.</param>
     /// <param name="exePath">The .exe that is running; null means this process's own.</param>
     /// <param name="uninstallKeyPath">Under HKEY_CURRENT_USER. Tests use a throwaway key.</param>
     /// <param name="releaseBuild">False for local builds, which never install.</param>
@@ -53,8 +53,8 @@ public sealed class SelfInstall
 
     /// <summary>
     /// <c>%LOCALAPPDATA%\Programs\Issun</c>, the folder the owner's copy has
-    /// lived in since 22 Sept 2026. Under ISSUN_HOME, inside it instead, so a
-    /// test copy never lands on the real one.
+    /// been in since 22 Sept 2026. Under ISSUN_HOME, inside it instead, so a
+    /// test copy never replaces the real one.
     /// </summary>
     public static string DefaultInstallDir =>
         Environment.GetEnvironmentVariable("ISSUN_HOME") is { Length: > 0 } home
@@ -128,9 +128,9 @@ public sealed class SelfInstall
     }
 
     /// <summary>
-    /// After a new .exe lands at the same path, so the taskbar and the Start
+    /// After a new .exe is put at the same path, so the taskbar and the Start
     /// menu show its icon rather than a cached one (<see cref="ShellIcons"/>).
-    /// Only for the real install: tests use a throwaway uninstall key, and
+    /// Only for the real install. Tests use a throwaway uninstall key, and
     /// must not touch the desktop's shell.
     /// </summary>
     private void RefreshShellIcons()
@@ -171,7 +171,7 @@ public sealed class SelfInstall
     /// <summary>
     /// The values Windows' Installed apps list reads. Microsoft documents them
     /// under "Uninstall Registry Key" (learn.microsoft.com, Windows Installer).
-    /// No Publisher: that is public text, and the owner's to write.
+    /// No Publisher. That is public text, and the owner's to write.
     /// </summary>
     internal void WriteUninstallEntry(string exe)
     {
@@ -191,7 +191,7 @@ public sealed class SelfInstall
     /// <summary>
     /// Everything the install added, except the person's settings, key, logs
     /// and history, which stay in %APPDATA% and %LOCALAPPDATA% so a reinstall
-    /// picks up where this left off. The .exe can't delete itself while it
+    /// uses them again. The .exe can't delete itself while it
     /// runs, so a hidden cmd removes the folder once this process has gone.
     /// </summary>
     public void Uninstall(IAutostart autostart, StartMenuShortcut shortcut)

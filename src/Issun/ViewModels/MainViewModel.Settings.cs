@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
         if (_formBase == current)
             return;
 
-        // Settings changed underneath the form — the setup window, a new key, the host
+        // Settings changed underneath the form, by the setup window, a new key, the host
         // filling something in. Reload unless the person is mid-edit, in which
         // case their edits stay and Apply lays them over whatever is current.
         var editing = _formBase is not null && SettingsForm.Differs(Fields(), _formBase);
@@ -185,9 +185,9 @@ public sealed partial class MainViewModel
             StartWithWindowsError = $"Couldn't change this: {ex.Message}";
         }
 
-        // Read back rather than trusting the click: what the checkbox shows is
+        // Read back rather than trusting the click, so what the checkbox shows is
         // what Windows will actually do at the next sign-in. A change that
-        // didn't take and didn't throw is exactly the kind of failure that
+        // didn't take and didn't throw is the kind of failure that
         // otherwise goes unnoticed until the morning Issun isn't running.
         if (await ReadStartWithWindowsAsync() is { } actual && actual != value && StartWithWindowsError is null)
         {
@@ -197,7 +197,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Reads it again: the setup window changes it through the host, and this
+    /// Reads it again, because the setup window changes it through the host, and this
     /// view model, made before setup ran, would otherwise go on showing the
     /// first reading, in the checkbox and the tray menu's tick both. Seen on
     /// 12 Nov 2026: setup's Yes, then an unticked Start with Windows in the

@@ -6,14 +6,14 @@ using System.Text.RegularExpressions;
 namespace Issun.Core.Artwork;
 
 /// <summary>
-/// The corner of Python's urllib.parse that relay.py's artwork code leaned on,
+/// The part of Python's urllib.parse that relay.py's artwork code used,
 /// reproduced exactly: urlencode (via quote_plus) for building iTunes request
-/// URLs, and the urlsplit → parse_qsl → urlencode → urlunsplit round trip in
+/// URLs, and the round trip through urlsplit, parse_qsl, urlencode and urlunsplit in
 /// <c>_album_url</c>.
 ///
-/// .NET's own helpers are close but not the same — Uri.EscapeDataString writes
+/// .NET's own helpers are close but not the same. Uri.EscapeDataString writes
 /// a space as %20 where quote_plus writes "+", and System.Uri normalises paths
-/// and hosts that urlsplit leaves alone — and "close" would make the album link
+/// and hosts that urlsplit leaves alone, so "close" would make the album link
 /// Discord shows differ from the one relay.py sent, for no reason anyone could
 /// see from the outside.
 /// </summary>
@@ -29,7 +29,7 @@ internal static class PyUrl
     /// space as "+", everything else as uppercase %XX.
     ///
     /// Python encodes strictly and raises on a lone surrogate; relay.py built
-    /// the search query outside its try block, so a title carrying one would
+    /// the search query outside its try block, so a title containing one would
     /// have escaped build_payload entirely. Here it becomes U+FFFD instead.
     /// </summary>
     public static string QuotePlus(string s)
@@ -75,7 +75,7 @@ internal static class PyUrl
     /// <summary>
     /// urllib.parse.unquote(s, errors="replace"). Percent escapes are decoded
     /// per run of ASCII characters, and each run's bytes as UTF-8 with
-    /// replacement — so a multi-byte sequence split by a raw non-ASCII
+    /// replacement, so a multi-byte sequence split by a raw non-ASCII
     /// character decodes as replacement characters, exactly as Python's does.
     /// Malformed escapes ("%zz", a trailing "%") are kept literally.
     /// </summary>
@@ -232,9 +232,9 @@ internal static class PyUrl
         if (netloc.Length == 0 || netloc.All(c => c < 0x80))
             return;
         // Characters like U+2100 (℀) expand to "a/c" under NFKC, which IDNA
-        // applies — so a netloc that looks harmless could smuggle a delimiter.
+        // applies, so a netloc that looks harmless could produce a delimiter.
         // .NET refuses to normalise a lone surrogate, which Python passes
-        // through unchanged; U+FFFD is equally inert under NFKC, so standing it
+        // through unchanged; U+FFFD is equally inert under NFKC, so substituting it
         // in keeps the check running on everything else in the netloc.
         var n = TitleMatch.ReplaceLoneSurrogates(
             netloc.Replace("@", "").Replace(":", "").Replace("#", "").Replace("?", ""));
@@ -282,8 +282,8 @@ internal static class PyUrl
         }
         // ipaddress.ip_address(): an IPv4 address is refused in brackets, and so
         // is anything that is neither. An optional %scope must be non-empty and
-        // contain no second "%". IPAddress.TryParse alone is too lenient — it
-        // reads "1" as 0.0.0.1 — so IPv4 is recognised by Python's own rules
+        // contain no second "%". IPAddress.TryParse alone is too lenient. It
+        // reads "1" as 0.0.0.1, so IPv4 is recognised by Python's own rules
         // and IPv6 must at least contain a colon.
         if (IsPythonIPv4(hostname))
             throw new FormatException("An IPv4 address cannot be in brackets");
@@ -295,7 +295,7 @@ internal static class PyUrl
             throw new FormatException($"'{hostname}' does not appear to be an IPv4 or IPv6 address");
     }
 
-    /// <summary>ipaddress.IPv4Address's parser: four dot-separated decimal octets, 0–255, no leading zeros.</summary>
+    /// <summary>ipaddress.IPv4Address's parser: four dot-separated decimal octets, 0 to 255, no leading zeros.</summary>
     private static bool IsPythonIPv4(string s)
     {
         var octets = s.Split('.');
@@ -315,13 +315,13 @@ internal static class PyUrl
     /// relay.py's <c>_album_url</c>: the album's own URL, with Apple's
     /// ?i=&lt;trackId&gt; removed.
     ///
-    /// collectionViewUrl comes back from the lookup carrying the track id, so
-    /// opening it lands on the album with the current song selected. That is
-    /// what the title line already does — details_url is trackViewUrl and
+    /// collectionViewUrl comes back from the lookup with the track id, so
+    /// opening it shows the album with the current song selected. That is
+    /// what the title line already does, because details_url is trackViewUrl and
     /// points at the song. The cover art should point at the album itself, or
-    /// the two links are the same link wearing different hats.
+    /// the two links open the same page.
     ///
-    /// Everything else in the query string is kept, though not byte for byte:
+    /// Everything else in the query string is kept, though not byte for byte.
     /// Python's parse-then-re-encode round trip normalises it (%20 and "+"
     /// both come back as "+", reserved characters come back percent-encoded, a
     /// bare "x" comes back as "x="). That normalisation is reproduced too, so

@@ -4,7 +4,7 @@ using System.Text;
 namespace Issun.Core.Presence;
 
 /// <summary>
-/// The handful of Python string behaviours relay.py's activity code leaned on
+/// The handful of Python string behaviours relay.py's activity code relied on
 /// without saying so. Each one decides either what Discord is sent or the
 /// exact text of a log line, and relay.log history has to stay greppable
 /// across the switch to Issun, so "close enough" .NET equivalents are not.
@@ -12,7 +12,7 @@ namespace Issun.Core.Presence;
 internal static class PyText
 {
     // str.isspace(): every code point Python 3.14 (Unicode 16.0) treats as
-    // whitespace, all of them in the BMP. Not char.IsWhiteSpace — that omits
+    // whitespace, all of them in the BMP. Not char.IsWhiteSpace, because that omits
     // U+001C..U+001F, which Python's strip() removes, so a title of "\x1c"
     // would be padded here and replaced by "Unknown" in relay.py.
     private static readonly char[] Spaces =
@@ -122,9 +122,9 @@ internal static class PyText
     ///
     /// Both runtimes round the double's exact binary value half to even, so
     /// .NET's standard "F" format already agrees with Python on the ties a drift
-    /// between two timestamps near 1.75e9 can land on: a 12.25 s seek is "12.2"
+    /// between two timestamps near 1.75e9 can produce: a 12.25 s seek is "12.2"
     /// in both (the parity data checks the ties). The obvious way to get the plus
-    /// sign, the custom format "+0.0;-0.0", does not agree — it rounds from 15
+    /// sign, the custom format "+0.0;-0.0", does not agree. It rounds from 15
     /// significant digits, half away from zero, and prints that seek as "+12.3".
     /// So the sign is added by hand, including Python's "-0.0".
     /// </summary>

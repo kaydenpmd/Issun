@@ -1,10 +1,10 @@
 namespace Issun.Core.Artwork;
 
 /// <summary>
-/// A dictionary that forgets its least recently used entries past a fixed
+/// A dictionary that drops its least recently used entries past a fixed
 /// size. relay.py's _artwork_cache, _links_cache and _unresolved_seen grew for
 /// as long as the process lived, which was tolerable for a script restarted
-/// with the PC; Issun sits in the tray for months. Forgetting an old entry
+/// with the PC; Issun runs in the tray for months. Dropping an old entry
 /// costs one repeat lookup if that track ever plays again.
 ///
 /// Not thread-safe: <see cref="ArtworkResolver"/> guards every use with its
@@ -30,7 +30,7 @@ internal sealed class BoundedMap<TKey, TValue>(int capacity) where TKey : notnul
         return false;
     }
 
-    /// <summary>Reads without counting as a use — for observers that shouldn't keep an entry alive.</summary>
+    /// <summary>Reads without counting as a use, for observers that shouldn't keep an entry alive.</summary>
     public bool Peek(TKey key, out TValue value)
     {
         if (_index.TryGetValue(key, out var node))
@@ -57,7 +57,7 @@ internal sealed class BoundedMap<TKey, TValue>(int capacity) where TKey : notnul
         }
     }
 
-    /// <summary>Adds <paramref name="key"/> if absent. True when it was added — "first time seen".</summary>
+    /// <summary>Adds <paramref name="key"/> if absent. True when it was added, meaning "first time seen".</summary>
     public bool Add(TKey key, TValue value)
     {
         if (TryGet(key, out _))

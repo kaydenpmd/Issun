@@ -4,7 +4,7 @@ namespace Issun.Core.Platform;
 
 /// <summary>
 /// The shared key Ammy sends as X-Relay-Key. Replaces the relay-era routine of
-/// generating one in PowerShell and writing it straight into .env — which
+/// generating one in PowerShell and writing it straight into .env. That routine
 /// existed so the value never passed through a chat or a screenshot. Issun
 /// generates its own and never logs it; only its length is ever printed.
 /// </summary>
@@ -16,7 +16,7 @@ public static class KeyGenerator
     /// <summary>
     /// Letters and digits only: every character is on a phone keyboard's first
     /// two layers, so the key can be typed into Ammy's Key field by hand if it
-    /// has to be. 62^32 is about 190 bits — punctuation would add nothing but typos.
+    /// has to be. 62^32 is about 190 bits. Punctuation would add nothing but typos.
     /// </summary>
     public const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 

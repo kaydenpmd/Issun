@@ -5,33 +5,33 @@ using System.Text.Json;
 namespace Issun.Core.Artwork;
 
 /// <summary>
-/// Cover art, catalog links and phone-uploaded JPEGs — relay.py's
+/// Cover art, catalog links and phone-uploaded JPEGs. relay.py's
 /// artwork_by_store_id, catalog_links, store_uploaded_artwork,
 /// existing_uploaded_artwork, artwork_url and the resolution order in
 /// build_payload.
 ///
 /// Resolution order, best first:
-///   1. catalog ID from the phone (store_id ← playbackStoreID) — exact, no guessing
-///   2. JPEG the phone uploaded with this push — exact, for tracks with no catalog ID
-///   3. JPEG uploaded earlier in this track — the phone sends it once, not per heartbeat
-///   4. fuzzy iTunes Search — best effort, and the source of most historical grief
+///   1. catalog ID from the phone (store_id from playbackStoreID), exact, no guessing
+///   2. JPEG the phone uploaded with this push, exact, for tracks with no catalog ID
+///   3. JPEG uploaded earlier in this track. The phone sends it once, not per heartbeat
+///   4. fuzzy iTunes Search, best effort, and the source of most past cover bugs
 ///
 /// For most of Ammy's life the phone sent neither the store ID nor the cover,
-/// so 1–3 were dead code and every track went through 4: tracks missing from
+/// so 1 to 3 were dead code and every track went through 4. Tracks missing from
 /// the search index got no cover, and others got confidently wrong ones (a Wiz
 /// Khalifa single matched to *Rolling Papers 2* at 0.48). With the ID present
 /// the fuzzy path never runs, so a "weak match" line in the log now means the
-/// phone didn't send a store ID for that track — a signal about the iOS side,
+/// phone didn't send a store ID for that track, a signal about the iOS side,
 /// not about Apple's index.
 ///
 /// Every answer is cached, negative ones included, so the presence worker can
 /// ask every second without refetching or re-logging; concurrent callers for
-/// the same key share one request. Every failure path logs: this project's
-/// recurring bug is a function that returns nothing on failure and says
+/// the same key share one request. Every failure path logs. This project's
+/// recurring bug is a function that returns nothing on failure and logs
 /// nothing, and an empty log that reads as "working".
 ///
 /// The "[art] UNRESOLVED …" summary line is not written here. relay.py wrote it
-/// in build_payload once every source had come up empty, and that half of
+/// in build_payload once every source had found nothing, and that half of
 /// build_payload is <see cref="IActivityBuilder"/>'s; writing it here too would
 /// print it twice.
 /// </summary>
@@ -41,11 +41,11 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(6);
 
     /// <summary>
-    /// How long a lookup that *failed* — as opposed to one that answered "no" —
-    /// is believed before it is tried again. relay.py cached failures for the
+    /// How long a lookup that *failed*, as opposed to one that answered "no",
+    /// is cached before it is tried again. relay.py cached failures for the
     /// life of the process, so one timeout or one iTunes rate-limit 403 at the
     /// start of a track cost that track its cover and its links until the relay
-    /// was restarted. Issun sits in the tray for months, which would make that
+    /// was restarted. Issun runs in the tray for months, which would make that
     /// "forever".
     /// </summary>
     public static readonly TimeSpan FailureRetry = TimeSpan.FromSeconds(60);
@@ -69,8 +69,8 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     // (CachedArtwork, CachedLinks) while the presence worker fills them.
     private readonly object _gate = new();
 
-    // _artwork_cache's "id:<store_id>" entries, together with _links_cache —
-    // both come out of the same lookup response, so they live in one entry.
+    // _artwork_cache's "id:<store_id>" entries, together with _links_cache.
+    // Both come out of the same lookup response, so they are stored in one entry.
     private readonly BoundedMap<string, IdLookup> _byId = new(CacheCapacity);
 
     // _artwork_cache's "<artist>|<title>|<album>" entries.
@@ -151,8 +151,8 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested || _lifetime.IsCancellationRequested)
         {
             // Shutting down, or the caller gave up waiting. Not a failure and not
-            // an answer. A lookup already under way carries on and is cached for
-            // the next caller: it belongs to the resolver, not to this call.
+            // an answer. A lookup already under way continues and is cached for
+            // the next caller. It belongs to the resolver, not to this call.
             return ArtworkResult.None;
         }
         catch (Exception ex)
@@ -164,7 +164,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// relay.py's <c>artwork_by_store_id</c>: (cover, album it came from), or
-    /// (null, "") — cached, negative answers included. Throws only
+    /// (null, ""). Cached, negative answers included. Throws only
     /// OperationCanceledException, when <paramref name="ct"/> is cancelled.
     /// </summary>
     internal async Task<(string? Url, string MatchedAlbum)> ArtworkByStoreIdAsync(string storeId, CancellationToken ct)
@@ -176,7 +176,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// relay.py's <c>artwork_url</c>: fuzzy iTunes Search, judged against
-    /// ART_MIN_SCORE as it stands now. (null, "") when nothing passes. Throws
+    /// ART_MIN_SCORE as it is now. (null, "") when nothing passes. Throws
     /// only OperationCanceledException, when <paramref name="ct"/> is cancelled.
     /// </summary>
     internal async Task<(string? Url, string MatchedAlbum)> ArtworkBySearchAsync(
@@ -217,7 +217,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// <summary>Abandons lookups in flight. The caches stay readable.</summary>
     public void Dispose()
     {
-        // _lifetime itself is left undisposed: a lookup finishing on another
+        // _lifetime itself is left undisposed. A lookup finishing on another
         // thread may still ask it whether it was cancelled, and a CTS with no
         // timer holds nothing that needs releasing.
         _lifetime.Cancel();
@@ -228,7 +228,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     private abstract class Lookup
     {
-        /// <summary>When a failed lookup may be retried; null for an answer, which stands.</summary>
+        /// <summary>When a failed lookup may be retried; null for an answer, which does not expire.</summary>
         public double? RetryAt { get; init; }
 
         public bool Stale(double now) => RetryAt is { } at && now >= at;
@@ -244,7 +244,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     }
 
     /// <summary>
-    /// The best search result and its confidence — not the accept/reject
+    /// The best search result and its confidence, not the accept/reject
     /// decision, which is taken against ART_MIN_SCORE at the moment of asking so
     /// a changed setting applies to tracks already looked up.
     /// </summary>
@@ -258,7 +258,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         /// The verdict last logged for this entry (guarded by _gate). relay.py
         /// logged once, at lookup time, because its threshold never changed while
         /// running; here it is logged once per verdict, so moving ART_MIN_SCORE
-        /// across a cached track's confidence says so once and not every second.
+        /// across a cached track's confidence is logged once and not every second.
         /// </summary>
         public bool? LoggedAccepted { get; set; }
     }
@@ -281,7 +281,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         }
 
         // The request belongs to the resolver, not to whichever caller happened
-        // to start it: one caller cancelling must not cancel it for the others,
+        // to start it. One caller cancelling must not cancel it for the others,
         // and its answer is worth caching either way.
         if (owner is not null)
             _ = CompleteAsync(owner, cache, inFlight, key, fetch);
@@ -316,12 +316,12 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// Exact lookup using the catalog ID the phone already knows. No fuzzy
-    /// matching, no threshold — either the ID resolves or it doesn't.
+    /// matching, no threshold. Either the ID resolves or it doesn't.
     ///
-    /// Links are taken only from here, never from fuzzy search: the search
-    /// results carry the same fields, but a near-miss cover is a cosmetic
-    /// annoyance while a link that opens the wrong song is a broken promise.
-    /// The same response carries both, so links cost no extra request.
+    /// Links are taken only from here, never from fuzzy search. The search
+    /// results have the same fields, but a near-miss cover is a cosmetic
+    /// annoyance while a link that opens the wrong song is broken.
+    /// The same response contains both, so links cost no extra request.
     /// </summary>
     private async Task<IdLookup> FetchByIdAsync(string storeId)
     {
@@ -357,8 +357,8 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
                 };
             }
 
-            // Resolved, but the catalog entry carries no cover. Distinct from
-            // "not in catalog" — links still work here.
+            // Resolved, but the catalog entry has no cover. Distinct from
+            // "not in catalog", because links still work here.
             Log.Write($"[art] store id {storeId} resolved but has no artwork");
             return new IdLookup { Links = NullIfEmpty(links), Explicit = isExplicit };
         }
@@ -401,8 +401,8 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// <summary>
     /// trackExplicitness as a flag. "explicit" is true; "cleaned" (the clean
     /// edit of an explicit song) and "notExplicit" are false. Anything else is
-    /// no answer, and says so in the log: every song Apple has returned here
-    /// carries one of those three words, so a missing field or a new word is
+    /// no answer, and is logged. Every song Apple has returned here
+    /// has one of those three words, so a missing field or a new word is
     /// the badge silently going away for every source that relies on this.
     /// Once per lookup, since the answer is cached. A missing field is logged
     /// only on an entry that says it is a song, the kind Apple defines the
@@ -431,13 +431,13 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// Persist cover art sent by the phone and return a URL Discord can fetch.
-    /// Used for tracks that aren't in the catalog at all — local files, iTunes
-    /// Match uploads — where no lookup can possibly succeed.
+    /// Used for tracks that aren't in the catalog at all, such as local files or iTunes
+    /// Match uploads, where no lookup can possibly succeed.
     ///
-    /// relay.py returned None without a word on every rejection here — no
-    /// PUBLIC_BASE, bad base64, too big, not a JPEG — which is exactly the
+    /// relay.py returned None without logging on every rejection here: no
+    /// PUBLIC_BASE, bad base64, too big, not a JPEG. That is exactly the
     /// silent-failure pattern that made artwork bugs expensive. Each now logs,
-    /// once per track: the push carrying the JPEG stays current for thirty
+    /// once per track. The push with the JPEG stays current for thirty
     /// seconds and this runs every one of them.
     /// </summary>
     private string? StoreUploaded(string key, string title, string artist, string b64)
@@ -479,8 +479,8 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// is no usable URL.
     ///
     /// Unlike relay.py, the JPEG has already been saved by the time this is
-    /// asked: Issun learns its public address from Tailscale, possibly after
-    /// the one push that carried the cover, and saving first means the cover
+    /// asked. Issun learns its public address from Tailscale, possibly after
+    /// the one push with the cover, and saving first means the cover
     /// appears as soon as the address is known instead of never.
     /// </summary>
     private string? PublicUrl(string name, string key, string title, string artist)
@@ -500,7 +500,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// Public iTunes Search lookup, ranked. Takes the best candidate rather
-    /// than demanding a close match — a near-miss cover beats a blank one,
+    /// than demanding a close match. A near-miss cover is better than a blank one,
     /// since the song and artist are shown as text regardless.
     /// </summary>
     private async Task<SearchLookup> FetchSearchAsync(string title, string artist, string album)
@@ -519,15 +519,15 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
             {
                 // Zero usable results. Without this line the lookup returns
                 // nothing having printed nothing, which reads as success and
-                // hides the real cause: the track isn't in the iTunes Store
+                // hides the real cause. The track isn't in the iTunes Store
                 // search index at all.
                 Log.Write($"[art] no catalog results: {term}");
                 return new SearchLookup();
             }
 
-            // Rank with the album included, but score the winner both ways —
+            // Rank with the album included, but score the best candidate both ways, because
             // library and catalog album strings differ often enough that the
-            // album shouldn't be able to veto an otherwise obvious match.
+            // album shouldn't be able to prevent an otherwise obvious match.
             // Strictly greater: Python's max() keeps the first of equal scores.
             var best = results[0];
             var bestScore = Score(best, title, artist, album);
@@ -559,7 +559,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
 
     /// <summary>
     /// ART_MIN_SCORE applied to a search result, read per call. Deliberately low
-    /// (0.35): a near-miss cover still beats a blank one, and the floor only
+    /// (0.35): a near-miss cover is still better than a blank one, and the floor only
     /// exists to catch tracks that aren't in the catalog, where every result is
     /// unrelated and showing one would be actively misleading.
     /// </summary>
@@ -652,7 +652,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         _ => false,
     };
 
-    /// <summary>A non-empty string property, or null — Python's <c>entry.get(name) or ""</c> tested for truth.</summary>
+    /// <summary>A non-empty string property, or null. Python's <c>entry.get(name) or ""</c> tested for truth.</summary>
     private static string? Text(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             && value.GetString() is { Length: > 0 } text

@@ -7,10 +7,10 @@ namespace Issun.Core.Server;
 /// <summary>
 /// Kestrel's own warnings and errors, into Issun's log as "[http] …" lines.
 ///
-/// Issun is a WinExe: there is no console, so ASP.NET's default console logger
-/// would write into nothing — the same trap as relay.py under pythonw.exe,
+/// Issun is a WinExe. There is no console, so ASP.NET's default console logger
+/// would write into nothing, the same trap as relay.py under pythonw.exe,
 /// where sys.stdout was None until _ensure_output() pointed it at relay.log.
-/// Information and below are dropped; Kestrel narrates every connection there.
+/// Information and below are dropped; Kestrel logs every connection there.
 /// </summary>
 internal sealed class HttpLogProvider : ILoggerProvider
 {
@@ -45,7 +45,7 @@ internal sealed class HttpLogProvider : ILoggerProvider
 
 /// <summary>
 /// Replaces the generic host's ConsoleLifetime, which hooks Ctrl+C and
-/// AppDomain.ProcessExit. The server lives inside a desktop app that decides
+/// AppDomain.ProcessExit. The server runs inside a desktop app that decides
 /// for itself when to stop; under ConsoleLifetime a window closing without
 /// disposing the server first would have its process exit held open for the
 /// host's whole shutdown timeout.

@@ -10,7 +10,7 @@ public static class Timing
     public const double GapThreshold = 90.0;
 
     /// <summary>
-    /// IDLE_TIMEOUT: clear presence if the phone stops reporting — covers
+    /// IDLE_TIMEOUT: clear presence if the phone stops reporting, which covers
     /// force-quit and the app being evicted in the background.
     /// </summary>
     public const double IdleTimeout = 90.0;
@@ -30,8 +30,8 @@ public static class Timing
     /// <summary>
     /// PLAYHEAD_SETTLE_WINDOW: grace period after a track change during which any
     /// reading is accepted. currentPlaybackTime can still report the previous
-    /// song for a second or two, and Ammy fires a correction push 2.5 s in —
-    /// that correction has to be able to move the anchor backwards.
+    /// song for a second or two, and Ammy fires a correction push 2.5 s in.
+    /// That correction has to be able to move the anchor backwards.
     /// </summary>
     public const double PlayheadSettleWindow = 6.0;
 }

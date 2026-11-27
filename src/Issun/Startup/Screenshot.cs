@@ -22,16 +22,16 @@ namespace Issun.Startup;
 /// the machine, so nothing may appear on the desktop, take focus or show in
 /// the taskbar.
 ///
-/// WPF could render a control with no window at all. WinUI can't: a page in
+/// WPF could render a control with no window at all. WinUI can't. A page in
 /// no window never loads (the winui3-spike's report, question 3). So the page
 /// goes in a real window that is a tool window (no taskbar button), never
 /// activated, and cloaked, which keeps the compositor from ever putting it on
-/// screen. Keep a reference to that window until the render is done: one
+/// screen. Keep a reference to that window until the render is done, because one
 /// nothing refers to is collected and closes mid-render, and the process
 /// exits with 0 having written nothing.
 ///
 /// The whole scrollable content is rendered, top to bottom, at the default
-/// window width: a picture of every section is more use than a picture of the
+/// window width. A picture of every section is more use than a picture of the
 /// first screenful. Mica can't be rendered, so the page gets the theme's
 /// solid base colour, which is what Windows shows where Mica is off.
 /// </summary>
@@ -47,7 +47,7 @@ public static class Screenshot
         Window? window = null;
         try
         {
-            // A disconnected session renders, but wrongly: on 12 Nov 2026,
+            // A disconnected session renders, but wrongly. On 12 Nov 2026,
             // with the owner's session disconnected (a 1080 x 2272 virtual
             // display), the main window came out at twice the size with
             // checkboxes and section arrows drawn in states they weren't in.
@@ -107,7 +107,7 @@ public static class Screenshot
             // Scrolled through to the bottom, as a person would. Lists that
             // build only what's in view, the SettingsExpanders' contents among
             // them, drew nothing below the window (seen 12 Nov 2026), and the
-            // window can't be made as tall as the page: Windows held it to the
+            // window can't be made as tall as the page. Windows limited it to the
             // screen's height. RenderAsync draws the whole page whatever the
             // scroll position.
             for (var offset = 0.0; ; offset += scroller.ViewportHeight * 0.75)
@@ -153,7 +153,7 @@ public static class Screenshot
             if (rtb.PixelHeight >= 4096 || rtb.PixelWidth >= 4096)
                 throw new InvalidOperationException($"the render reached RenderTargetBitmap's 4096 px limit ({rtb.PixelWidth}x{rtb.PixelHeight}) and would be cut off");
 
-            // A locked or disconnected session renders nothing: every pixel
+            // A locked or disconnected session renders nothing. Every pixel
             // comes back transparent, and a blank PNG would pass for a picture
             // of the window. Seen 12 Nov 2026 with the PC at its lock screen.
             var drawn = false;
@@ -239,7 +239,7 @@ public static class Screenshot
     }
 
     /// <summary>
-    /// Beside the PNG, where every visible piece of text sits in it, in the
+    /// Beside the PNG, where every visible piece of text is in it, in the
     /// PNG's pixels: <c>[{"text": "...", "x": .., "y": .., "w": .., "h": ..}]</c>.
     /// For pages that put a field over each piece of text so the owner can
     /// write the wording (their rule since 12 Nov 2026: the words are theirs).

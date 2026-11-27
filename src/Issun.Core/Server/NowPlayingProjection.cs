@@ -3,13 +3,13 @@ namespace Issun.Core.Server;
 /// <summary>
 /// relay.py's <c>public_state()</c>: the current track, shaped for GET /now-playing.
 ///
-/// A projection, not the raw push. The push carries <c>artwork_b64</c> (~80 KB
+/// A projection, not the raw push. The push includes <c>artwork_b64</c> (~80 KB
 /// of base64) and the whole <c>diag</c> block, and neither belongs in a
 /// response that may be served publicly. Add fields here deliberately.
 ///
 /// Nothing in here performs a lookup. A GET must never trigger an outbound
 /// iTunes request, or a public endpoint becomes a way for a stranger to make
-/// this machine issue traffic — so artwork, links and explicitness come only
+/// this machine issue traffic. So artwork, links and explicitness come only
 /// from <see cref="IArtworkResolver.CachedArtwork"/>,
 /// <see cref="IArtworkResolver.CachedLinks"/> and
 /// <see cref="IArtworkResolver.CachedExplicit"/>, or are omitted.
@@ -38,8 +38,8 @@ internal static class NowPlayingProjection
         if (track.Artist is { Length: > 0 } artist) json.Add("artist", artist);
         if (track.Album is { Length: > 0 } album) json.Add("album", album);
 
-        // round(x, 1), with Python's rounding — see PyJson.Round. A non-finite
-        // value is left out: Python would have written a bare Infinity or NaN,
+        // round(x, 1), with Python's rounding. See PyJson.Round. A non-finite
+        // value is left out, because Python would have written a bare Infinity or NaN,
         // which JSON.parse in the browsers this route exists for rejects.
         if (track.Duration is { } duration && double.IsFinite(duration))
             json.AddNumber("duration", PyJson.Round(duration, 1));
@@ -55,7 +55,7 @@ internal static class NowPlayingProjection
 
             if (artwork.CachedLinks(storeId) is { } links)
             {
-                // Only the links the lookup actually returned, in relay.py's
+                // Only the links the lookup returned, in relay.py's
                 // order, and the whole object omitted when none were.
                 var linkJson = new PyJsonObject();
                 if (links.Song is { Length: > 0 } song) linkJson.Add("song", song);
@@ -67,7 +67,7 @@ internal static class NowPlayingProjection
         }
 
         // Issun's own, not relay.py's, so it goes last and relay.py's keys keep
-        // their order. Only when true: the window's badge, for a web page.
+        // their order. Only when true. It is the window's badge, for a web page.
         if (TrackText.Explicit(track, artwork))
             json.Add("explicit", true);
 

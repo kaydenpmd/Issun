@@ -4,7 +4,7 @@ namespace Issun.ViewModels;
 
 // Connect your source: the same cards, on the same view model, as the setup
 // window's page (PairingViewModel), and the Set up again row. Ammy's field is
-// called Endpoint rather than Relay on purpose (the app doesn't care what
+// called Endpoint rather than Relay on purpose (the app works with whatever
 // receives its pushes), so this window uses the same word.
 public sealed partial class MainViewModel
 {

@@ -13,17 +13,17 @@ internal static class TitleMatch
     /// Fold case, strip bracketed qualifiers like (feat. X) / [Remix] and
     /// punctuation, so "Song (Remastered 2011)" and "Song" compare closely.
     ///
-    /// Also drops release-type suffixes: Apple Music's library metadata says
+    /// Also drops release-type suffixes. Apple Music's library metadata says
     /// "Album" where the catalog says "Album - Single", and that difference
-    /// alone used to sink an otherwise perfect match.
+    /// alone used to prevent an otherwise perfect match.
     ///
     /// relay.py did this with four Python regexes. They are hand-ported below
     /// rather than handed to .NET's Regex, because the two engines disagree on
-    /// exactly the characters that turn up in song titles: Python's \w is
-    /// str.isalnum() plus "_", so it excludes combining marks — which NFKD has
-    /// just split off every accented letter — while .NET's \w includes them.
+    /// exactly the characters that turn up in song titles. Python's \w is
+    /// str.isalnum() plus "_", so it excludes combining marks, which NFKD has
+    /// just split off every accented letter, while .NET's \w includes them.
     /// "with" followed by an accent is a word boundary to Python and not to
-    /// .NET. Python's \s also includes U+001C–U+001F, and it walks code points
+    /// .NET. Python's \s also includes U+001C to U+001F, and it walks code points
     /// where .NET walks UTF-16 units. Each disagreement changes whether a
     /// "feat."/"with" tail is cut, and therefore the score.
     /// </summary>
@@ -59,7 +59,7 @@ internal static class TitleMatch
     public static double Similarity(string? a, string? b) => SequenceMatcher.Ratio(Normalize(a), Normalize(b));
 
     /// <summary>
-    /// Album is weighted heavily because the artwork *is* the album cover — the
+    /// Album is weighted heavily because the artwork *is* the album cover. The
     /// right song off the wrong release still gives you the wrong image.
     /// The arithmetic is written in relay.py's order so the doubles come out
     /// bit-identical, not merely close.
@@ -79,16 +79,16 @@ internal static class TitleMatch
 
     private static int[] NfkdLower(string text)
     {
-        // .NET refuses to normalize a string holding a lone surrogate, which a
-        // Python str (and a JSON "\ud800" escape) can carry. U+FFFD behaves
-        // identically to a lone surrogate in everything below — neither is
-        // alphanumeric, whitespace, or any character the patterns name — so
+        // .NET refuses to normalize a string containing a lone surrogate, which a
+        // Python str (and a JSON "\ud800" escape) can represent. U+FFFD behaves
+        // identically to a lone surrogate in everything below. Neither is
+        // alphanumeric, whitespace, or any character the patterns name, so
         // substituting it changes nothing but whether this throws.
         var decomposed = ReplaceLoneSurrogates(text).Normalize(NormalizationForm.FormKD);
         var cps = SequenceMatcher.CodePoints(decomposed);
 
         // Only ASCII is lowered. After NFKD this is exactly equivalent to
-        // Python's full str.lower() for every purpose here: the only characters
+        // Python's full str.lower() for every purpose here. The only characters
         // whose lowercase is ASCII without being ASCII already (KELVIN SIGN,
         // LATIN CAPITAL I WITH DOT ABOVE) have been decomposed to ASCII by NFKD,
         // and lowering a non-ASCII letter yields another non-ASCII letter,
@@ -148,7 +148,7 @@ internal static class TitleMatch
         return output.ToArray();
     }
 
-    /// <summary>The first <paramref name="close"/> at or after <paramref name="from"/>, or -1 if a newline comes first — Python's "." stops at "\n".</summary>
+    /// <summary>The first <paramref name="close"/> at or after <paramref name="from"/>, or -1 if a newline comes first. Python's "." stops at "\n".</summary>
     private static int FindClose(int[] t, int from, int close)
     {
         for (var k = from; k < t.Length; k++)
@@ -190,9 +190,9 @@ internal static class TitleMatch
 
     /// <summary>
     /// Where a match starting at <paramref name="p"/> ends, or -1. Neither \s*
-    /// can usefully backtrack — giving whitespace back only puts whitespace
-    /// where a dash or a letter is required — so greedy scanning is exact.
-    /// Which alternative matched doesn't matter: ".*" runs to the end of the
+    /// can usefully backtrack. Giving whitespace back only puts whitespace
+    /// where a dash or a letter is required, so greedy scanning is exact.
+    /// Which alternative matched doesn't matter, because ".*" runs to the end of the
     /// line whichever it was.
     /// </summary>
     private static int MatchReleaseSuffix(int[] t, int p)
@@ -278,8 +278,8 @@ internal static class TitleMatch
 
     /// <summary>
     /// Python's \w for str patterns: str.isalnum() or "_". isalnum is every
-    /// Letter category plus every Number category (Nd, Nl, No) — the CJK
-    /// ideographs that carry a numeric value are letters (Lo) already. Marks
+    /// Letter category plus every Number category (Nd, Nl, No). The CJK
+    /// ideographs that have a numeric value are letters (Lo) already. Marks
     /// (Mn, Mc, Me) are not word characters, unlike .NET's \w.
     /// </summary>
     internal static bool IsWord(int cp)
@@ -301,8 +301,8 @@ internal static class TitleMatch
 
     /// <summary>
     /// Python's \s for str patterns, which is str.isspace(): bidi class WS, B
-    /// or S, or category Zs. Listed explicitly because it is not .NET's \s —
-    /// U+001C–U+001F are Python whitespace and .NET's \s omits them.
+    /// or S, or category Zs. Listed explicitly because it is not .NET's \s.
+    /// U+001C to U+001F are Python whitespace and .NET's \s omits them.
     /// </summary>
     internal static bool IsSpace(int cp) => cp switch
     {

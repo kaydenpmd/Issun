@@ -9,7 +9,7 @@ internal readonly record struct Color(byte R, byte G, byte B)
 }
 
 /// <summary>
-/// Made-up album covers for the demo, drawn in code and handed over as data
+/// Made-up album covers for the demo, drawn in code and returned as data
 /// URLs, so --demo shows artwork without fetching anything from anywhere and
 /// without shipping images that look like real releases.
 /// </summary>

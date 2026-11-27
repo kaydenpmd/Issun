@@ -11,14 +11,14 @@ namespace Issun.ViewModels;
 /// <summary>
 /// Everything the window and the tray show, read from <see cref="IIssunHost"/>.
 ///
-/// Threading: the host raises Changed from whatever thread noticed the change —
+/// Threading: the host raises Changed from whatever thread noticed the change, such as
 /// Kestrel's, the presence worker's, a timer's. That signal is only ever used to
 /// schedule a refresh on the dispatcher, coalesced to at most four a second, and
 /// the refresh reads the host's immutable snapshot there. Nothing the host
-/// might block on is called on the UI thread: file reads, the registry and the
+/// might block on is called on the UI thread. File reads, the registry and the
 /// host's async operations all go through Task.Run or are awaited.
 ///
-/// This class is split by section: this file is the now-playing card, the
+/// This class is split by section. This file is the now-playing card, the
 /// status rows and the tray tooltip; the other parts are MainViewModel.Pairing,
 /// .Settings and .Diagnostics.
 /// </summary>
@@ -200,7 +200,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
     private void UpdateCover(HostSnapshot s)
     {
-        // A cover belongs to a track: once the phone stops playing, the last
+        // A cover belongs to a track, so once the phone stops playing, the last
         // one must not linger on a card that says "Not playing".
         var url = s.Track is not null && s.ArtworkUrl is { Length: > 0 } art
             ? CoverUrl.ForWindow(art, s.PublicBase, s.Server.Port)
@@ -233,7 +233,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // Decoded to exactly the pixels it's drawn at, the card's size times
         // the screen's scale, so it is drawn one to one. WinUI's compositor
         // shrinks a bigger bitmap with a plain bilinear filter, which turns
-        // blocky past about 2x: the fixed 256 px this used to decode to was
+        // blocky past about 2x. The fixed 256 px this used to decode to was
         // drawn at 87 px at 150%, and the owner saw "it looks blocky" (14 Nov
         // 2026). The WPF build decoded 256 for a 112 epx cover (168 px), too
         // little a shrink to show. The shrink is Quick Settings' own, an area

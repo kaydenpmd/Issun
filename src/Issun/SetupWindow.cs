@@ -8,7 +8,7 @@ namespace Issun;
 /// <summary>
 /// The setup window. Opens by itself on a first run, and from the main
 /// window's Setup row after that. Closing it, by Cancel, Finish, Escape or the
-/// title bar, leaves everything it already applied in place: every page
+/// title bar, leaves everything it already applied in place. Every page
 /// applies as it goes, so there is nothing to roll back.
 /// </summary>
 public sealed class SetupWindow : Window

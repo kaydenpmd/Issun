@@ -5,15 +5,15 @@ namespace Issun.Core.Artwork;
 ///
 /// relay.py ranked iTunes Search results with <c>SequenceMatcher.ratio()</c>,
 /// and ART_MIN_SCORE (0.35) and the 0.6 "weak match" line are thresholds on
-/// that exact number. An approximation — Levenshtein, or Ratcliff/Obershelp
-/// without CPython's tie-breaking — would move scores near a threshold to the
+/// that exact number. An approximation, such as Levenshtein, or Ratcliff/Obershelp
+/// without CPython's tie-breaking, would move scores near a threshold to the
 /// other side of it, and a cover that relay.py accepted would silently vanish.
 /// So this reproduces CPython's algorithm, including the parts that look like
-/// details: which of several equally long matches wins (earliest in a, then
+/// details: which of several equally long matches is chosen (earliest in a, then
 /// earliest in b), and the "autojunk" rule that ignores popular elements of b
 /// once b reaches 200 elements.
 ///
-/// Elements are Unicode code points, as they are in a Python str — a surrogate
+/// Elements are Unicode code points, as they are in a Python str, so a surrogate
 /// pair is one element, not two.
 /// </summary>
 internal sealed class SequenceMatcher
@@ -22,8 +22,8 @@ internal sealed class SequenceMatcher
     private readonly int[] _b;
 
     // difflib's b2j: for each element of b, the ascending indices where it
-    // occurs. Popular elements are removed from here but are *not* junk —
-    // bjunk stays empty with isjunk=None — so the extension loops in
+    // occurs. Popular elements are removed from here but are *not* junk.
+    // bjunk stays empty with isjunk=None, so the extension loops in
     // FindLongestMatch still grow a match across them. Porting that
     // distinction wrongly changes ratios for long strings only, which is where
     // nobody would think to look.
@@ -94,8 +94,8 @@ internal sealed class SequenceMatcher
         }
 
         // Extend across elements b2j doesn't index (the popular ones). With
-        // isjunk=None nothing is junk, so difflib's second pair of loops — the
-        // ones that extend across junk — can never run and are omitted.
+        // isjunk=None nothing is junk, so difflib's second pair of loops, the
+        // ones that extend across junk, can never run and are omitted.
         while (besti > alo && bestj > blo && _a[besti - 1] == _b[bestj - 1])
         {
             besti--;

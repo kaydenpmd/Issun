@@ -1,12 +1,12 @@
 namespace Issun.Core;
 
 /// <summary>
-/// Where Issun keeps things. Never beside the .exe: a single-file download
-/// lives wherever the browser put it, and moving it must not lose settings.
+/// Where Issun keeps things. Never beside the .exe. A single-file download
+/// ends up wherever the browser put it, and moving it must not lose settings.
 ///
 /// Settings roam with the profile (%APPDATA%\Issun). Logs, the uptime log and
 /// the uploaded-artwork cache are machine-local (%LOCALAPPDATA%\Issun).
-/// Setting ISSUN_HOME puts both under that one folder instead — for tests, and
+/// Setting ISSUN_HOME puts both under that one folder instead, for tests, and
 /// for running a second copy without touching the real one.
 /// </summary>
 public static class Paths

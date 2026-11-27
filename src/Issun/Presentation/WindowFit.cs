@@ -14,10 +14,10 @@ namespace Issun.Presentation;
 /// What every Issun window gets: the icon, Mica, a size in view pixels with a
 /// minimum, centred on its screen, and shrunk to fit a screen too small for it.
 ///
-/// The shrinking is from the WPF build: the main window asks for 820 tall,
+/// The shrinking is from the WPF build. The main window asks for 820 tall,
 /// and on a screen with less room than that (a 1366 x 768 laptop has about
-/// 728 above the taskbar) it was centred anyway, so its title bar sat above
-/// the top edge where it couldn't be dragged: seen in Windows Sandbox on
+/// 728 above the taskbar) it was centred anyway, so its title bar was above
+/// the top edge where it couldn't be dragged. Seen in Windows Sandbox on
 /// 12 Nov 2026, 820 tall in a 775 work area, top at -23.
 /// </summary>
 public static class WindowFit
@@ -25,7 +25,7 @@ public static class WindowFit
     public static void Prepare(Window window, string title, double width, double height, double minWidth, double minHeight, string name)
     {
         window.Title = title;
-        // No background in the views: Mica shows through, and the cards are
+        // No background in the views, so Mica shows through, and the cards are
         // drawn as layers over it, as in Windows 11 Settings.
         window.SystemBackdrop = new MicaBackdrop();
         var hwnd = WindowNative.GetWindowHandle(window);

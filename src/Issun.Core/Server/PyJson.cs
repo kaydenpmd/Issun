@@ -12,7 +12,7 @@ namespace Issun.Core.Server;
 /// GET /now-playing is read by web pages and overlays that were written against
 /// relay.py. Matching its output byte for byte means nothing downstream can
 /// notice the switch, and it lets the tests compare against what relay.py
-/// actually produced rather than against a description of it.
+/// produced rather than against a description of it.
 /// </summary>
 internal sealed class PyJsonObject
 {
@@ -60,7 +60,7 @@ internal static class PyJson
     /// <summary>
     /// A JSON string as json.dumps writes it with ensure_ascii=True: anything
     /// outside printable ASCII becomes \uXXXX, lowercase hex, with characters
-    /// beyond the BMP written as their UTF-16 surrogate pair — which is exactly
+    /// beyond the BMP written as their UTF-16 surrogate pair, which is exactly
     /// what a C# string already holds, so iterating chars gives the same output.
     /// Unlike System.Text.Json's default encoder, &lt; &gt; &amp; and ' are left alone.
     /// </summary>
@@ -145,7 +145,7 @@ internal static class PyJson
     }
 
     /// <summary>
-    /// Python's <c>round(x, ndigits)</c>. Not Math.Round: Python rounds the
+    /// Python's <c>round(x, ndigits)</c>. Not Math.Round, because Python rounds the
     /// double's exact binary value, half to even, so round(0.35, 1) is 0.3
     /// (0.35 is really 0.34999…) and round(0.25, 1) is 0.2 (an exact tie).
     /// Math.Round scales by ten first, and 0.35 × 10 rounds up to exactly 3.5 in

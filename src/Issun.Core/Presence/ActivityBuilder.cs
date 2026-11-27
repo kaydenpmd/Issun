@@ -16,8 +16,8 @@ public sealed class ActivityBuilder : IActivityBuilder
 {
     /// <summary>
     /// pypresence 4.6.2's <c>ActivityType.LISTENING</c>. Renders as
-    /// "Listening to &lt;application name&gt;" instead of "Playing" — which is why
-    /// the owner's Discord application is named "Apple Music": the name should
+    /// "Listening to &lt;application name&gt;" instead of "Playing", which is why
+    /// the owner's Discord application is named "Apple Music". The name should
     /// describe the source, not the bridge.
     /// </summary>
     public const int Listening = 2;
@@ -31,7 +31,7 @@ public sealed class ActivityBuilder : IActivityBuilder
     // Everything _materially_different compares for plain equality: every
     // property but the two timestamps, found by reflection so a field added to
     // DiscordActivity later is compared without anyone remembering to list it.
-    // A field left out would never trigger a push on its own — a silent failure.
+    // A field left out would never trigger a push on its own, a silent failure.
     private static readonly PropertyInfo[] ExactFields = typeof(DiscordActivity)
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
         .Where(p => p.GetIndexParameters().Length == 0
@@ -53,7 +53,7 @@ public sealed class ActivityBuilder : IActivityBuilder
 
     /// <summary>
     /// A link that fits Discord, or null. Shortening and dropping are each
-    /// logged once per link: the activity is rebuilt every second, and a
+    /// logged once per link. The activity is rebuilt every second, and a
     /// missing link with no line saying why is this project's recurring bug.
     /// </summary>
     private string? Fit(string url, string label)
@@ -70,19 +70,19 @@ public sealed class ActivityBuilder : IActivityBuilder
 
     /// <summary>
     /// <paramref name="observedAt"/> is when this reading *arrived from the
-    /// phone*, never now. That distinction is the whole ballgame for the
-    /// progress bar: this runs once a second, but the phone pushes every thirty,
+    /// phone*, never now. That distinction is all that matters for the
+    /// progress bar. This runs once a second, but the phone pushes every thirty,
     /// so <paramref name="track"/> holds the same frozen <c>elapsed</c> for
     /// thirty consecutive calls. Pairing it with the current time slides
-    /// <c>start</c> forward a second per second — the bar falls behind, then
-    /// snaps back when the next push lands (relay 1.2.0's rubberbanding, fixed in
-    /// 1.2.1). Pairing it with the arrival time keeps <c>start</c> genuinely
+    /// <c>start</c> forward a second per second. The bar falls behind, then
+    /// snaps back when the next push arrives (relay 1.2.0's rubberbanding, fixed in
+    /// 1.2.1). Pairing it with the arrival time keeps <c>start</c>
     /// constant between pushes, which is what Discord needs to tick smoothly.
     ///
     /// <paramref name="links"/> are applied as given; the caller passes them only
     /// for a track with a store ID, since they come from the exact store-ID
-    /// lookup and never from fuzzy search — a near-miss cover is a cosmetic
-    /// annoyance, but a link that opens the wrong song is a broken promise.
+    /// lookup and never from fuzzy search. A near-miss cover is a cosmetic
+    /// annoyance, but a link that opens the wrong song is broken.
     /// </summary>
     public DiscordActivity Build(TrackInfo track, double observedAt, ArtworkResult art, CatalogLinks? links)
     {
@@ -116,10 +116,10 @@ public sealed class ActivityBuilder : IActivityBuilder
                 largeUrl = Fit(albumUrl, "album");
 
             // large_text is both the cover's tooltip and a visible third line on
-            // the card — one field, two places, and Discord won't separate them.
-            // Hence off by default. When on, prefer the album the artwork actually
-            // came from: if the match was imperfect, hovering the cover reveals
-            // what it thinks it found.
+            // the card. It is one field in two places, and Discord won't separate them.
+            // Hence off by default. When on, prefer the album the artwork
+            // came from. If the match was imperfect, hovering the cover reveals
+            // what it found.
             if (settings.ShowAlbum)
             {
                 var label = art.MatchedAlbum is { Length: > 0 } matched ? matched : album;
@@ -129,7 +129,7 @@ public sealed class ActivityBuilder : IActivityBuilder
         }
         else if (_unresolvedSeen.Add(key))
         {
-            // Record what the phone actually sent, once per track. Every artwork
+            // Record what the phone sent, once per track. Every artwork
             // path failing silently is what made this bug expensive to find.
             var storeId = PyText.Strip(track.StoreId ?? "");
             Log.Write($"[art] UNRESOLVED {title} — {artist} [{album}] "
@@ -165,9 +165,9 @@ public sealed class ActivityBuilder : IActivityBuilder
     /// relay.py's <c>_materially_different()</c>. Timestamps are recomputed on
     /// every build, so truncation makes them drift a second either way even when
     /// nothing changed; within <see cref="TimestampTolerance"/> seconds they count
-    /// as identical — otherwise each heartbeat re-pushes and visibly nudges the
+    /// as identical. Otherwise each heartbeat re-pushes and visibly nudges the
     /// bar. (With the arrival-time anchor they no longer move between pushes at
-    /// all, so this tolerance is now belt-and-braces rather than load-bearing.)
+    /// all, so this tolerance is now a precaution rather than a necessity.)
     /// Everything else must match exactly, and null against non-null differs.
     /// </summary>
     public static bool AreMateriallyDifferent(DiscordActivity? next, DiscordActivity? previous)
@@ -185,7 +185,7 @@ public sealed class ActivityBuilder : IActivityBuilder
     }
 
     /// <summary>
-    /// STATUS_LINE → <c>status_display_type</c>, pypresence 4.6.2's
+    /// STATUS_LINE becomes <c>status_display_type</c>, pypresence 4.6.2's
     /// <c>StatusDisplayType</c>: which line Discord's compact member list shows.
     /// NAME (0) is the application name, "Apple Music"; STATE (1) the artist;
     /// DETAILS (2) the title. Anything else is omitted.
@@ -197,7 +197,7 @@ public sealed class ActivityBuilder : IActivityBuilder
     /// letter of "name", "state" or "details" (the Kelvin sign becomes 'k', which
     /// none of them contains), but .NET's culture-sensitive ToLower maps 'İ' to
     /// 'i' under en-US and tr-TR alike, which would accept "DETAİLS" where
-    /// relay.py did not — and the machine's culture is not ours to choose.
+    /// relay.py did not, and the machine's culture is not ours to choose.
     /// </summary>
     public static int? StatusDisplayFor(string? statusLine) =>
         AsciiLower(PyText.Strip(statusLine ?? "state")) switch
@@ -213,12 +213,12 @@ public sealed class ActivityBuilder : IActivityBuilder
         var duration = track.Duration ?? 0;
         var elapsed = track.Elapsed ?? 0;
 
-        // NaN > 0 is false, as it was in Python: no duration, no progress bar.
+        // NaN > 0 is false, as it was in Python. No duration means no progress bar.
         if (!(duration > 0))
             return (null, null);
 
         // relay.py computed int(start) and int(start + duration) with nothing in
-        // the way, and that code sat outside the worker's try: an infinite
+        // the way, and that code was outside the worker's try. An infinite
         // duration raised OverflowError, a NaN elapsed ValueError, and either one
         // killed the RPC thread for good. Presence froze until a restart, and the
         // only trace was a traceback on a console pythonw doesn't have. Here an
@@ -246,11 +246,11 @@ public sealed class ActivityBuilder : IActivityBuilder
     /// A catalog collectionName is clipped nowhere upstream, and long classical
     /// album names run past the 128 characters Discord allows details and state.
     /// And a one-character album ("4") would be the "i" bug again in a different
-    /// field. Both assume the image text is validated like details and state —
-    /// by analogy, not seen in relay.log — and cost at most a clipped tooltip or
+    /// field. Both assume the image text is validated like details and state,
+    /// by analogy, not seen in relay.log. Both cost at most a clipped tooltip or
     /// one invisible character if that is wrong; being right saves the whole
     /// activity from being refused for the length of the track. Padded, not
-    /// replaced: an album tooltip reading "Unknown" would be a false statement.
+    /// replaced, because an album tooltip reading "Unknown" would be a false statement.
     /// </summary>
     private string AlbumText(string label) =>
         _text.PadToMinimum(TrackText.Clip(label), "album");

@@ -3,7 +3,7 @@ using Microsoft.UI.Dispatching;
 namespace Issun.ViewModels;
 
 /// <summary>
-/// A few words beside a button that clear themselves — "Copied", "Saved".
+/// A few words beside a button that clear themselves, such as "Copied", "Saved".
 /// Confirmation that belongs to one moment, so it must not stay on screen
 /// asserting it after the moment has passed. UI thread only.
 /// </summary>

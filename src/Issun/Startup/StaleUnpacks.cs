@@ -12,7 +12,7 @@ namespace Issun.Startup;
 /// leave another 180 MB behind. On start, the installed copy removes every
 /// sibling of its own folder that nothing is using.
 ///
-/// "Nothing is using" is tested by renaming the folder first: Windows refuses
+/// "Nothing is using" is tested by renaming the folder first. Windows refuses
 /// to rename a folder while a file in it is open, so a copy that is still
 /// running (an old Issun during an update) keeps its folder, and nothing is
 /// deleted from under it.
@@ -27,7 +27,7 @@ public static class StaleUnpacks
         {
             var own = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
             var parent = own.Parent;
-            // Only a single-file run lives in ...\.net\Issun\<hash>; a build
+            // Only a single-file run is in ...\.net\Issun\<hash>; a build
             // run from bin\ has nothing to clean up, and must touch nothing.
             if (parent is null || !parent.Name.Equals("Issun", StringComparison.OrdinalIgnoreCase)
                 || parent.Parent?.Name.Equals(".net", StringComparison.OrdinalIgnoreCase) != true)

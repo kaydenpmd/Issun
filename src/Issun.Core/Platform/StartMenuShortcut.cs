@@ -6,7 +6,7 @@ namespace Issun.Core.Platform;
 /// Issun's entry in the Start menu.
 ///
 /// Issun ships as one .exe with no installer, so nothing else would ever put it
-/// there — and once "Start with Windows" hides it in the tray, the Start menu is
+/// there. Once "Start with Windows" hides it in the tray, the Start menu is
 /// the only way most people will think to open it again. So a run does what an
 /// installer would have: it adds the entry the first time, and repoints it when
 /// the .exe has moved (the same rule <see cref="Autostart.RepairIfMoved"/>
@@ -15,9 +15,9 @@ namespace Issun.Core.Platform;
 /// What it deliberately does not do is put back an entry the person deleted. A
 /// marker file records that the entry was added once; after that, a missing
 /// shortcut means somebody removed it, and recreating it on every launch would
-/// be fighting them. Deleting the marker brings the behaviour back.
+/// undo their choice. Deleting the marker brings the behaviour back.
 ///
-/// Local builds (build 0, "dev") leave the Start menu alone: they run out of a
+/// Local builds (build 0, "dev") leave the Start menu alone. They run out of a
 /// bin folder, and repointing the owner's entry at one is exactly the kind of
 /// quiet damage nobody would notice until the build folder was cleaned.
 /// </summary>
@@ -63,7 +63,7 @@ public sealed class StartMenuShortcut
     /// <summary>
     /// Adds the entry on first run, repoints it if Issun has moved, takes off a
     /// description an earlier build gave it, and otherwise leaves it alone. Never
-    /// throws: a Start menu problem is logged, not allowed to stop the receiver
+    /// throws. A Start menu problem is logged, not allowed to stop the receiver
     /// from starting.
     /// </summary>
     public void Ensure()
@@ -81,8 +81,8 @@ public sealed class StartMenuShortcut
 
             if (File.Exists(ShortcutPath))
             {
-                // Also covers an entry made by hand before Issun did this itself:
-                // it counts as added, so deleting it later is respected too.
+                // Also covers an entry made by hand before Issun did this itself.
+                // It counts as added, so deleting it later is respected too.
                 MarkAdded();
                 var target = ReadTarget(ShortcutPath);
                 if (target is null || !SamePath(target, ExePath))
@@ -167,8 +167,8 @@ public sealed class StartMenuShortcut
     }
 
     /// <summary>
-    /// .lnk files are written through Windows Script Host's shell object — the
-    /// same one PowerShell scripts use — rather than hand-declaring IShellLinkW
+    /// .lnk files are written through Windows Script Host's shell object, the
+    /// same one PowerShell scripts use, rather than hand-declaring IShellLinkW
     /// and IPersistFile, which is fifty lines of interop for four properties.
     /// </summary>
     private static T WithShortcut<T>(string shortcutPath, Func<dynamic, T> use)

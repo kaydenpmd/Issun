@@ -5,16 +5,16 @@ using System.Text;
 namespace Issun.Core.Artwork;
 
 /// <summary>
-/// Cover art the phone uploads for tracks that aren't in the catalog at all —
-/// local files, iTunes Match uploads — where no lookup can possibly succeed.
+/// Cover art the phone uploads for tracks that aren't in the catalog at all, such as
+/// local files or iTunes Match uploads, where no lookup can possibly succeed.
 /// Kept on disk and served at /art/&lt;name&gt;, because Discord's CDN fetches
 /// the image itself and can't be handed bytes.
 ///
 /// The filename is a pure function of the track (the first 20 hex characters
 /// of SHA-256 over <see cref="TrackText.Key"/>), byte for byte what relay.py
-/// computed. That is what lets a heartbeat that carries no JPEG find the one
+/// computed. That is what lets a heartbeat that has no JPEG find the one
 /// uploaded earlier in the track without any bookkeeping, and what keeps an
-/// art_cache carried over from relay.py usable as it is.
+/// art_cache left by relay.py usable as it is.
 /// </summary>
 internal sealed class UploadedArt
 {
@@ -40,7 +40,7 @@ internal sealed class UploadedArt
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not fatal: store-ID and search artwork don't touch the disk. Every
-            // later write will fail and say so too.
+            // later write will fail and be logged too.
             Log.Write($"[art] cannot create art cache {Directory}: {ex.Message}");
         }
     }
@@ -96,7 +96,7 @@ internal sealed class UploadedArt
 
             // Written aside and renamed into place, so GET /art/ can never serve
             // half a file. relay.py wrote in place; Discord's CDN caches what it
-            // fetches for a week, so a torn read would have stuck.
+            // fetches for a week, so a torn read would have stayed cached.
             var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
@@ -108,7 +108,7 @@ internal sealed class UploadedArt
                 TryDelete(temp);
                 if (File.Exists(path))
                 {
-                    // Another writer got there first; the file is what we wanted.
+                    // Another writer wrote the file first; the file is what we wanted.
                     detail = null;
                     return Outcome.Stored;
                 }
@@ -124,7 +124,7 @@ internal sealed class UploadedArt
 
     /// <summary>
     /// _prune_art_cache: keep the <see cref="CacheLimit"/> newest *.jpg by
-    /// modification time. relay.py swallowed a failed delete without a word;
+    /// modification time. relay.py swallowed a failed delete without logging;
     /// that is the silent-failure pattern this project keeps paying for, so it
     /// logs here.
     /// </summary>
@@ -180,7 +180,7 @@ internal sealed class UploadedArt
     /// cache, that exists as a file.
     ///
     /// Stricter than relay.py, which took os.path.basename of whatever followed
-    /// /art/ — so /art/anything/x.jpg served x.jpg. Every name this code writes
+    /// /art/, so /art/anything/x.jpg served x.jpg. Every name this code writes
     /// is 20 hex digits and ".jpg", so nothing legitimate is refused; refusing
     /// separators, colons and leading dots outright means no Windows path
     /// quirk (alternate data streams, trailing-dot trimming, "..") has to be

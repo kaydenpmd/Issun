@@ -17,7 +17,7 @@ public sealed class StepSlot(UIElement step)
 /// the navigation parameter. Frame keeps no back stack (SetupView navigates
 /// forwards both ways), so going back to a step finds it still the content
 /// of the SetupStep that showed it before, and it is taken from there first.
-/// The slot says which: FrameworkElement.Parent didn't (Back threw
+/// The slot says which. FrameworkElement.Parent didn't (Back threw
 /// "already the child of another element" in the sandbox, 13 Nov 2026).
 /// </summary>
 public sealed partial class SetupStep : Page

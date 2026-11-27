@@ -130,7 +130,7 @@ public sealed partial class PairingCards : UserControl
     {
         var amount = (float)ViewModel.QrBlurAmount;
         var opacity = (float)ViewModel.QrOpacity;
-        // The blur and opacity are reported one after the other: move once.
+        // The blur and opacity are reported one after the other. Move once.
         if (animate && (amount, opacity) == _target)
             return;
         _target = (amount, opacity);

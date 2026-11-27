@@ -10,8 +10,8 @@ internal static class PyFormat
     /// even. The confidence in "[art] weak match (0.48): …" is printed this way,
     /// and the log has to read the same whichever program wrote it.
     ///
-    /// .NET's "F2" is not guaranteed to agree on exact ties — 0.125 is exactly
-    /// representable, Python prints 0.12 — so the rounding is done here on the
+    /// .NET's "F2" is not guaranteed to agree on exact ties. 0.125 is exactly
+    /// representable and Python prints 0.12, so the rounding is done here on the
     /// exact value rather than trusted to the formatter.
     /// </summary>
     public static string Fixed2(double value)

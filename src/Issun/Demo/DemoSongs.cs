@@ -8,7 +8,7 @@ namespace Issun.Demo;
 /// Real songs for the demo, from a list kept only on this PC:
 /// %LOCALAPPDATA%\Issun demo songs\songs.json, with each song's cover as a
 /// JPEG in covers\ beside it. The list is picked from the owner's own
-/// listening, and this repository is public, so it lives outside it (the
+/// listening, and this repository is public, so it is kept outside it (the
 /// owner's choice, 12 Nov 2026: "On this PC only"). Without the folder, as on
 /// any other PC, in the sandbox and in CI, the demo keeps its made-up songs.
 ///

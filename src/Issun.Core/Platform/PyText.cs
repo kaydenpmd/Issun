@@ -5,10 +5,10 @@ namespace Issun.Core.Platform;
 
 /// <summary>
 /// The handful of Python string and number semantics relay.py's .env loader
-/// leaned on, reproduced exactly. C#'s nearest equivalents differ at the
-/// edges — <c>string.Trim()</c> leaves U+001C–U+001F alone where Python strips
+/// relied on, reproduced exactly. C#'s nearest equivalents differ at the
+/// edges. <c>string.Trim()</c> leaves U+001C to U+001F alone where Python strips
 /// them, <c>File.ReadAllLines</c> doesn't break on U+2028 or form feed, and
-/// <c>int.Parse</c> rejects "8_787" — and an importer that disagrees with the
+/// <c>int.Parse</c> rejects "8_787". An importer that disagrees with the
 /// program it replaces at the edges imports a different key than the one Ammy
 /// has, which reads as "Key Rejected" with nothing in the file looking wrong.
 /// </summary>
@@ -42,10 +42,10 @@ internal static class PyText
 
     /// <summary>
     /// <c>s.lower()</c>. Python lowercases by Unicode rules with no locale, which
-    /// is what the invariant culture does — never the machine's culture, where a
+    /// is what the invariant culture does, never the machine's culture, where a
     /// Turkish "I" would stop "ON" from matching "on". The one character the two
-    /// disagree on is "İ" (U+0130): Python gives "i" plus a combining dot, the
-    /// invariant culture a bare "i" — which would let "DETAİLS" match "details"
+    /// disagree on is "İ" (U+0130). Python gives "i" plus a combining dot, the
+    /// invariant culture a bare "i", which would let "DETAİLS" match "details"
     /// here when relay.py never matched it.
     /// </summary>
     public static string Lower(string s) => s.Replace("\u0130", "i\u0307", StringComparison.Ordinal).ToLowerInvariant();
@@ -129,7 +129,7 @@ internal static class PyText
     private static string? NormaliseDigits(string text, bool allowFloatSyntax)
     {
         // Runes rather than chars: some decimal digits (mathematical bold, for
-        // one) sit outside the Basic Multilingual Plane, arrive as surrogate
+        // one) are outside the Basic Multilingual Plane, arrive as surrogate
         // pairs, and Python accepts them all the same.
         var runes = text.EnumerateRunes().ToArray();
         var sb = new StringBuilder(text.Length);
@@ -159,6 +159,6 @@ internal static class PyText
         return sb.ToString();
     }
 
-    /// <summary>Unicode category Nd — what Python's int() and float() accept as a digit. Not "²", which is No.</summary>
+    /// <summary>Unicode category Nd, what Python's int() and float() accept as a digit. Not "²", which is No.</summary>
     private static bool IsDecimalDigit(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.DecimalDigitNumber;
 }

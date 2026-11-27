@@ -10,14 +10,14 @@ namespace Issun.Core.State;
 /// with data instead of speculation.
 ///
 /// Two halves write it, and both are needed. <see cref="NoteCheckin"/> writes
-/// a gap when a push *arrives*, so it can only measure a silence that ended —
-/// a death nobody noticed would never be written down at all.
-/// <see cref="NoteSilence"/> is the other half: the presence worker watches the
+/// a gap when a push *arrives*, so it can only measure a silence that ended.
+/// A death nobody noticed would never be written down at all.
+/// <see cref="NoteSilence"/> is the other half. The presence worker watches the
 /// clock and writes the silence the moment it starts.
 ///
 /// Every phrase of every line is relay.py's, word for word. Months of history
-/// were written by relay.py, and <see cref="Summarize"/> — like relay.py's
-/// --summary before it — finds lines by those phrases. Issun is the relay now,
+/// were written by relay.py, and <see cref="Summarize"/>, like relay.py's
+/// --summary before it, finds lines by those phrases. Issun is the relay now,
 /// so "relay up throughout" still says the right thing. Only the stamp names
 /// the program that wrote the line.
 /// </summary>
@@ -98,8 +98,8 @@ public sealed class UptimeLog : IUptimeLog
     /// relay.py's <c>note_silence()</c>: record the moment the phone stops
     /// checking in, rather than waiting for it to come back.
     ///
-    /// The check works whether or not music was playing, because every push —
-    /// playing:false included — is a check-in. That distinction matters: a
+    /// The check works whether or not music was playing, because every push,
+    /// playing:false included, is a check-in. That distinction matters. A
     /// paused app keeps checking in, a dead one doesn't.
     /// </summary>
     public void NoteSilence(double lastSeen)
@@ -135,17 +135,17 @@ public sealed class UptimeLog : IUptimeLog
 
     /// <summary>
     /// relay.py's <c>note_checkin()</c>: called on every push from the phone.
-    /// If there was a meaningful silence beforehand, record it — and say
+    /// If there was a meaningful silence beforehand, record it, and say
     /// whether the receiver itself was down for it, because a PC reboot is not
     /// the phone dying and shouldn't be counted as one.
     /// </summary>
     /// <param name="previous">The check-in before this one; 0 = none since Issun started.</param>
     /// <param name="previousUptime">app_uptime_s from the diag snapshot this push replaced.</param>
-    /// <param name="current">This push's diag snapshot; null when it carried none.</param>
+    /// <param name="current">This push's diag snapshot; null when it had none.</param>
     /// <param name="goodbye">
-    /// Whether this push is the source's goodbye: Ammy's Stop sends playing:false
-    /// with no diag, and every other push it sends carries one. Null leaves the
-    /// last answer standing, for a push that seq dropped as late, which says
+    /// Whether this push is the source's goodbye. Ammy's Stop sends playing:false
+    /// with no diag, and every other push it sends has one. Null leaves the
+    /// last answer unchanged, for a push that seq dropped as late, which says
     /// nothing about what the phone did last.
     /// </param>
     /// <param name="previousBuild">
@@ -176,7 +176,7 @@ public sealed class UptimeLog : IUptimeLog
 
         var uptime = now - _startedAt;
         var wasDown = uptime < gap;
-        // Only between two builds the source reported: one it never named
+        // Only between two builds the source reported, because one it never named
         // can't be told apart from the build after it.
         var build = _diag.PhoneVersion;
         (string From, string To)? update =
@@ -193,18 +193,18 @@ public sealed class UptimeLog : IUptimeLog
     /// relay.py's <c>_gap_verdict()</c>: whether the app survived the silence
     /// that just ended, in its own words.
     ///
-    /// Silence has two causes — iOS killed the app, or the app was alive and
-    /// could not reach the receiver — and they need different fixes. From here
+    /// Silence has two causes: iOS killed the app, or the app was alive and
+    /// could not reach the receiver. They need different fixes. From here
     /// they look identical, because a push that fails never arrives. The
-    /// evidence therefore has to survive the outage and be carried back by the
+    /// evidence therefore has to survive the outage and arrive in the
     /// first push that gets through, which is what these two fields are for.
     ///
     /// <c>app_uptime_s</c> resets when the process does. Uptime that advanced by
     /// roughly the length of the gap means one process ran straight through it.
     /// Uptime that went backwards, or forwards by far less than the gap, means
-    /// a different process is talking now — it died and something restarted it.
+    /// a different process is talking now. It died and something restarted it.
     ///
-    /// <c>push_fails</c> corroborates from the other direction: an app that spent
+    /// <c>push_fails</c> corroborates from the other direction. An app that spent
     /// the silence failing to send knows it was alive, and says so. The two
     /// agree or the verdict is worth distrusting.
     ///
@@ -216,15 +216,15 @@ public sealed class UptimeLog : IUptimeLog
     /// (<paramref name="update"/>) was an update; and a restart whose device
     /// uptime went back (<paramref name="previousDeviceUptime"/>) came after
     /// the phone restarted. A death, an update or a phone restart names when
-    /// the old process last ran, when its successor carries that (Ammy build
+    /// the old process last ran, when its successor sends that (Ammy build
     /// 167 on).
     /// </summary>
     internal static string GapVerdict(double gap, bool relayWasDown, PyValue previousUptime, PyDict? current,
         bool afterStop = false, (string From, string To)? update = null, PyValue? previousDeviceUptime = null)
     {
-        // An app build predating this, the first push, or — unlike relay.py,
-        // which fell back on whatever snapshot it last held — a push that
-        // carried no diag of its own.
+        // An app build predating this, the first push, or, unlike relay.py,
+        // which fell back on whatever snapshot it last stored, a push that
+        // had no diag of its own.
         var now = current?.Get("app_uptime_s") ?? PyValue.None;
         if (!previousUptime.IsInt || !now.IsInt)
             return "";
@@ -242,21 +242,21 @@ public sealed class UptimeLog : IUptimeLog
                 tried += $" over {FormatGap(offline.IntValue)}";
         }
 
-        // 10% of slack absorbs integer truncation and ordinary clock drift. The
+        // 10% of slack allows for integer truncation and ordinary clock drift. The
         // backwards case is checked separately because it is unambiguous on its own.
         //
         // Not relay.py's: gaining less than that is still the same process when
         // the uptime is more than any process started during the gap could
         // have. relay.py called those deaths, and Issun wrote two itself before
         // this (16 Oct 2026, 89081s -> 89165s over 93 s; 8 Nov, 6211s -> 6242s
-        // over 133 s): the push that ended the gap carried a snapshot taken a
-        // minute or more before it arrived, built before iOS froze the app and
-        // sent when it woke.
+        // over 133 s). The push that ended the gap had a snapshot taken a
+        // minute or more before it arrived, built before iOS suspended the app and
+        // sent when it resumed.
         var restarted = up < prev
             || (PyText.LessThan(up - prev, gap * 0.9) && PyText.LessThan(up, gap + InFlightSlack));
 
         // A gap that began with the goodbye is explained by it, whatever came
-        // after: no keepalive runs once a session is stopped, so iOS suspends
+        // after. No keepalive runs once a session is stopped, so iOS suspends
         // the app and may end it, and neither is a fault.
         if (afterStop)
             return $", app {(restarted ? "restarted" : "stayed up")} {previousUptime}s -> {now}s — stopped on the phone{tried}";
@@ -283,7 +283,7 @@ public sealed class UptimeLog : IUptimeLog
             return $", app stayed up {previousUptime}s -> {now}s{tried}";
         // Not relay.py's: an app that ran through the gap without one failed
         // push wasn't trying to send, and a running app sends at least every
-        // 30 s, so it wasn't running: iOS had suspended it. relay.py blamed the
+        // 30 s, so it wasn't running. iOS had suspended it. relay.py blamed the
         // path for these too; the census of 11 Nov 2026 found 24 in the history.
         // A build too old to count failed pushes can't tell the two apart, and
         // keeps relay.py's words.
@@ -297,10 +297,10 @@ public sealed class UptimeLog : IUptimeLog
     /// restarted in it; null when they don't, or when either snapshot lacks
     /// one (a source that doesn't send it, or the first push Issun has seen).
     ///
-    /// Ammy's device_uptime_s is <c>ProcessInfo.systemUptime</c>: it stops
+    /// Ammy's device_uptime_s is <c>ProcessInfo.systemUptime</c>. It stops
     /// while the phone sleeps but goes back only when the phone starts again,
     /// so a new process reporting less of it than the old one did is running
-    /// on a new boot. It must also be no more than the gap could hold: the old
+    /// on a new boot. It must also be no more than the gap could allow. The old
     /// boot was still up when the last push before the gap left the phone, at
     /// most <see cref="InFlightSlack"/> before it arrived, so a reading too
     /// big for that comes from something other than a restart in this gap.
@@ -319,11 +319,11 @@ public sealed class UptimeLog : IUptimeLog
 
     /// <summary>
     /// ", last ran 18:52:10 engine=no": the last tick of the dead process's
-    /// keepalive, which its successor carries (<c>prev_alive</c>, Ammy build
+    /// keepalive, which its successor sends (<c>prev_alive</c>, Ammy build
     /// 167 on). The tick runs every 10 s while the keepalive is on and can't
     /// while the app is suspended, so this is when the process stopped
     /// running, and whether its silence was still playing then. Empty when
-    /// the push carries none.
+    /// the push has none.
     /// </summary>
     private static string LastRan(PyDict current)
     {
@@ -363,10 +363,10 @@ public sealed class UptimeLog : IUptimeLog
     ///
     /// Two changes, both to reading the log rather than to what is counted.
     /// "issun started" counts as a start alongside relay.py's "relay started".
-    /// And the build is read from the stamp at the end of the line: relay.py
+    /// And the build is read from the stamp at the end of the line. relay.py
     /// searched for the first "app ...]" anywhere, which from relay 1.8.0 on
-    /// matched the verdict — "app restarted 3358s -> 3359s — it died  [relay
-    /// 1.8.0 / app 1.0 (51)" became a build name — so every gap with a verdict
+    /// matched the verdict. "app restarted 3358s -> 3359s — it died  [relay
+    /// 1.8.0 / app 1.0 (51)" became a build name, so every gap with a verdict
     /// was filed under a group of its own instead of under its build.
     /// </summary>
     public string Summarize()

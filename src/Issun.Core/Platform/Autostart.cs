@@ -7,37 +7,37 @@ namespace Issun.Core.Platform;
 ///
 /// The Run key is what relay.py's Scheduled Task had to be configured into
 /// being. Discord's IPC pipe belongs to the logged-in desktop session, and
-/// install-task.ps1 insisted on <c>-LogonType Interactive</c> because "run
+/// install-task.ps1 required <c>-LogonType Interactive</c> because "run
 /// whether user is logged on or not" registers a session-0 task that starts
-/// cleanly, listens on 8787, and never reaches the pipe — a failure that looks
+/// cleanly, listens on 8787, and never reaches the pipe, a failure that looks
 /// like a Discord problem rather than a task one. Explorer launches Run-key
 /// entries inside the user's own session at logon, so Issun gets the
 /// interactive session for free, with no admin rights and nothing that can be
 /// misconfigured into session 0.
 ///
 /// Explorer also staggers startup apps by a few seconds, doing the job of the
-/// task's 30 s delay. Neither ever mattered for correctness: the presence
+/// task's 30 s delay. Neither ever mattered for correctness. The presence
 /// worker retries until Discord is up.
 ///
-/// Task Manager's Startup tab (and Settings → Apps → Startup) doesn't touch
+/// Task Manager's Startup tab (and Settings › Apps › Startup) doesn't touch
 /// the Run value; it records its switch separately, under
 /// Explorer\StartupApproved\Run, as a 12-byte binary value of the same name.
-/// Microsoft doesn't document it. What forensic write-ups agree on (e.g.
-/// windowsir.blogspot.com, July 2022): the first DWORD is the state — 02 or 06
+/// Microsoft doesn't document it. What forensic write-ups agree on (for example
+/// windowsir.blogspot.com, July 2022): the first DWORD is the state, 02 or 06
 /// enabled, 03 disabled, and a disabled entry's last eight bytes are the
 /// FILETIME it was switched off. Enabled is what Windows writes as 02 followed
 /// by eleven zeros. Checked on the owner's machine in September 2026: 02 with
 /// eleven zeros for every enabled entry, 03 with a timestamp for the one
-/// switched off in Task Manager — and one 01 with no timestamp, which nothing
-/// documents. Reading the low bit as the switch fits every value seen — 02 and
-/// 06 on, 01 and 03 off — so that is the rule: odd means disabled. Misreading
+/// switched off in Task Manager, and one 01 with no timestamp, which nothing
+/// documents. Reading the low bit as the switch fits every value seen, 02 and
+/// 06 on, 01 and 03 off, so that is the rule. Odd means disabled. Misreading
 /// an odd value as off costs little, because ticking the box rewrites it as 02.
 /// An absent value means enabled; Windows only writes one once somebody flips
 /// the switch. Ignoring the value altogether would show "Start with Windows"
 /// ticked for an app Windows will not start.
 ///
 /// Local builds (build 0, "dev") never point the entry at themselves, neither
-/// by <see cref="Enable"/> nor by <see cref="RepairIfMoved"/>: they run out of
+/// by <see cref="Enable"/> nor by <see cref="RepairIfMoved"/>. They run out of
 /// a bin folder, and the entry belongs to the installed copy. The same rule as
 /// the Start menu entry and the self-install. Until 16 Nov 2026 any local run
 /// outside the demo, with no Issun already running, repointed the owner's entry
@@ -115,9 +115,9 @@ public sealed class Autostart : IAutostart
 
     /// <summary>
     /// Registers this .exe to start at logon, and clears Task Manager's
-    /// "disabled" if it was set — ticking the box in Issun should mean Issun
+    /// "disabled" if it was set. Ticking the box in Issun should mean Issun
     /// starts, whatever was clicked elsewhere before. Failures are logged and
-    /// leave <see cref="IsEnabled"/> telling the truth, rather than thrown into
+    /// leave <see cref="IsEnabled"/> accurate, rather than thrown into
     /// a checkbox binding.
     /// </summary>
     public void Enable()
@@ -177,20 +177,20 @@ public sealed class Autostart : IAutostart
     }
 
     /// <summary>
-    /// Keeps the Run entry pointing at this .exe after it has been moved — a
-    /// single-file download lives wherever the browser put it, and gets tidied
+    /// Keeps the Run entry pointing at this .exe after it has been moved. A
+    /// single-file download ends up wherever the browser put it, and gets tidied
     /// into a folder later. Without this, the entry silently goes on naming a
     /// file that no longer exists, and Issun just doesn't start one morning.
     ///
     /// Repoints whenever the entry names any other file, not only a missing
     /// one. A newer download kept beside the old copy is the common case, and
-    /// leaving the entry alone there is the worse failure: the old copy wins
+    /// leaving the entry alone there is the worse failure. The old copy starts at
     /// every logon, takes the port first, and the box the person ticked in the
     /// new copy shows ticked the whole time. The copy that is running is the
     /// one the person chose to run, so it is the one that starts at logon.
     /// Both paths go in the log, so a surprise is traceable.
     ///
-    /// Task Manager's switch is left as it is either way: repointing fixes the
+    /// Task Manager's switch is left as it is either way. Repointing fixes the
     /// path, not the person's choice. A local build leaves the entry alone and
     /// says so (the class comment).
     /// </summary>
@@ -234,8 +234,8 @@ public sealed class Autostart : IAutostart
     }
 
     /// <summary>
-    /// The .exe named by a Run value — quoted, as Issun writes it, or bare, as
-    /// a hand edit might leave it. Null when nothing that looks like a path is there.
+    /// The .exe named by a Run value, whether quoted, as Issun writes it, or bare, as
+    /// a hand edit may leave it. Null when nothing that looks like a path is there.
     /// </summary>
     internal static string? ExeFromCommand(string command)
     {

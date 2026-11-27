@@ -5,10 +5,10 @@ using Issun.Core;
 namespace Issun.Startup;
 
 /// <summary>
-/// What the window remembers about itself between runs — not a setting, so
+/// What the window remembers about itself between runs, not a setting, so
 /// not in settings.json: whether Issun has already explained that closing the
 /// window leaves it running in the tray, and whether the setup window has
-/// opened by itself once. Each happens once, ever: autostart means the window
+/// opened by itself once. Each happens once, ever. Autostart means the window
 /// is opened and closed a lot, and either one each time would be nagging.
 ///
 /// Kept in the host's DataFolder, which for --demo is a temp folder, so a demo

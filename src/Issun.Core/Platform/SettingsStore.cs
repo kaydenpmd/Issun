@@ -7,13 +7,13 @@ using System.Text.Json.Serialization.Metadata;
 namespace Issun.Core.Platform;
 
 /// <summary>
-/// settings.json — what relay.py's .env was, minus the parts that made .env
+/// settings.json is what relay.py's .env was, minus the parts that made .env
 /// mandatory rather than convenient. The Scheduled Task inherited no variables
 /// from any PowerShell window, so a value set in one shell looked configured
 /// and was empty to the running process. Issun has one source: this file.
 ///
 /// The one value in here that cannot be recreated is the key, because Ammy
-/// holds a copy. Every path below is shaped around not losing it silently: a
+/// has a copy. Every path below is written to avoid losing it silently. A
 /// fresh key is only ever generated when there was no key to keep, and when
 /// that happens the log says so in words that point at Ammy's Key field. A
 /// value of the wrong type elsewhere in the file costs only that value (see
@@ -61,9 +61,9 @@ public sealed class SettingsStore : ISettingsStore
     /// <summary>
     /// A key was generated on this run and Ammy does not have it yet: no
     /// settings existed, the file was unreadable and had to be set aside, it
-    /// held no key, or its key was something no key can be (true, a list) and
+    /// had no key, or its key was something no key can be (true, a list) and
     /// the file was set aside for it. All of them mean the same thing to the
-    /// person — pair the source with the new key — so all report true. (An
+    /// person, which is to pair the source with the new key, so all report true. (An
     /// empty key refuses every request, so a file without one was never paired
     /// with anything.)
     /// </summary>
@@ -71,7 +71,7 @@ public sealed class SettingsStore : ISettingsStore
 
     /// <summary>
     /// Raised after every successful save, on the saving thread, with
-    /// <see cref="Current"/> as it stands when the handler runs. Handlers run
+    /// <see cref="Current"/> as it is when the handler runs. Handlers run
     /// outside the store's lock, so a handler that marshals to the UI thread
     /// can't deadlock against a save made from it.
     /// </summary>
@@ -98,7 +98,7 @@ public sealed class SettingsStore : ISettingsStore
 
         // Current rather than the argument: two saves racing each other can
         // notify out of order, and this way the last notification anyone
-        // receives always carries the settings that actually won.
+        // receives always has the settings that were actually saved last.
         var handlers = Changed;
         if (handlers is null)
             return;
@@ -162,15 +162,15 @@ public sealed class SettingsStore : ISettingsStore
 
     /// <summary>
     /// Reads each setting on its own, so a hand edit that leaves one value of
-    /// the wrong type — a port typed as "87o7", "yes" for true — costs that
-    /// value alone: it falls back to its default, a WARNING names it, and the
+    /// the wrong type, such as a port typed as "87o7", "yes" for true, costs that
+    /// value alone. It falls back to its default, a WARNING names it, and the
     /// key and every other setting load as written. Until 16 Nov 2026 one such
     /// value made the whole file unreadable, and setting it aside cost the key
     /// with it. The file is left as the person wrote it, so the warning comes
     /// back every start until the value is corrected or a save writes the
     /// default over it.
     ///
-    /// What counts as readable is exactly what it always was: each field is
+    /// What counts as readable is exactly what it always was. Each field is
     /// tried through the same serializer and options, alone in an object of
     /// its own, so a quoted port or a comment is still fine and a new setting
     /// added to <see cref="Settings"/> is covered with no change here.
@@ -179,7 +179,7 @@ public sealed class SettingsStore : ISettingsStore
     {
         created = false;
 
-        // Only fields that name a setting matter: the serializer ignores the
+        // Only fields that name a setting matter. The serializer ignores the
         // rest, so they're dropped before anything in them is decoded. A name
         // given twice counts once, the later one, as the serializer reads it,
         // and a null is that setting's default, whatever its type.
@@ -274,7 +274,7 @@ public sealed class SettingsStore : ISettingsStore
     /// The file exists and its key cannot be used: the file can't be read at
     /// all, or (given <paramref name="keep"/>, the rest of it as read) its key
     /// is something no key can be. Moved aside rather than deleted or
-    /// overwritten: it may still hold the only copy of the key Ammy has, and
+    /// overwritten. It may still contain the only copy of the key Ammy has, and
     /// someone may want to read it back out by hand.
     /// </summary>
     private Settings SetAside(string reason, Settings? keep = null)
@@ -291,8 +291,8 @@ public sealed class SettingsStore : ISettingsStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Couldn't move it, so don't write over it either: whatever is
-            // holding it may let go, and the next start can read it after all.
+            // Couldn't move it, so don't write over it either. Whatever is
+            // holding it may release it, and the next start can read it after all.
             Log.Write(keep is null
                 ? $"[config] WARNING: settings at {FilePath} could not be read ({reason}), and could not be "
                   + $"moved aside either ({ex.Message}). Running this session on a temporary new key "
@@ -316,7 +316,7 @@ public sealed class SettingsStore : ISettingsStore
         return fresh;
     }
 
-    /// <summary>Saving during load: failure is logged and survived — this session still has its settings in memory.</summary>
+    /// <summary>Saving during load: failure is logged and survived. This session still has its settings in memory.</summary>
     private void TryPersist(Settings settings)
     {
         try
@@ -335,7 +335,7 @@ public sealed class SettingsStore : ISettingsStore
     /// become defaults, the key loses surrounding whitespace (as
     /// relay.py's .strip() did), the member-list choice is lowercased as
     /// STATUS_LINE was, and an impossible port becomes the default port. Nothing inside the key is
-    /// touched — it has to match Ammy's character for character.
+    /// touched. It has to match Ammy's character for character.
     /// </summary>
     private static Settings Normalise(Settings s)
     {
@@ -385,7 +385,7 @@ public sealed class SettingsStore : ISettingsStore
         }
     }
 
-    /// <summary>What's wrong with a field that didn't read: what it holds, against what it should.</summary>
+    /// <summary>What's wrong with a field that didn't read: what it has, against what it should.</summary>
     private static string Problem(string name, JsonElement value) =>
         value.ValueKind == JsonValueKind.String && Setting(name)?.PropertyType == typeof(string)
             ? $"{Shown(value)}, text that can't be decoded"
@@ -427,13 +427,13 @@ public sealed class SettingsStore : ISettingsStore
         return "a value Issun can read";
     }
 
-    /// <summary>A setting's default as the file would hold it: 8787, false, "state".</summary>
+    /// <summary>A setting's default as the file would store it: 8787, false, "state".</summary>
     private static string DefaultOf(string name) =>
         Setting(name) is { Get: { } get } setting
             ? JsonSerializer.Serialize(get(new Settings()), setting.PropertyType, Json)
             : "its default";
 
-    /// <summary>What a JSON value is, in words — never what it says, since it may be the key.</summary>
+    /// <summary>What a JSON value is, in words, never what it says, since it may be the key.</summary>
     private static string Kind(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Object => "an object",

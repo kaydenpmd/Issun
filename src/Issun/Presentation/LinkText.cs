@@ -8,7 +8,7 @@ public sealed record TextPart(string Text, Uri? Link);
 /// <summary>
 /// Splits command output into text and links. `tailscale funnel` answers a
 /// tailnet that hasn't allowed Funnel with a URL to the admin page that allows
-/// it, and that link is the whole next step — so it has to be clickable rather
+/// it, and that link is the whole next step, so it has to be clickable rather
 /// than something to copy out of a text box.
 /// </summary>
 public static partial class LinkText

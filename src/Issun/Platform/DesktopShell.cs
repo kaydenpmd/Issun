@@ -13,7 +13,7 @@ public static class DesktopShell
     /// Copies text, retrying briefly. The clipboard is a shared lock, and
     /// another program holding it for a moment (a clipboard manager, a remote
     /// desktop session) makes a single attempt fail with CLIPBRD_E_CANT_OPEN.
-    /// Returns false — and logs why — when it still can't; the caller then
+    /// Returns false, and logs why, when it still can't; the caller then
     /// says so instead of letting the person paste something stale into Ammy.
     /// Must be called on the UI thread.
     /// </summary>
@@ -54,7 +54,7 @@ public static class DesktopShell
         Start(uri.AbsoluteUri, "the link");
     }
 
-    /// <summary>Opens a folder in Explorer, creating it first so the click never lands on "can't find".</summary>
+    /// <summary>Opens a folder in Explorer, creating it first so the click never ends in "can't find".</summary>
     public static void OpenFolder(string path)
     {
         try
@@ -69,7 +69,7 @@ public static class DesktopShell
         Start(path, "the folder");
     }
 
-    // Off the UI thread: ShellExecute can stall for seconds on a cold Explorer
+    // Off the UI thread, because ShellExecute can stall for seconds on a cold Explorer
     // or a browser that is still starting.
     private static void Start(string target, string what) => Task.Run(() =>
     {

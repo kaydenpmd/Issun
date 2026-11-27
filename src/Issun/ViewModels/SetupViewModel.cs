@@ -73,8 +73,8 @@ public sealed class SetupViewModel : Observable, IDisposable
             Log.Write($"[setup] Skip on the {Describe(_page)} page");
             if (_page == SetupPage.StartWithWindows)
             {
-                // Past the last page there's nothing to go to: Skip ends setup
-                // as Finish does, keeping the startup choice as it stands.
+                // Past the last page there's nothing to go to, so Skip ends setup
+                // as Finish does, keeping the startup choice as it is.
                 Log.Write("[setup] Skip: setup finished");
                 CloseRequested?.Invoke();
             }
@@ -85,7 +85,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         // Installs with winget, as the owner asked (12 Nov 2026). Where there is
         // no winget (some Windows 10 and LTSC installs, Windows Sandbox) it opens
         // the download page instead, as the button did before. The words are
-        // the owner's to write: [text] marks each until they do.
+        // the owner's to write, so [text] marks each until they do.
         GetTailscaleCommand = new AsyncCommand("setup: install Tailscale", async () =>
         {
             TailscaleError = null;
@@ -127,7 +127,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         Log.Write($"[setup] opened on the {Describe(_page)} page");
         Refresh();
         // Arriving at the Tailscale page asks Tailscale afresh (Go does it when
-        // a page change lands there); now that setup opens on it, opening does
+        // a page change arrives there); now that setup opens on it, opening does
         // too, so "Set up again" long after Issun started shows what's true now.
         if (_page == SetupPage.Tailscale)
             CheckTailscaleCommand.Execute(null);
@@ -162,7 +162,7 @@ public sealed class SetupViewModel : Observable, IDisposable
 
     /// <summary>"Cancel" until the last page, then "Close": Microsoft's wizard rule once the task is done.</summary>
     /// <summary>
-    /// "Cancel" on every page: Next finishes setup on the last one (the owner,
+    /// "Cancel" on every page. Next finishes setup on the last one (the owner,
     /// 12 Nov 2026: "make sure Next is still there"), so no page is a finished
     /// one, which is when Microsoft's guidance renames Cancel to Close.
     /// </summary>
@@ -261,7 +261,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     public StatusLine TailscaleStatus { get => _tailscaleStatus; private set => Set(ref _tailscaleStatus, value); }
     private StatusLine _tailscaleStatus = new("Checking…");
 
-    /// <summary>Tailscale isn't on this PC: the card says so and offers Install.</summary>
+    /// <summary>Tailscale isn't on this PC. The card says so and offers Install.</summary>
     public bool OfferInstall { get => _offerInstall; private set => Set(ref _offerInstall, value); }
     private bool _offerInstall;
 
@@ -322,7 +322,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         try
         {
             var on = await Task.Run(() => _host.StartWithWindows);
-            // A fresh install starts with Windows unless the person unticks it:
+            // A fresh install starts with Windows unless the person unticks it.
             // Issun does nothing for Discord while it isn't running.
             if (!on && _host.FirstRun)
             {

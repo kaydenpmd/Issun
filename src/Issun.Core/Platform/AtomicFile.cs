@@ -20,7 +20,7 @@ internal static class AtomicFile
     /// file in the meantime, with the window narrowed to the rename itself
     /// rather than the whole write and flush.
     /// </param>
-    /// <returns>False only when <paramref name="stillCurrent"/> said no.</returns>
+    /// <returns>False only when <paramref name="stillCurrent"/> returned false.</returns>
     public static bool WriteAllText(string path, string contents, Func<bool>? stillCurrent = null)
     {
         var full = Path.GetFullPath(path);
@@ -39,7 +39,7 @@ internal static class AtomicFile
                 // Without this, NTFS can journal the rename before the data
                 // reaches the disk, and a power cut leaves a zero-length file
                 // under the real name. For settings.json that reads as corrupt
-                // on the next start and costs a fresh key — a re-pair of Ammy.
+                // on the next start and costs a fresh key, a re-pair of Ammy.
                 fs.Flush(flushToDisk: true);
             }
             if (stillCurrent is not null && !stillCurrent())
@@ -64,8 +64,8 @@ internal static class AtomicFile
     /// <summary>
     /// MoveFileEx with MOVEFILE_REPLACE_EXISTING. Retried briefly because
     /// antivirus scanners and cloud-sync clients (%APPDATA% roams, and OneDrive
-    /// likes to look at new files) hold a fresh file open for a moment, which
-    /// surfaces as a sharing violation or access denied that clears on its own.
+    /// opens new files) hold a fresh file open for a moment, which
+    /// appears as a sharing violation or access denied that clears on its own.
     /// </summary>
     private static void Replace(string temp, string target)
     {

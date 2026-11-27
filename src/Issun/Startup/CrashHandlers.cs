@@ -5,10 +5,10 @@ using Microsoft.UI.Xaml;
 namespace Issun.Startup;
 
 /// <summary>
-/// Last-chance handlers. Silent failure is the Ammy project's recurring bug —
-/// three times a failure path logged nothing and the empty log read as
-/// "working" — and a tray app that vanishes without a word is the same bug
-/// with the lights off. So every unexpected exception is written to the log
+/// Last-chance handlers. Silent failure is the Ammy project's recurring bug.
+/// Three times a failure path logged nothing and the empty log read as
+/// "working". A tray app that vanishes without a word is the same bug
+/// with no window to show it. So every unexpected exception is written to the log
 /// with its stack, and the person is told once, instead of Issun disappearing.
 /// </summary>
 public static class CrashHandlers
@@ -16,13 +16,13 @@ public static class CrashHandlers
     private static int _boxOpen;
     private static bool _quiet;
 
-    /// <param name="quiet">No message boxes — for --screenshot, which runs unattended and must never put a window on the desktop.</param>
+    /// <param name="quiet">No message boxes, for --screenshot, which runs unattended and must never put a window on the desktop.</param>
     public static void Install(Application app, bool quiet)
     {
         _quiet = quiet;
 
         // UI thread. Handled, so one bad refresh doesn't take the receiver down
-        // with it: the host keeps running and the window keeps working.
+        // with it. The host keeps running and the window keeps working.
         app.UnhandledException += (_, e) =>
         {
             Report("on the window's thread", e.Exception, fatal: false);
@@ -53,7 +53,7 @@ public static class CrashHandlers
         if (_quiet)
             return;
 
-        // One box at a time: an error that repeats on every refresh would
+        // One box at a time. An error that repeats on every refresh would
         // otherwise stack a new box four times a second. Repeats while one is
         // open are still logged above.
         if (Interlocked.Exchange(ref _boxOpen, 1) == 1)

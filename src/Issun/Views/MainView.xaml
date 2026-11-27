@@ -20,9 +20,9 @@
              theme resource gives a page's width, so it is typed. It was 820,
              from Issun's first window, with no source. -->
         <!-- The Grid is only there to centre the column. Placed straight in
-             the ScrollViewer, a column held to MaxWidth was centred by its
+             the ScrollViewer, a column limited to MaxWidth was centred by its
              content's natural width rather than the 1000 it's drawn at, so
-             in a wide window it sat right of centre, the more so the narrower
+             in a wide window it was right of centre, the more so the narrower
              its content (the owner, 14 Nov 2026: "menu is off-center"; 665
              epx left and 257 right, maximized at 1920). Measured in a layout
              dump at 1908 wide: 551.5 from the left without the Grid, 454 with
@@ -60,13 +60,13 @@
                          ImageBrush rather than an Image so the corners clip.
 
                          The hairline is the owner's policy for pictures (13 Nov
-                         2026), not Windows': Quick Settings' media card draws
+                         2026), not Windows'. Quick Settings' media card draws
                          none. Width: one physical pixel at any scale, as Apple
                          Music for Windows draws its covers' (measured at 150%,
                          where 1 epx would be 1.5 px and WinUI drew 2).
                          Colour: the theme's ControlStrokeColorDefault, the
                          stroke an unfocused combo box and a pressed button
-                         wear. Corners:
+                         use. Corners:
                          ControlCornerRadius, 4, which Microsoft Learn's
                          "Geometry" page gives to in-page elements. It is drawn
                          over the art, as Apple Music draws its own, so a cover
@@ -86,7 +86,7 @@
                              light and #12FFFFFF in dark, on the card's #B3FFFFFF and
                              #0DFFFFFF. It was SubtleFillColorSecondary, a hover fill, and
                              ControlFillColorDefault is the card's own colour in light.
-                             No hairline on it: PersonPicture has one, but the owner
+                             No hairline on it. PersonPicture has one, but the owner
                              asked for none (13 Nov 2026), as Ammy's square has none;
                              the hairline below edges covers only. -->
                         <Border CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource ControlAltFillColorQuarternaryBrush}"
@@ -122,7 +122,7 @@
                          both in the primary text colour, with nothing between
                          them. Its title measured 10 effective pixels to the
                          cap, its artist 8.7. The 16 before the cover isn't
-                         from it: its title was too short to show the gap. -->
+                         from it. Its title was too short to show the gap. -->
                     <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
 
                         <!-- A track -->
@@ -130,12 +130,12 @@
                             <!-- One line, cut short with an ellipsis, never a second line
                                  (the owner, 14 Nov 2026: "truncate text instead of adding
                                  more lines"; it was two lines at most). The full title is
-                                 the tooltip. The explicit badge sits beside the title
+                                 the tooltip. The explicit badge is beside the title
                                  rather than in it, so a long title's ellipsis comes before
-                                 the badge and the badge stays: the Grid is left-aligned and
-                                 sized to what it holds, so the badge follows a short title
+                                 the badge and the badge stays. The Grid is left-aligned and
+                                 sized to what it contains, so the badge follows a short title
                                  and ends the line after a long one's ellipsis. Its own
-                                 RichTextBlock (Body Strong's size and weight) holds the
+                                 RichTextBlock (Body Strong's size and weight) contains the
                                  space before it, in the title's font, and keeps it on the
                                  title's baseline, where iOS's Lock Screen puts the badge.
 
@@ -324,7 +324,7 @@
             <!-- SettingsExpander, as Windows 11 Settings' rows that open (the
                  owner, 12 Nov 2026), the title alone (its description went the
                  same day). What it opens to is one card of free-form content,
-                 left-aligned, the toolkit's way of holding it. -->
+                 left-aligned, the toolkit's way of showing it. -->
             <tk:SettingsExpander Header="Diagnostics" IsExpanded="{x:Bind ViewModel.DiagnosticsExpanded, Mode=TwoWay}"
                                  Margin="0,22,0,4">
                 <tk:SettingsExpander.Items>

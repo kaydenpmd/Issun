@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- The only version number a human sets. CI supplies IssunBuild (a commit
-         count, so it climbs on its own) and IssunCommit (short SHA); local
+         count, so it increases on its own) and IssunCommit (short SHA); local
          builds report build 0, shown as "dev". Read back by IssunInfo. -->
     <VersionPrefix>0.1.0</VersionPrefix>
     <IssunBuild Condition="'$(IssunBuild)' == ''">0</IssunBuild>

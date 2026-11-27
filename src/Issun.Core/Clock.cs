@@ -1,9 +1,9 @@
 namespace Issun.Core;
 
 /// <summary>
-/// Wall-clock seconds since the Unix epoch, as a double — the same unit as
-/// Python's <c>time.time()</c>, so arithmetic ported from relay.py keeps its
-/// shape. Injected everywhere time matters so tests can move it by hand.
+/// Wall-clock seconds since the Unix epoch, as a double, the same unit as
+/// Python's <c>time.time()</c>, so arithmetic ported from relay.py stays the
+/// same. Injected everywhere time matters so tests can move it by hand.
 /// </summary>
 public interface IClock
 {
@@ -33,7 +33,7 @@ public sealed class ManualClock(double start = 1_750_000_000) : IClock
 
 public static class UnixTime
 {
-    /// <summary>Unix seconds to local time, for log lines — relay.py used time.localtime.</summary>
+    /// <summary>Unix seconds to local time, for log lines. relay.py used time.localtime.</summary>
     public static DateTime ToLocal(double seconds) =>
         DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
 }

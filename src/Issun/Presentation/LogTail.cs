@@ -8,16 +8,16 @@ namespace Issun.Presentation;
 /// The last few hundred log lines as the window's Log section shows them.
 ///
 /// Built from Log.Recent() plus Log.Written. The window subscribes first and
-/// reads Recent() second, so a line written in between arrives twice — once in
-/// the snapshot and once as an event — and is dropped the second time by
-/// identity. Missing it instead would be the worse failure: this view is where
+/// reads Recent() second, so a line written in between arrives twice, once in
+/// the snapshot and once as an event, and is dropped the second time by
+/// identity. Missing it instead would be the worse failure, because this view is where
 /// the owner looks when something has gone quiet.
 /// </summary>
 public sealed class LogTail
 {
     public const int Capacity = 300;
 
-    // Trimming is batched: removing one line from the front means rewriting the
+    // Trimming is batched. Removing one line from the front means rewriting the
     // whole text box, so it happens once per this many lines rather than on
     // every line past the capacity.
     private const int TrimSlack = 60;
@@ -46,7 +46,7 @@ public sealed class LogTail
     public (string Appended, bool Reload) Add(IEnumerable<LogEntry> entries)
     {
         // Log.Write raises its event after releasing its lock, so a duplicate can
-        // trail the snapshot by a moment — but not by seconds. Past that, the
+        // trail the snapshot by a moment, but not by seconds. Past that, the
         // identities are only memory.
         if (_seeded.Count > 0 && DateTime.UtcNow - _seededAt > TimeSpan.FromSeconds(10))
             _seeded.Clear();
@@ -72,7 +72,7 @@ public sealed class LogTail
         return (appended.ToString(), false);
     }
 
-    /// <summary>"21:14:03  [rpc] connected to Discord" — the log file's line without its date.</summary>
+    /// <summary>"21:14:03  [rpc] connected to Discord", the log file's line without its date.</summary>
     public static string Format(LogEntry e) =>
         e.At.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + e.Text;
 }

@@ -55,7 +55,7 @@ public sealed class Command : ICommand
 /// <summary>
 /// A button whose action awaits the host. Disabled while it runs, so a second
 /// click can't start a second Funnel request or a second key replacement, and
-/// every failure is logged and handed to <paramref name="onError"/> rather than
+/// every failure is logged and passed to <paramref name="onError"/> rather than
 /// disappearing into an unobserved task.
 /// </summary>
 public sealed class AsyncCommand(string what, Func<Task> execute, Action<Exception> onError, Func<bool>? canExecute = null)

@@ -4,13 +4,13 @@ namespace Issun.Core.Presence;
 /// relay.py's <c>pad_for_discord()</c>.
 ///
 /// Discord requires <c>details</c> and <c>state</c> to be at least two
-/// characters and refuses the whole activity otherwise — as a server error,
+/// characters and refuses the whole activity otherwise, as a server error,
 /// not a validation warning. One-character titles are ordinary ("4", "T",
 /// "Ø"); the one that found this was "i" by Kendrick Lamar, hit on shuffle.
 /// relay.py's worker read the refusal as a dropped socket, reconnected,
 /// re-sent the identical payload and looped until the song changed, with
 /// presence empty for about a minute. Padding is the first of the three fixes
-/// from relay 1.3.0; the other two live in the presence worker, which must
+/// from relay 1.3.0; the other two are in the presence worker, which must
 /// keep a refused payload (<see cref="DiscordRejectedException"/>) apart from a
 /// lost connection.
 ///
@@ -38,7 +38,7 @@ public sealed class DiscordText
 
     /// <summary>
     /// The padding half on its own, for fields where "Unknown" would be a false
-    /// statement rather than a placeholder — an album tooltip.
+    /// statement rather than a placeholder, such as an album tooltip.
     /// </summary>
     internal string PadToMinimum(string text, string label)
     {

@@ -39,7 +39,7 @@
                 <!-- The code you see is drawn by the compositor, as a child
                      visual of QrHost, through Win2D's Gaussian blur, so its
                      blur can be animated (PairingCards.xaml.cs). The Image
-                     under it holds the sharp code at no opacity: without a
+                     under it contains the sharp code at no opacity. Without a
                      picture of its own an Image is offscreen to UI Automation
                      (sandbox, 13 Nov 2026), and screen readers would skip the
                      code. Siblings, as an element's opacity would apply to a

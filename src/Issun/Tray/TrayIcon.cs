@@ -17,10 +17,10 @@ namespace Issun.Tray;
 /// top-level windows, and so do WM_QUERYENDSESSION and WM_ENDSESSION, which
 /// tell Issun that Windows is signing out or shutting down (WPF's
 /// SessionEnding). The menu is a Win32 popup menu with the foreground-window
-/// dance that makes it close when you click elsewhere (KB135788), and it
+/// workaround that makes it close when you click elsewhere (KB135788), and it
 /// follows dark mode, which the WPF build's WinForms menu didn't.
 ///
-/// UI thread only: WinUI's message loop pumps this window's messages too.
+/// UI thread only, because WinUI's message loop pumps this window's messages too.
 /// </summary>
 public sealed class TrayIcon : IDisposable
 {
@@ -30,7 +30,7 @@ public sealed class TrayIcon : IDisposable
     private const string WindowClass = "IssunTray";
 
     private readonly MainViewModel _vm;
-    private readonly WndProc _proc; // kept alive: the window holds a pointer to it
+    private readonly WndProc _proc; // kept alive, because the window holds a pointer to it
     private readonly uint _taskbarCreated;
     private readonly nint _icon;
     private readonly Action _open, _quit;
@@ -57,15 +57,15 @@ public sealed class TrayIcon : IDisposable
         };
         if (RegisterClassExW(ref wc) == 0)
             Log.Write($"[ui] the tray icon's window class wasn't registered (error {Marshal.GetLastWin32Error()})");
-        // No title: a window named Issun would be found in place of the main one.
+        // No title, because a window named Issun would be found in place of the main one.
         _hwnd = CreateWindowExW(0, WindowClass, "", 0, 0, 0, 0, 0, 0, 0, inst, 0);
         if (_hwnd == 0)
             Log.Write($"[ui] the tray icon's window wasn't created (error {Marshal.GetLastWin32Error()})");
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
 
         // The frame nearest the small-icon size for this screen's scaling,
-        // rather than the 256 px one scaled down to mush.
-        // At this window's DPI: plain GetSystemMetrics gives the 100% size.
+        // rather than the 256 px one scaled down and blurred.
+        // At this window's DPI, because plain GetSystemMetrics gives the 100% size.
         var size = IconSize(_hwnd, SM_CXSMICON);
         _icon = LoadTrayIcon(size, out var framePx);
         if (_icon == 0)
@@ -120,7 +120,7 @@ public sealed class TrayIcon : IDisposable
             Log.Write("[ui] the tray icon didn't take version 4");
     }
 
-    /// <summary>A notification from the tray icon. Used once, ever: to say that closing the window left Issun running here.</summary>
+    /// <summary>A notification from the tray icon. Used once, ever, to say that closing the window left Issun running here.</summary>
     public void ShowHint(string title, string text)
     {
         if (_disposed)
@@ -143,7 +143,7 @@ public sealed class TrayIcon : IDisposable
     }
 
     // Presentation.TrayText already clips to the shell's 127 characters; this
-    // is the backstop, because the shell's buffer is 128 including the end.
+    // is the second check, because the shell's buffer is 128 including the end.
     private static string Clip(string text) =>
         text.Length <= Presentation.TrayText.MaxLength ? text : Presentation.TrayText.Clip(text);
 
@@ -168,7 +168,7 @@ public sealed class TrayIcon : IDisposable
                         _open();
                     return 0;
                 case WM_QUERYENDSESSION:
-                    // As WPF's SessionEnding: stop cleanly while there's time,
+                    // As WPF's SessionEnding, stop cleanly while there's time,
                     // and let Windows go on (TRUE).
                     _sessionEnding(((long)lParam & ENDSESSION_LOGOFF) == 0);
                     return 1;
@@ -218,7 +218,7 @@ public sealed class TrayIcon : IDisposable
             return;
         _disposed = true;
         _vm.PropertyChanged -= OnViewModelChanged;
-        // Removed now, not when the pointer next passes over its ghost.
+        // Removed now, not when the pointer next passes over the leftover icon.
         var d = Data(0);
         Shell_NotifyIconW(NIM_DELETE, ref d);
         DestroyWindow(_hwnd);

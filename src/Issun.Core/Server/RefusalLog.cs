@@ -7,8 +7,8 @@ namespace Issun.Core.Server;
 /// One log line per kind of refused request per minute.
 ///
 /// relay.py logged nothing for a 401 or a 404, so a phone with the wrong key
-/// or an Endpoint missing its /now-playing sat in the log looking exactly like
-/// a phone that had stopped pushing — the silent failure this project keeps
+/// or an Endpoint missing its /now-playing looked, in the log, exactly like
+/// a phone that had stopped pushing, the silent failure this project keeps
 /// paying for. Every refusal is written down now. But this endpoint is on the
 /// public internet through Funnel, and a misconfigured phone repeats itself
 /// every 30 seconds, so each kind is written at most once a minute and says

@@ -10,7 +10,7 @@ namespace Issun.Demo;
 /// A pretend host for --demo and --screenshot: made-up tracks (or, on the
 /// owner's PC, songs from a list kept there; see DemoSongs), a phone that
 /// checks in every five seconds, a Discord connection that drops and comes
-/// back, and a phone that goes quiet once per loop — every state the window
+/// back, and a phone that goes quiet once per loop. That covers every state the window
 /// has to draw, cycling in about three minutes.
 ///
 /// It receives nothing, sends nothing to Discord, runs no Tailscale commands,
@@ -72,7 +72,7 @@ public sealed class DemoHost : IIssunHost
     private DiscordLinkState _discordWas = DiscordLinkState.Disconnected;
     private string? _activityWas;
 
-    /// <param name="startPhase">Which step of the script to open on — --demo-phase, for screenshotting one state.</param>
+    /// <param name="startPhase">Which step of the script to open on, from --demo-phase, for screenshotting one state.</param>
     /// <param name="tailscaleState">--demo-tailscale: 0 not installed, 1 not signed in, 2 Funnel and Run unattended off (the default), 3 both on.</param>
     public DemoHost(IClock? clock = null, int startPhase = 0, int? tailscaleState = null)
     {
@@ -91,7 +91,7 @@ public sealed class DemoHost : IIssunHost
             _ => _tailscale,
         };
 
-        // Invented releases, except the one-character title: "i" by Kendrick
+        // Invented releases, except the one-character title. "i" by Kendrick
         // Lamar is the track that exposed Discord's two-character minimum, so
         // the demo keeps it to show a title that short still lays out.
         _tracks =
@@ -104,7 +104,7 @@ public sealed class DemoHost : IIssunHost
             new("Brush Gods", "The Celestial Envoys", "Nippon Suite", 243, "1440000003",
                 DemoCovers.Create(Color.FromRgb(232, 220, 236), Color.FromRgb(120, 92, 140), Color.FromRgb(250, 214, 120), 3),
                 Explicit: true),
-            // No cover and no catalog ID, with a title long enough to wrap: the
+            // No cover and no catalog ID, with a title long enough to wrap. The
             // placeholder and the two-line clamp both need something to draw.
             new("A Title Long Enough to Need Two Lines, Because Some Releases Carry Every Remix Credit in It (Extended Mix)",
                 "Several Artists & a Featured Guest", "", 412, null, null),
@@ -115,7 +115,7 @@ public sealed class DemoHost : IIssunHost
         // On the owner's PC, real songs picked at random from a list kept
         // there (DemoSongs) take the plain songs' places, and the explicit
         // one's when the list has an explicit song. "i" and the long title
-        // stay: they are there for their edge cases.
+        // stay, because they are there for their edge cases.
         var own = DemoSongs.LoadShuffled();
         DemoTrack? Take(Func<DemoSongs.Song, bool> fits)
         {
@@ -139,7 +139,7 @@ public sealed class DemoHost : IIssunHost
     /// <summary>Always true, so the pairing banner can be seen.</summary>
     public bool FirstRun => true;
 
-    /// <summary>A temp folder, never Issun's real one: the demo must not leave files among the owner's logs.</summary>
+    /// <summary>A temp folder, never Issun's real one. The demo must not leave files among the owner's logs.</summary>
     public string DataFolder => Path.Combine(Path.GetTempPath(), "Issun demo");
 
     public bool StartWithWindows
@@ -157,7 +157,7 @@ public sealed class DemoHost : IIssunHost
         Log.Write($"[demo] {IssunInfo.Wire} running on made-up data: nothing is received, and nothing is sent to Discord");
         Directory.CreateDirectory(DataFolder);
         // One tick now, so the first snapshot anyone reads already has a track
-        // in it — --screenshot renders straight after this returns.
+        // in it, because --screenshot renders straight after this returns.
         Tick();
         lock (_gate)
             _timer ??= new Timer(_ => Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));

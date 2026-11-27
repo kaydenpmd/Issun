@@ -6,7 +6,7 @@ public enum ThemeChoice { System, Light, Dark }
 
 /// <summary>
 /// The command line, parsed. Unknown arguments are reported rather than
-/// ignored: a mistyped --backgorund in a Run key would otherwise open the
+/// ignored. A mistyped --backgorund in a Run key would otherwise open the
 /// window at every logon with nothing saying why.
 /// </summary>
 public sealed record StartupOptions
@@ -44,7 +44,7 @@ public sealed record StartupOptions
     public IReadOnlyList<string> Problems { get; init; } = [];
 
     /// <summary>
-    /// A screenshot never runs the real host: it must be safe to take while the
+    /// A screenshot never runs the real host. It must be safe to take while the
     /// real Issun is running, so it can't bind the port, open Discord's pipe or
     /// write settings.
     /// </summary>

@@ -7,7 +7,7 @@ namespace Issun.Core;
 
 /// <summary>
 /// The track fields of a POST /now-playing body, as Ammy's PresenceRelay.push()
-/// sends them. Values are raw: null means the key was absent. Defaults and the
+/// sends them. Values are raw, so null means the key was absent. Defaults and the
 /// 128-character clip are applied by <see cref="TrackText"/>, the way
 /// relay.py's build_payload applied them, so projections that want the raw
 /// value (GET /now-playing) still have it.
@@ -20,7 +20,7 @@ public sealed record TrackInfo
     public double? Duration { get; init; }
     public double? Elapsed { get; init; }
 
-    /// <summary>playbackStoreID, trimmed. May be "0" or "-1", which mean none — see <see cref="TrackText.StoreId"/>.</summary>
+    /// <summary>playbackStoreID, trimmed. May be "0" or "-1", which mean none. See <see cref="TrackText.StoreId"/>.</summary>
     public string? StoreId { get; init; }
 
     /// <summary>~80 KB of JPEG, sent once per track rather than on every heartbeat.</summary>
@@ -28,7 +28,7 @@ public sealed record TrackInfo
 
     /// <summary>
     /// The source's word on whether the track is explicit; null when it said
-    /// nothing. Ammy sends <c>explicit: true</c> and never false: iOS answers
+    /// nothing. Ammy sends <c>explicit: true</c> and never false, because iOS answers
     /// with a plain yes or no, and its no covers an unrated track as well as a
     /// clean one. Read it through <see cref="TrackText.Explicit"/>.
     /// </summary>
@@ -54,8 +54,8 @@ public sealed class NowPlayingPush
     public string? AppVersion { get; init; }
 
     /// <summary>
-    /// Milliseconds since epoch on the phone. Only a JSON integer counts —
-    /// relay.py required isinstance(seq, int) and not bool — anything else is
+    /// Milliseconds since epoch on the phone. Only a JSON integer counts.
+    /// relay.py required isinstance(seq, int) and not bool. Anything else is
     /// null, and a null seq always applies.
     /// </summary>
     public long? Seq { get; init; }
@@ -63,7 +63,7 @@ public sealed class NowPlayingPush
     public JsonObject? Diag { get; init; }
 
     /// <summary>
-    /// The track, only when <see cref="Playing"/> — relay.py stored the body
+    /// The track, only when <see cref="Playing"/>. relay.py stored the body
     /// only then (<c>state.set(body if body.get("playing") else None)</c>).
     /// </summary>
     public TrackInfo? Track { get; init; }
@@ -95,7 +95,7 @@ public sealed class NowPlayingPush
 
     /// <summary>
     /// A JSON true or false; null for anything else, absence included. Stricter
-    /// than <see cref="Truthy"/> on purpose: relay.py never read this field, so
+    /// than <see cref="Truthy"/> on purpose. relay.py never read this field, so
     /// there is no Python behaviour to match, and "false" is truthy.
     /// </summary>
     public static bool? Bool(JsonNode? node) => node is JsonValue v
@@ -107,7 +107,7 @@ public sealed class NowPlayingPush
         }
         : null;
 
-    /// <summary>A JSON string; null for anything else. Strict like <see cref="Bool"/>: relay.py never read these fields.</summary>
+    /// <summary>A JSON string; null for anything else. Strict like <see cref="Bool"/>, because relay.py never read these fields.</summary>
     public static string? JsonString(JsonNode? node) =>
         node is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
 
@@ -176,7 +176,7 @@ public static class TrackText
     /// <summary>
     /// Whether to mark the track explicit, as Apple Music's "E" does. The
     /// source's own word first; when it said nothing, what the exact store-ID
-    /// lookup found, once that has run. Never fuzzy search: the clean and
+    /// lookup found, once that has run. Never fuzzy search, because the clean and
     /// explicit versions of a song are separate catalog entries with the same
     /// title, which is exactly the near miss a fuzzy match makes. Never
     /// performs a lookup, so GET /now-playing can use it.

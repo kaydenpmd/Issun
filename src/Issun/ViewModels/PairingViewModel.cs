@@ -12,7 +12,7 @@ namespace Issun.ViewModels;
 /// source is checking in. The setup window's page and the main window's
 /// section are the same cards on this one view model (the owner, 12 Nov 2026:
 /// "i want parity between the connect your source screen on setup and on the
-/// main screen", "favor the setup screen"), so they can't drift apart.
+/// main screen", "favor the setup screen"), so they can't differ.
 ///
 /// The endpoint is a field: Tailscale's endpoint until edited, editable either
 /// way, and applied by Regenerate or when the owner leaves (the setup page,
@@ -108,11 +108,11 @@ public sealed class PairingViewModel : Observable
 
     private string _endpointText = "";
 
-    /// <summary>The endpoint the QR code carries, as last applied; null for none.</summary>
+    /// <summary>The endpoint the QR code encodes, as last applied; null for none.</summary>
     private string? _qrEndpoint;
 
     /// <summary>
-    /// The key the QR code carries. Not read live from the settings: a new key
+    /// The key the QR code encodes. Not read live from the settings, so a new key
     /// made while the endpoint is being edited waits for the reload button
     /// (the owner, 12 Nov 2026).
     /// </summary>
@@ -126,12 +126,12 @@ public sealed class PairingViewModel : Observable
 
     /// <summary>
     /// A new key was made while the endpoint was being edited, so the code
-    /// still carries the old one. Keeps the reload button up even if the edit
+    /// still encodes the old one. Keeps the reload button up even if the edit
     /// is undone, until it is pressed.
     /// </summary>
     private bool _qrKeyStale;
 
-    /// <summary>Edited at all: Tailscale no longer fills the field in.</summary>
+    /// <summary>Edited at all, so Tailscale no longer fills the field in.</summary>
     private bool _endpointTouched;
 
     /// <summary>
@@ -253,9 +253,9 @@ public sealed class PairingViewModel : Observable
     }
 
     /// <summary>
-    /// Applies the field to the QR code: the code is redrawn with it, and a
+    /// Applies the field to the QR code. The code is redrawn with it, and a
     /// blank field leaves the endpoint out of the code, so the source keeps its
-    /// own. Nothing is saved. Issun's own address is always Tailscale's: the
+    /// own. Nothing is saved. Issun's own address is always Tailscale's. The
     /// Public address override that this used to save went on 13 Nov 2026 (the
     /// owner: "clear that publicbase mechanic"), after the old Cloudflare
     /// address it held from relay.py's .env kept showing in setup.
@@ -322,7 +322,7 @@ public sealed class PairingViewModel : Observable
     /// a QR code that has expired gets <c>blur(4px)</c> at 30% opacity. A CSS
     /// blur's length is the Gaussian's standard deviation, as WinUI's
     /// BlurAmount is, so these go in as they are, in DIPs. No system value
-    /// exists for this: Windows itself doesn't blur secrets. A blur hides the
+    /// exists for this. Windows itself doesn't blur secrets. A blur hides the
     /// code from a glance or a screenshot; it isn't encryption.
     /// </summary>
     private const double HiddenBlur = 8, StaleBlur = 4, StaleOpacity = 0.3;
@@ -330,8 +330,8 @@ public sealed class PairingViewModel : Observable
     // ───────────────────────────── QR code ─────────────────────────────
 
     /// <summary>
-    /// The QR code carries the key, so like the key it is blurred until Show:
-    /// a screenshot of the window shouldn't give the key away.
+    /// The QR code encodes the key, so like the key it is blurred until Show.
+    /// A screenshot of the window shouldn't give the key away.
     /// </summary>
     public bool QrShown
     {
@@ -357,7 +357,7 @@ public sealed class PairingViewModel : Observable
     /// How blurred the code is drawn, as a Gaussian standard deviation in DIPs:
     /// MetaMask's 8 while hidden, its 4 for an expired code while the code
     /// needs regenerating (the owner, 12 Nov 2026: a code that's out of date
-    /// shouldn't be scanned, and Regenerate stands where Show was), else
+    /// shouldn't be scanned, and Regenerate is where Show was), else
     /// sharp. PairingCards animates between them.
     /// </summary>
     public double QrBlurAmount => !_qrShown ? HiddenBlur : ShowReload ? StaleBlur : 0;
@@ -367,14 +367,14 @@ public sealed class PairingViewModel : Observable
 
     public bool HasQr => _qrPixels is not null;
 
-    /// <summary>The code's pixels, always sharp: the blur is drawn over them by the compositor (PairingCards), so the picture is never a copy blurred in advance.</summary>
+    /// <summary>The code's pixels, always sharp. The blur is drawn over them by the compositor (PairingCards), so the picture is never a copy blurred in advance.</summary>
     public Pixels? QrPixels => _qrPixels;
     private Pixels? _qrPixels;
 
     /// <summary>
-    /// The sharp code as an image, for the Image that holds the code's place
+    /// The sharp code as an image, for the Image that occupies the code's place
     /// at no opacity, so UI Automation sees a real image there (PairingCards).
-    /// Never visible: what's seen is the compositor's blurred copy.
+    /// Never visible. What's seen is the compositor's blurred copy.
     /// </summary>
     public ImageSource? QrSource { get => _qrSource; private set => Set(ref _qrSource, value); }
     private ImageSource? _qrSource;
@@ -392,7 +392,7 @@ public sealed class PairingViewModel : Observable
     private void UpdateQr()
     {
         // Either half may be missing; the source fills in only what the code
-        // carries (the owner, 12 Nov 2026).
+        // encodes (the owner, 12 Nov 2026).
         _qrKey ??= _host.Settings.Key;
         var key = _qrKey is { Length: > 0 } k ? k : null;
         if (_qrEndpoint is null && key is null)
@@ -403,7 +403,7 @@ public sealed class PairingViewModel : Observable
         }
         var payload = PairingCode.Payload(_qrEndpoint, key);
         // White on black in dark mode (the owner, 12 Nov 2026), so the drawn
-        // code follows a theme switch too: Refresh runs on every change.
+        // code follows a theme switch too. Refresh runs on every change.
         var dark = AppTheme.IsDark;
         var drawn = (dark ? "dark:" : "light:") + payload;
         if (drawn == _qrFor)

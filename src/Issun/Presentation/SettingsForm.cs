@@ -5,10 +5,10 @@ namespace Issun.Presentation;
 
 /// <summary>
 /// The settings the window lets a person edit, as the text they typed. Only
-/// these fields: the key and the public address have their own controls in
+/// these fields, because the key and the public address have their own controls in
 /// Connect your source, and building a Settings from a stale copy of either
 /// would quietly undo a change made there since the form loaded. (The public
-/// address had a field here, under Advanced, until 12 Nov 2026: the owner had
+/// address had a field here, under Advanced, until 12 Nov 2026. The owner had
 /// it removed once the endpoint field did the same.)
 /// </summary>
 public sealed record SettingsFields
@@ -32,8 +32,8 @@ public static class SettingsForm
 {
     /// <summary>
     /// Checks the typed fields and, when all are valid, lays them over
-    /// <paramref name="current"/> — the host's settings at the moment of
-    /// applying, so everything the form doesn't edit is carried through as it
+    /// <paramref name="current"/>, the host's settings at the moment of
+    /// applying, so everything the form doesn't edit is kept as it
     /// is now rather than as it was when the form loaded.
     /// </summary>
     public static SettingsValidation Validate(SettingsFields f, Settings current)

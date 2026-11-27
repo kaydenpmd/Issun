@@ -35,7 +35,7 @@ public static class TrayText
         if (text.Length <= MaxLength)
             return text;
         var cut = MaxLength - 1;
-        // Never split an emoji (a surrogate pair) in half: the shell would draw
+        // Never split an emoji (a surrogate pair) in half, because the shell would draw
         // the orphaned half as a box.
         if (char.IsHighSurrogate(text[cut - 1]))
             cut--;

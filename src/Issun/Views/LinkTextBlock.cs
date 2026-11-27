@@ -9,7 +9,7 @@ namespace Issun.Views;
 /// <summary>
 /// <c>v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}"</c> on a TextBlock:
 /// the text, with every http(s) address in it made clickable. For command
-/// output whose next step is a link — `tailscale funnel` on a tailnet that
+/// output whose next step is a link. `tailscale funnel` on a tailnet that
 /// hasn't allowed Funnel answers with the admin page that allows it.
 /// </summary>
 public static class LinkTextBlock

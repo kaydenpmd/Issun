@@ -9,7 +9,7 @@ namespace Issun.Views;
 /// The window's content, as a control of its own so --screenshot can lay it
 /// out and render it in a window that never reaches the screen.
 ///
-/// Code-behind holds only what bindings can't do: appending to the log box
+/// Code-behind contains only what bindings can't do: appending to the log box
 /// without losing its scroll position.
 /// </summary>
 public sealed partial class MainView : UserControl
@@ -25,7 +25,7 @@ public sealed partial class MainView : UserControl
         LogBox.Text = viewModel.LogText;
         LogBox.Loaded += (_, _) =>
         {
-            // Opening the section lands on the newest line, like a terminal.
+            // Opening the section scrolls to the newest line, like a terminal.
             _logScroller = FindScroller(LogBox);
             ScrollLogToEnd();
         };
@@ -64,7 +64,7 @@ public sealed partial class MainView : UserControl
     private void OnLogUpdated(string appended, bool reload)
     {
         // Follow new lines only if the person was already at the bottom. If they
-        // scrolled up to read something, new lines must not yank it away.
+        // scrolled up to read something, new lines must not scroll it away.
         var s = _logScroller;
         var atEnd = s is null || s.VerticalOffset + s.ViewportHeight >= s.ExtentHeight - 4;
         var offset = s?.VerticalOffset ?? 0;

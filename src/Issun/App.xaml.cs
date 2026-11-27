@@ -12,7 +12,7 @@ using Microsoft.UI.Xaml;
 namespace Issun;
 
 /// <summary>
-/// Startup and shutdown. Issun lives in the tray: the window is created on
+/// Startup and shutdown. Issun runs in the tray: the window is created on
 /// first open, closing it only hides it, and the process ends only through
 /// Quit (or Windows signing out).
 ///
@@ -66,9 +66,9 @@ public partial class App : Application
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 
         // Until the tray icon exists, an exception here would leave a process
-        // with no window, no icon and no way to quit it — running, invisible,
+        // with no window, no icon and no way to quit it, running, invisible,
         // and holding the single-instance lock so the next launch does nothing
-        // either. So startup failures end the process, loudly.
+        // either. So startup failures end the process, with a message box.
         try
         {
             if (_options.ScreenshotPath is not null)
@@ -99,7 +99,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             // The window stays up (or comes up) so the person can see why and
-            // change the setting that caused it — a port already in use, most
+            // change the setting that caused it, a port already in use, most
             // likely, while relay.py is still running.
             Log.Write($"[ui] Issun couldn't start: {CrashHandlers.Describe(ex)}");
             _vm!.ReportStartupFailure(ex);
@@ -198,7 +198,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// This copy is a download: install it, quitting a running Issun first,
+    /// This copy is a download. Install it, quitting a running Issun first,
     /// and start the installed copy in its place. Every failure is shown,
     /// because nothing else will explain why opening the file did nothing.
     /// </summary>
@@ -239,7 +239,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Settings › Apps › Uninstall. No question of Issun's own: Windows 11's
+    /// Settings › Apps › Uninstall. No question of Issun's own. Windows 11's
     /// Settings asks first, in its own flyout, before it runs this, so asking
     /// again was a second "are you sure" (the owner, 12 Nov 2026: "drop it").
     /// The settings, key, logs and check-in history stay, so installing again
@@ -313,7 +313,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Disposes the host off the UI thread, and gives up after a few seconds:
+    /// Disposes the host off the UI thread, and gives up after a few seconds, because
     /// a Discord pipe that never answers must not leave Issun unable to quit.
     /// </summary>
     private async Task StopHostAsync()
@@ -352,7 +352,7 @@ public partial class App : Application
         if (_host is { } host)
         {
             _host = null;
-            // Blocking the UI thread is deliberate here: once this returns
+            // Blocking the UI thread is deliberate here, because once this returns
             // Windows may end the process at any moment. Run on the pool so a
             // continuation that wants this thread can't deadlock the wait.
             try

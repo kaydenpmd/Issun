@@ -10,7 +10,7 @@ namespace Issun.Core.Platform;
 /// address to Issun.
 ///
 /// Funnel replaced a Cloudflare tunnel in September 2026 because it removed the
-/// worst onboarding requirement — a domain and a Cloudflare account — and left
+/// worst onboarding requirement, which was a domain and a Cloudflare account, and left
 /// "a free Tailscale login" in its place. Every problem this class can find is
 /// described in words the person can act on without knowing what a proxy
 /// handler is, because each one is otherwise a phone that just says
@@ -28,7 +28,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// Longer than a probe: turning Funnel on for a tailnet that hasn't allowed
     /// it prints a login.tailscale.com link and then waits for someone to open
     /// it. Thirty seconds is enough to finish when the link isn't needed, and
-    /// short enough to hand the link back when it is.
+    /// short enough to return the link when it is.
     /// </summary>
     public static readonly TimeSpan FunnelTimeout = TimeSpan.FromSeconds(30);
 
@@ -40,7 +40,7 @@ public sealed partial class TailscaleCli : ITailscale
     private readonly object _logGate = new();
     private HashSet<string> _loggedLastProbe = new(StringComparer.Ordinal);
 
-    /// <param name="runner">Stands in for real processes in tests.</param>
+    /// <param name="runner">Replaces real processes in tests.</param>
     /// <param name="locate">Finds tailscale.exe; null means <see cref="Locate()"/>.</param>
     public TailscaleCli(IProcessRunner? runner = null, Func<string?>? locate = null)
     {
@@ -50,9 +50,9 @@ public sealed partial class TailscaleCli : ITailscale
 
     /// <summary>
     /// tailscale.exe on PATH, then in Program Files. Looked up on every call
-    /// rather than once: installing Tailscale while Issun is running should be
+    /// rather than once. Installing Tailscale while Issun is running should be
     /// noticed on the next check, and a running process never sees the PATH the
-    /// installer just changed — which is what the Program Files fallback is for.
+    /// installer just changed, which is what the Program Files fallback is for.
     /// </summary>
     public static string? Locate() => Locate(
         Environment.GetEnvironmentVariable("PATH"),
@@ -108,7 +108,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// Every line this class logs goes through here. The log gets pasted into
     /// chats and screenshots while debugging, so the tailnet half of any
     /// *.ts.net name is masked; the machine half stays, because "which PC" is
-    /// often the question. What the person is shown on screen is never masked —
+    /// often the question. What the person is shown on screen is never masked,
     /// only the log.
     /// </summary>
     internal static void Say(string line) => Log.Write(Redact(line));
@@ -124,9 +124,9 @@ public sealed partial class TailscaleCli : ITailscale
 
     /// <summary>
     /// The window re-probes on a timer, so a probe logs what changed since the
-    /// previous one rather than repeating itself every few seconds: the first
+    /// previous one rather than repeating itself every few seconds. The first
     /// sighting of every failure is in the log, and so is its recovery. relay.py
-    /// learned the same lesson in 1.3.1, when the padding notice went from once
+    /// made the same change in 1.3.1, when the padding notice went from once
     /// per second to once per value.
     /// </summary>
     private void LogChanges(List<string> lines)
@@ -244,7 +244,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// Whether Funnel gets the public address to Issun, and if not, what to say.
     /// A route only counts when it is the whole of https://&lt;this machine&gt;
     /// on 443, forwarding to plain HTTP on 127.0.0.1 or localhost at Issun's
-    /// port — because that is exactly the address Issun hands Ammy
+    /// port, because that is exactly the address Issun gives Ammy
     /// (<see cref="TailscaleStatus.PublicBase"/> + "/now-playing"), and
     /// anything narrower leaves that address answering with someone else's 404.
     /// </summary>
@@ -287,7 +287,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// <summary>
     /// http://localhost:{port} or http://127.0.0.1:{port}, with or without a
     /// trailing slash; the CLI stores "localhost:8787" as the former. Not
-    /// [::1] — Issun binds 127.0.0.1 only, the way relay.py did — and not
+    /// [::1], because Issun binds 127.0.0.1 only, the way relay.py did, and not
     /// https+insecure://, because Issun speaks plain HTTP behind the tunnel.
     /// </summary>
     internal static bool TargetsIssun(string proxy, int port)
@@ -338,8 +338,8 @@ public sealed partial class TailscaleCli : ITailscale
             // Almost always the "Funnel is not enabled on your tailnet. To
             // enable, visit: https://login.tailscale.com/f/funnel?node=..."
             // prompt, which waits for the link to be opened. The output goes
-            // back verbatim: that link is the next step, and only this output
-            // carries it.
+            // back verbatim. That link is the next step, and only this output
+            // contains it.
             Say($"[tailscale] {command} still waiting after {Num(FunnelTimeout.TotalSeconds)} s: {Clip(OneLine(output))}");
             var advice = "Tailscale was still waiting after 30 seconds. If it printed a link above, open it, "
                          + "allow Funnel, then turn Funnel on again.";
@@ -425,8 +425,8 @@ public sealed partial class TailscaleCli : ITailscale
 
     /// <summary>
     /// winget's exit code when the package is already installed and there is
-    /// nothing newer (APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE): Tailscale
-    /// is there, which is what the button asked for.
+    /// nothing newer (APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE). Tailscale
+    /// is there, which is what the button is for.
     /// </summary>
     public const int WingetAlreadyInstalled = unchecked((int)0x8A15002B);
 
@@ -508,7 +508,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// <param name="BackendState">"Running", "NeedsLogin", "Stopped", "NeedsMachineAuth", "Starting", "NoState".</param>
     /// <param name="DnsName">Self.DNSName without its trailing dot; null when empty.</param>
     /// <param name="MagicDnsEnabled">CurrentTailnet.MagicDNSEnabled, when reported.</param>
-    /// <param name="FunnelAllowed">Whether the node holds the "funnel" capability; null when not reported.</param>
+    /// <param name="FunnelAllowed">Whether the node has the "funnel" capability; null when not reported.</param>
     /// <param name="HttpsAllowed">Whether the tailnet has HTTPS certificates turned on ("https"); null when not reported.</param>
     internal sealed record SelfStatus(
         string BackendState, string? DnsName, bool? MagicDnsEnabled, bool? FunnelAllowed, bool? HttpsAllowed = null);
@@ -538,8 +538,8 @@ public sealed partial class TailscaleCli : ITailscale
                 // CapMap is current; Capabilities is the deprecated list it
                 // replaced (1.102 still sends both). Either names "funnel" when
                 // the tailnet's policy grants it to this node, and "https" when
-                // the tailnet has HTTPS certificates on — Funnel needs both, and
-                // the CLI hands out a link to whichever is missing.
+                // the tailnet has HTTPS certificates on. Funnel needs both, and
+                // the CLI prints a link to whichever is missing.
                 string[]? names = null;
                 if (self.TryGetProperty("CapMap", out var capMap) && capMap.ValueKind == JsonValueKind.Object)
                     names = capMap.EnumerateObject().Select(p => p.Name).ToArray();
@@ -566,10 +566,10 @@ public sealed partial class TailscaleCli : ITailscale
         }
     }
 
-    /// <param name="HostPort">The Web key, e.g. "mypc.example-tailnet.ts.net:443".</param>
+    /// <param name="HostPort">The Web key, for example "mypc.example-tailnet.ts.net:443".</param>
     /// <param name="Mount">The handler's path, "/" for the whole site.</param>
     /// <param name="Proxy">Where it forwards, as stored: "http://localhost:8787".</param>
-    /// <param name="Foreground">Started without --bg: lives only as long as the terminal that started it.</param>
+    /// <param name="Foreground">Started without --bg, so it lasts only as long as the terminal that started it.</param>
     internal sealed record FunnelRoute(string HostPort, string Mount, string Proxy, bool Foreground)
     {
         public string Host => HostPort.LastIndexOf(':') is var i and >= 0 ? HostPort[..i] : HostPort;
@@ -586,7 +586,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// The parts of <c>tailscale funnel status --json</c> (a ServeConfig) that
     /// matter here. Web maps "host:port" to path handlers; AllowFunnel marks
     /// which of those hosts are public rather than tailnet-only; Foreground
-    /// holds the same shape again for each session started without --bg.
+    /// contains the same shape again for each session started without --bg.
     /// </summary>
     internal sealed class FunnelConfig
     {

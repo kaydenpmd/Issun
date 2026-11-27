@@ -14,17 +14,17 @@ internal static class KeyCheck
     /// <summary>The old name, still accepted so a phone on an older build keeps working after Issun replaces the relay.</summary>
     public const string LegacyHeader = "X-Relay-Secret";
 
-    /// <param name="configuredKey">Settings.Key, read for this request — a regenerated key applies to the very next one.</param>
+    /// <param name="configuredKey">Settings.Key, read for this request. A regenerated key applies to the very next one.</param>
     public static KeyVerdict Check(IHeaderDictionary headers, string configuredKey)
     {
         // relay.py stripped RELAY_KEY as it read it. An empty key refuses
-        // everything: a receiver with no key configured should be unreachable,
+        // everything, because a receiver with no key configured should be unreachable,
         // not reachable by anyone.
         var key = configuredKey.Trim();
         if (key.Length == 0)
             return KeyVerdict.NoKeyConfigured;
 
-        // headers.get("X-Relay-Key") or headers.get("X-Relay-Secret") or "" —
+        // headers.get("X-Relay-Key") or headers.get("X-Relay-Secret") or "", with
         // Python's `or`, so an X-Relay-Key that is present but empty falls
         // through to X-Relay-Secret instead of being compared. Where a header
         // is repeated, the first one counts, as http.client's .get() did.

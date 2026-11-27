@@ -9,10 +9,10 @@ namespace Issun.Threading;
 /// on the UI thread per interval.
 ///
 /// The host raises Changed from Kestrel's threads, the presence worker and
-/// timers — during a skip through a playlist that is several times a second,
+/// timers. During a skip through a playlist that is several times a second,
 /// and a check-in that changes three things raises three events. The window
-/// only needs the latest state, so every signal inside the interval folds into
-/// one refresh at its end, and nothing is ever dropped: a signal that arrives
+/// only needs the latest state, so every signal inside the interval merges into
+/// one refresh at its end, and nothing is ever dropped. A signal that arrives
 /// while a refresh is running schedules another.
 /// </summary>
 public sealed class Coalescer
@@ -36,7 +36,7 @@ public sealed class Coalescer
     public void Signal()
     {
         if (Interlocked.Exchange(ref _scheduled, 1) == 1)
-            return;     // a run is already on its way and will read the latest state
+            return;     // a run is already scheduled and will read the latest state
 
         var last = Interlocked.Read(ref _lastRun);
         var wait = last == 0 ? TimeSpan.Zero : _interval - Stopwatch.GetElapsedTime(last);
@@ -57,7 +57,7 @@ public sealed class Coalescer
 
     private void Run()
     {
-        // Cleared before the action, not after: a signal raised while the
+        // Cleared before the action, not after. A signal raised while the
         // action is reading state must schedule a fresh run, or its change
         // would wait for some unrelated later event to be shown.
         Interlocked.Exchange(ref _lastRun, Stopwatch.GetTimestamp());

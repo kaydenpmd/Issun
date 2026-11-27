@@ -4,16 +4,16 @@ using Issun.Core;
 namespace Issun.Presentation;
 
 /// <summary>
-/// One status row's words. It carried a level for a coloured dot beside the
+/// One status row's words. It had a level for a coloured dot beside the
 /// row until 16 Nov 2026, when the owner had the dots removed ("remove the
-/// colored dots gimmick from everywhere in the app"); the words say it all.
+/// colored dots gimmick from everywhere in the app"); the words are enough.
 /// </summary>
 public sealed record StatusLine(string Text);
 
 /// <summary>
-/// The four status rows, as words. Each describes the present: a reason that
+/// The four status rows, as words. Each describes the present. A reason that
 /// belonged to a past moment is only shown while it is still the current state,
-/// which is the rule Ammy's own status row settled on (item 8 in Ammy's
+/// which is the rule Ammy's own status row was given (item 8 in Ammy's
 /// CLAUDE.md) after a stale reason left its screen asserting something that had
 /// stopped being true.
 /// </summary>
@@ -53,8 +53,8 @@ public static class StatusText
             return new("Checking…");
         if (t.FunnelOn && t.FunnelTargetsPort)
         {
-            // Reaching Issun with a caveat — Funnel started in a terminal
-            // without --bg works now and stops with that terminal — shows the
+            // Reaching Issun with a caveat, namely Funnel started in a terminal
+            // without --bg, which works now and stops with that terminal, shows the
             // caveat, since that is the thing to act on.
             return Present(t.Detail) is { } caveat
                 ? new(caveat)
@@ -74,7 +74,7 @@ public static class StatusText
     /// <summary>
     /// Whether to offer "Turn on Funnel": whenever Funnel isn't cleanly
     /// reaching Issun, which includes reaching it from a terminal that will
-    /// close. Only when Tailscale is installed and signed in, though — before
+    /// close. Only when Tailscale is installed and signed in, though. Before
     /// that the command can only fail, and the row already says what to do first.
     /// </summary>
     public static bool OfferFunnel(TailscaleStatus? t) =>

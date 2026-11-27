@@ -4,11 +4,11 @@ namespace Issun.Core.Artwork;
 /// Python's <c>base64.b64decode(s, validate=True)</c>, which on the Python
 /// relay.py runs under (3.14) is <c>binascii.a2b_base64(s, strict_mode=True)</c>.
 ///
-/// Convert.FromBase64String is not a substitute: it skips whitespace that
+/// Convert.FromBase64String is not a substitute. It skips whitespace that
 /// strict mode rejects, and the point of relay.py asking for validate=True was
 /// to refuse anything that isn't cleanly base64 before writing it to disk.
 ///
-/// The error wording follows 3.14, which differs from 3.11–3.13 in which
+/// The error wording follows 3.14, which differs from 3.11 to 3.13 in which
 /// message it picks for a stray "=" (not in what it accepts). It was checked
 /// against every string of up to seven characters over "AQ=-\n"; the reason
 /// ends up in the "[art] uploaded cover … rejected" log line.
@@ -17,7 +17,7 @@ internal static class PyBase64
 {
     /// <summary>
     /// Decodes <paramref name="s"/>, or returns null with <paramref name="error"/>
-    /// set to the message Python's binascii.Error (or ValueError) would carry.
+    /// set to the message Python's binascii.Error (or ValueError) would have.
     /// </summary>
     public static byte[]? DecodeStrict(string s, out string? error)
     {
@@ -58,7 +58,7 @@ internal static class PyBase64
                 if (quadPos == 1)
                 {
                     // One data character then padding can never have come
-                    // from an encoder; 3.14 says so at the "=" itself.
+                    // from an encoder; 3.14 raises the error at the "=" itself.
                     error = LengthError(written);
                     return null;
                 }

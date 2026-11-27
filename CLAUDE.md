@@ -35,7 +35,7 @@ As of 16 Nov 2026: `main` is pushed through build 178 (a238ae6, the workflow's a
 
 **A Discord receiver for any source, never "Ammy's receiver".** The owner, 23 Sept 2026: "remove all references to ammy STOP. but don't remove references to discord. this is meant for discord." The window, tray and notices say **source**, not Ammy or phone. The rule runs one way: Issun names Discord, Ammy never does, and **Issun's framing must not leak into Ammy's** listing, landing page, permission strings or UI.
 
-- The README is only the name; the Start menu entry and the Apps entry have no description or Publisher. Public text and all interface text are the owner's to write (global CLAUDE.md, the wording page).
+- The README is only the name; the Start menu entry and the Apps entry have no description or Publisher. Public text is the owner's to write; interface text is Claude's to write by the platform's rules, and the owner OKs it before it ships (global CLAUDE.md, a trial since 26 Nov 2026).
 - Three things carry Ammy's name on purpose and stay: the `X-Ammy-Relay` header (Ammy checks for it), log lines kept word for word from relay.py (`[init] phone reports Ammy …`), and this file and code comments.
 - **Locked by the owner (23 Sept 2026)**, enforced in `IssunHost.Locked()` on load and Apply: the member list shows the artist (status display type 1), the card never gets an album line, cover matching uses the 0.35 floor. The `Settings` fields stay for the parity tests. Don't put them back in the window without asking.
 - No progress bar in the window (removed 24 Sept 2026); Discord's card keeps its own. Don't bring it back without asking.
@@ -240,7 +240,7 @@ If this list and the code disagree, the code wins; fix this file.
 
 ## CI and releases
 
-`.github/workflows/build.yml`, one job on `windows-latest`, bash throughout. **Every push to `main` that changes more than Markdown is a release**: tests, the single-file .exe, a GitHub Release whose notes are the commit message minus trailers, plus the full SHA, the .exe's SHA-256 and SmartScreen instructions. So **write the commit message for whoever reads the release notes**, and never push text of your own that the owner hasn't confirmed. `workflow_dispatch` from another branch builds without releasing. 0.x releases are pre-releases; bumping `<VersionPrefix>` to 1.0.0 ends that. Read the run after a push (`gh run list -R kaydenpmd/Issun`). The repo is public, which keeps Windows runner minutes free. **Don't push a change to `.github/workflows/` while an earlier push's run is still releasing**: on 16 Nov 2026 build 177's release step got a 403 when such a change landed mid-run, probably because the token may not tag a commit whose workflow files differ from main's (HISTORY.md, same date).
+`.github/workflows/build.yml`, one job on `windows-latest`, bash throughout. **Every push to `main` that changes more than Markdown is a release**: tests, the single-file .exe, a GitHub Release whose notes are the commit message minus trailers, plus the full SHA, the .exe's SHA-256 and SmartScreen instructions. So **write the commit message for whoever reads the release notes**, and never push interface text of your own that the owner hasn't confirmed (the release notes themselves need no OK). `workflow_dispatch` from another branch builds without releasing. 0.x releases are pre-releases; bumping `<VersionPrefix>` to 1.0.0 ends that. Read the run after a push (`gh run list -R kaydenpmd/Issun`). The repo is public, which keeps Windows runner minutes free. **Don't push a change to `.github/workflows/` while an earlier push's run is still releasing**: on 16 Nov 2026 build 177's release step got a 403 when such a change landed mid-run, probably because the token may not tag a commit whose workflow files differ from main's (HISTORY.md, same date).
 
 ## Updating the installed copy
 
@@ -262,7 +262,7 @@ If the script stops at "tests did not pass", run `dotnet test` at normal verbosi
 
 Take the top item unless told otherwise.
 
-1. **The owner's words for the `[text]` placeholders and the Tailscale page's cards** (Where things stand, above). Then push, only once they say it can go out.
+1. **Words for the `[text]` placeholders and the Tailscale page's cards** (Where things stand, above): Claude writes them by Microsoft's rules (the interface-text trial), shows them to the owner, and pushes once they OK them.
 2. **Review findings still open**, from the 23 Sept review: check whether any `UptimeLog` verdict problems remain beyond the three build 48 fixed; CI builds with the .NET 10 SDK, which needs pinning.
 3. **Later, only when asked: several of the owner's PCs backing each other up** (14 Nov 2026, "future feature"). The open questions are in `HISTORY.md`, Queued work item 3. Design-heavy; its own session.
 

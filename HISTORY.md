@@ -547,3 +547,7 @@ Open, for whoever comes next:
 - Queued work item 2's remaining findings (UptimeLog verdicts, pinning the .NET SDK), and the "Not yet seen" list.
 - The scratch tool that presses setup's buttons before a render is in `local/screenshot-press/` (patch, the eleven-render script, NOTES.md); it was only ever in a scratchpad before. The day's renders themselves weren't kept: they come back from that tool.
 - Ammy's checkout was on branch `pip-lab` on 18 Nov 2026, switched by another session, not this one; nothing here touched it.
+
+# 26 Nov 2026: interface text is Claude's to write, as a trial
+
+The global rule changed: Claude writes interface text by the platform's own writing rules (the rulebook is `cross-platform/interface-text/NOTES.md` in the design library) and the owner OKs it before it ships, instead of the owner writing it all on the wording page. The owner: "adopt any copywriting rules you can and we'll see how you get by using those instead of asking me to write everything". Public text (README, listing) stays theirs. The story is in the global HISTORY.md.

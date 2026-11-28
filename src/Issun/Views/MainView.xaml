@@ -32,18 +32,18 @@
         <StackPanel Margin="24,13,24,24" MaxWidth="1000">
 
             <!-- ───────────── The page's name ───────────── -->
-            <!-- Each Windows Settings page opens with its name in Title style
+            <!-- Windows Settings' pages open with their name in Title style
                  (the look audit's M1, 27 Nov 2026). Measured on 24H2 build
                  26100.9457 in Windows Sandbox, in a window as narrow as this
                  one: the title's text box starts 44 epx below the window's
-                 top edge at 100% (Date & time) and at 150% (Sound, About),
-                 which is the title bar's 31 and the 13 above here, and the
-                 page's first card, InfoBar or section starts 19 epx under
-                 that box at 100% (About's cards, 93 to 112 in a wide window)
-                 and 20 at 150%. A section header that opens a page gets no
-                 space of its own above it, as Sound's Output, which sits 3
-                 epx under the InfoBar above it. No theme resource gives
-                 these, so they're typed. -->
+                 top edge at 100% (Date & time) and at 150% (Sound, About,
+                 Troubleshoot), which is the title bar's 31 and the 13 above
+                 here, and the page's first card, InfoBar or section header
+                 starts 19 epx under that box at 100% (About's cards, 93 to 112
+                 in a wide window) and 20 at 150%. Troubleshoot's first section
+                 header, Options, starts there too, so Now playing has no space
+                 of its own above it. No theme resource gives these, so they're
+                 typed. -->
             <TextBlock Text="Issun" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,19"
                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 

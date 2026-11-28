@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Issun.Views"
+             xmlns:tk="using:CommunityToolkit.WinUI.Controls"
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
@@ -70,57 +71,61 @@
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="This step will give your PC a persistent address to connect to. Without one, you'll be stuck with a rotating IP address.&#x0a;Tailscale is a free service." />
 
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <!-- Not installed: the owner's title and an Install button on
-                                 the right, nothing else (16 Nov 2026: "card title:
-                                 "Tailscale isn't installed."", "button on right:
-                                 "Install"", "that's it i don't wanna show the command
-                                 anymore"). Their title ended in a period they weren't
-                                 sure of; Windows ends no title with one. It was a
-                                 command link with the winget command as its note until
-                                 that day: command links are for choosing between paths
-                                 (design library, microsoft/command-links). While winget
-                                 installs, an indeterminate bar, as Windows Settings shows
-                                 while it adds a feature, and a line of the owner's words. -->
-                            <Grid Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferInstall)}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Tailscale isn't installed" Style="{StaticResource RowTitle}" />
-                                    <StackPanel Margin="0,12,0,0"
-                                                Visibility="{x:Bind v:Bind.Visible(ViewModel.GetTailscaleCommand.IsRunning)}">
-                                        <ProgressBar IsIndeterminate="True" />
-                                        <TextBlock Text="[text]" Style="{StaticResource RowDescription}" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <Button Grid.Column="1" Content="Install" Command="{x:Bind ViewModel.GetTailscaleCommand}"
-                                        Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center" Margin="12,0,0,0"
-                                        AutomationProperties.AutomationId="InstallTailscale" />
-                            </Grid>
-                            <!-- Installed: its name, what Tailscale says, and what to do.
-                                 No coloured dot since 16 Nov 2026 (the owner: "remove the
-                                 colored dots gimmick from everywhere in the app"). -->
-                            <StackPanel Visibility="{x:Bind v:Bind.Hidden(ViewModel.OfferInstall)}">
-                                <TextBlock Text="Tailscale" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" Style="{StaticResource RowDescription}" />
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                    <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
-                                            Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
-                                            Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
-                                    <Button Content="Check again" Command="{x:Bind ViewModel.CheckTailscaleCommand}" />
+                    <Border Style="{StaticResource Card}" Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferInstall)}">
+                        <!-- Not installed: the owner's title and an Install button on
+                             the right, nothing else (16 Nov 2026: "card title:
+                             "Tailscale isn't installed."", "button on right:
+                             "Install"", "that's it i don't wanna show the command
+                             anymore"). Their title ended in a period they weren't
+                             sure of; Windows ends no title with one. It was a
+                             command link with the winget command as its note until
+                             that day: command links are for choosing between paths
+                             (design library, microsoft/command-links). While winget
+                             installs, an indeterminate bar, as Windows Settings shows
+                             while it adds a feature, and a line of the owner's words. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Tailscale isn't installed" Style="{StaticResource RowTitle}" />
+                                <StackPanel Margin="0,12,0,0"
+                                            Visibility="{x:Bind v:Bind.Visible(ViewModel.GetTailscaleCommand.IsRunning)}">
+                                    <ProgressBar IsIndeterminate="True" />
+                                    <TextBlock Text="[text]" Style="{StaticResource RowDescription}" Margin="0,6,0,0" />
                                 </StackPanel>
                             </StackPanel>
-                            <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                                <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
-                                           v:Announce.Changes="Polite" />
-                            </Border>
-                        </StackPanel>
+                            <Button Grid.Column="1" Content="Install" Command="{x:Bind ViewModel.GetTailscaleCommand}"
+                                    Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    AutomationProperties.AutomationId="InstallTailscale" />
+                        </Grid>
                     </Border>
+                    <!-- Installed: its name, what Tailscale says, and what to do,
+                         as the main window's Tailscale card (MainView.xaml says
+                         why it's a vertical SettingsCard). No coloured dot since 16
+                         Nov 2026 (the owner: "remove the colored dots gimmick from
+                         everywhere in the app"). -->
+                    <tk:SettingsCard Header="Tailscale" Style="{StaticResource Row}" ContentAlignment="Vertical"
+                                     Visibility="{x:Bind v:Bind.Hidden(ViewModel.OfferInstall)}">
+                        <tk:SettingsCard.Description>
+                            <StackPanel>
+                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" />
+                                <Border Margin="0,8,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
+                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                        Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
+                                    <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
+                                               v:Announce.Changes="Polite" />
+                                </Border>
+                            </StackPanel>
+                        </tk:SettingsCard.Description>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
+                            <Button Content="Check again" Command="{x:Bind ViewModel.CheckTailscaleCommand}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
 
                     <Border Style="{StaticResource Card}" Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowUnattended)}">
                         <Grid>

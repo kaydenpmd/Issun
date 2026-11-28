@@ -237,33 +237,40 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Tailscale" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" Style="{StaticResource RowDescription}" />
-                    <!-- Below the text rather than beside it: Tailscale's
-                         advice can run to a whole command line. -->
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
-                                Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
-                                Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
-                        <Button Content="Refresh" Command="{x:Bind ViewModel.RefreshTailscaleCommand}" Margin="0,0,12,0" />
-                        <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
-                    </StackPanel>
-                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,6,0,0" />
+            <!-- The toolkit's vertical SettingsCard, as the Key card is: the
+                 words have the card's whole width, since Tailscale's advice
+                 can run to a whole command line, and the buttons sit under
+                 them at the card's right, where Issun's other cards, Windows
+                 Settings and PowerToys have theirs. They were at the left
+                 under the words (the look audit's M4, 27 Nov 2026). Working…
+                 goes before them, as PowerToys puts a status before its
+                 button. -->
+            <tk:SettingsCard Header="Tailscale" Style="{StaticResource Row}" ContentAlignment="Vertical">
+                <tk:SettingsCard.Description>
+                    <StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" />
+                        <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />
 
-                    <!-- What `tailscale funnel` said. On a tailnet that hasn't
-                         allowed Funnel yet this is a link to the page that allows
-                         it, so links are clickable. -->
-                    <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
-                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                            Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                        <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
-                                   v:Announce.Changes="Polite" />
-                    </Border>
+                        <!-- What `tailscale funnel` said. On a tailnet that hasn't
+                             allowed Funnel yet this is a link to the page that allows
+                             it, so links are clickable. -->
+                        <Border Margin="0,8,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
+                            <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
+                                       v:Announce.Changes="Polite" />
+                        </Border>
+                    </StackPanel>
+                </tk:SettingsCard.Description>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                               Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
+                    <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
+                    <Button Content="Refresh" Command="{x:Bind ViewModel.RefreshTailscaleCommand}" />
                 </StackPanel>
-            </Border>
+            </tk:SettingsCard>
 
             <!-- ───────────── Connect your source ───────────── -->
             <!-- "Connect your source", and the setup page's own cards (the

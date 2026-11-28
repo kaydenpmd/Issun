@@ -60,9 +60,14 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
 
+            <!-- Directly under the title, as a SettingsCard puts its
+                 description and Windows Settings' cards have it (About's
+                 "Product key and activation": title box 132 to 151 epx, the
+                 description from 151; 24H2 in Windows Sandbox, 27 Nov 2026).
+                 It was 2 lower, which made these cards 71 tall beside the
+                 SettingsCards' 69. -->
             <Style x:Key="RowDescription" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Margin" Value="0,2,0,0" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
 

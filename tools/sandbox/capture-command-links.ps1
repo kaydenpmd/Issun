@@ -10,7 +10,10 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.For
 $AE = [System.Windows.Automation.AutomationElement]
 
 $p = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-New-Item -Force $p -ErrorAction SilentlyContinue | Out-Null
+# Created only when it's missing: New-Item -Force on the key deletes its other
+# values, EnableTransparency among them, and windows then drop Mica (test.ps1
+# says more).
+if (-not (Test-Path $p)) { New-Item $p | Out-Null }
 $v = if ($Theme -eq "dark") { 0 } else { 1 }
 Set-ItemProperty $p AppsUseLightTheme $v -Type DWord
 Set-ItemProperty $p SystemUsesLightTheme $v -Type DWord

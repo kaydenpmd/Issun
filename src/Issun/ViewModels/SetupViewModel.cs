@@ -336,7 +336,15 @@ public sealed class SetupViewModel : Observable, IDisposable
                 StartWithWindows = true;
                 return;
             }
-            Set(ref _startWithWindows, on, nameof(StartWithWindows));
+            // Yes and No are bound to LaunchYes and LaunchNo, so they're told
+            // too. Without them, a reading that came after the page's bindings
+            // left No showing while Windows had Issun on (code review, 27 Nov
+            // 2026), and picking No then changed nothing.
+            if (Set(ref _startWithWindows, on, nameof(StartWithWindows)))
+            {
+                Raise(nameof(LaunchYes));
+                Raise(nameof(LaunchNo));
+            }
         }
         catch (Exception ex)
         {

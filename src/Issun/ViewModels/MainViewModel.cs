@@ -63,7 +63,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         _ = ReadStartWithWindowsAsync();
     }
 
-    public string VersionText => $"Issun {IssunInfo.Display}";
+    public string VersionText => IssunInfo.Display;
 
     /// <summary>Set when the host failed to start; shown at the top of the window until the next successful start.</summary>
     public string? StartupError

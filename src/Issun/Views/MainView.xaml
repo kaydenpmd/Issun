@@ -431,9 +431,25 @@
                 </tk:SettingsExpander.Items>
             </tk:SettingsExpander>
 
-            <TextBlock Text="{x:Bind ViewModel.VersionText, Mode=OneTime}" Style="{StaticResource Caption}"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                       HorizontalAlignment="Center" Margin="0,16,0,0" />
+            <!-- ───────────── About ───────────── -->
+            <!-- An About section at the bottom, which Microsoft's Guidelines
+                 for app settings recommend (Microsoft Learn, ms.date
+                 2026-04-08): one row with the app's name, icon and version.
+                 Built as the WinUI Gallery's About row (Pages/SettingsPage.xaml,
+                 microsoft/WinUI-Gallery d6719cc, 18 Feb 2026): the name as the
+                 header, the app's icon as the header icon, and the version at
+                 the right in the secondary text colour, selectable. A card,
+                 not the Gallery's expander, as Issun has nothing to put in one.
+                 It was a centred grey line under Log (the look audit's M7, 27
+                 Nov 2026). -->
+            <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
+            <tk:SettingsCard Header="Issun" Style="{StaticResource Row}">
+                <tk:SettingsCard.HeaderIcon>
+                    <ImageIcon Source="ms-appx:///Assets/issun.ico" />
+                </tk:SettingsCard.HeaderIcon>
+                <TextBlock Text="{x:Bind ViewModel.VersionText, Mode=OneTime}" IsTextSelectionEnabled="True"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </tk:SettingsCard>
         </StackPanel>
         </Grid>
     </ScrollViewer>

@@ -302,12 +302,22 @@
                     <StackPanel>
                         <TextBlock Text="Public now playing" TextWrapping="Wrap" />
                         <TextBlock Text="Lets a web page read what you're playing from this PC's address without the key." Style="{StaticResource Caption}" />
-                        <!-- In the caution colour and semibold while it's on. -->
-                        <TextBlock Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}"
-                                   Visibility="{x:Bind v:Bind.Hidden(ViewModel.PublicRead)}" />
-                        <TextBlock Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}"
-                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" FontWeight="SemiBold"
-                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.PublicRead)}" />
+                        <!-- While it's on, InfoBar's warning icon beside this line,
+                             as Windows marks a warning: "an in-place warning icon
+                             and explanatory text" (Microsoft's Win32 guide, Warning
+                             messages, ms.date 2020-10-20). The line keeps the
+                             description's style; it turned the caution colour and
+                             semibold (the look audit's M9, 27 Nov 2026). 14 after
+                             the icon, as an error line has. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <v:SeverityIcon Severity="Warning" VerticalAlignment="Top" Margin="0,0,14,0"
+                                            Visibility="{x:Bind v:Bind.Visible(ViewModel.PublicRead)}" />
+                            <TextBlock Grid.Column="1" Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}" />
+                        </Grid>
                     </StackPanel>
                 </CheckBox>
             </tk:SettingsCard>

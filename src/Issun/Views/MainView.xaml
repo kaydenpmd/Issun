@@ -340,11 +340,12 @@
                 <StackPanel>
                     <CheckBox Content="Start with Windows" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}" />
                     <!-- No description (the owner, 12 Nov 2026); only an error, when
-                         Windows didn't take the change, under the check box's
-                         label: the box is CheckBoxSize, 20, and CheckBoxPadding
-                         puts the label 8 after it (generic.xaml, Windows App SDK
-                         2.6.5). No resource gives the sum. -->
-                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" Margin="28,0,0,0" />
+                         Windows didn't take the change, straight under the check
+                         box, as Windows Terminal puts the line that says why its
+                         "Launch at login" check box can't change
+                         (TerminalSettingsEditor/Launch.xaml, microsoft/terminal
+                         9fd41b2, 16 Oct 2026). -->
+                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" />
                 </StackPanel>
             </tk:SettingsCard>
 

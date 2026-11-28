@@ -10,7 +10,8 @@
          whether a source is checking in. The setup window's page and the main
          window's section both show this one control (the owner, 12 Nov 2026:
          parity between the two, favouring the setup page), so a change to one
-         is a change to both. Every word is the setup page's, carried over. -->
+         is a change to both. Every word is the setup page's, carried over,
+         except the last card's header, Source, added on 28 Nov 2026. -->
     <StackPanel>
 
         <!-- The QR code first, the owner's order. It and the key are blurred
@@ -97,22 +98,28 @@
         <!-- Whether a source is connected (the owner, 12 Nov 2026): Windows
              11's ProgressRing and "Waiting..." until one checks in, then the
              InfoBar's success mark (Views/SeverityIcon says how it's drawn)
-             and "Connected". -->
-        <Border Style="{StaticResource Card}">
-            <!-- Centred in the card's height, as a SettingsCard centres its content. -->
-            <Grid VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal"
+             and "Connected". Laid out as PowerToys lays out its requirement
+             rows (Command Not Found, 0.102.3101; design library
+             microsoft/fluent-command-buttons): the thing's name as the card's
+             header, and at its right the words in Body and the secondary text
+             colour, then the glyph, 8 apart. It was Caption text alone in an
+             untitled card (the look audit's M5, 27 Nov 2026). -->
+        <tk:SettingsCard Header="Source" Style="{StaticResource Row}">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8"
                             Visibility="{x:Bind v:Bind.Hidden(ViewModel.SourceConnected)}">
+                    <TextBlock x:Name="WaitingText" Text="Waiting..." Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
-                                  MinWidth="16" MinHeight="16" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBlock x:Name="WaitingText" Text="Waiting..." Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
+                                  MinWidth="16" MinHeight="16" VerticalAlignment="Center" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal"
+                <StackPanel Orientation="Horizontal" Spacing="8"
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
-                    <v:SeverityIcon Severity="Success" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <v:SeverityIcon Severity="Success" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
-        </Border>
+        </tk:SettingsCard>
     </StackPanel>
 </UserControl>

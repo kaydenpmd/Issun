@@ -44,8 +44,15 @@
                 <Setter Property="Margin" Value="0,0,0,4" />
             </Style>
 
+            <!-- 28 above, after a card's own 4: Windows Settings starts a
+                 section header's text box 32 epx under the card above and
+                 the next card 8 under it (24H2 build 26100.9457 in Windows
+                 Sandbox, 27 Nov 2026: About's Storage card ends at y 472,
+                 "Related support" starts at 504 and its card at 531; the
+                 look audit's M2, design library audits/issun-2026-11-27).
+                 No theme resource gives a section header's spacing. -->
             <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
-                <Setter Property="Margin" Value="2,22,0,8" />
+                <Setter Property="Margin" Value="2,28,0,8" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
 

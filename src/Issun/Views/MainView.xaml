@@ -326,9 +326,10 @@
             <!-- SettingsExpander, as Windows 11 Settings' rows that open (the
                  owner, 12 Nov 2026), the title alone (its description went the
                  same day). What it opens to is one card of free-form content,
-                 left-aligned, the toolkit's way of showing it. -->
+                 left-aligned, the toolkit's way of showing it. 28 above, as a
+                 section header has (App.xaml's SectionHeader). -->
             <tk:SettingsExpander Header="Diagnostics" IsExpanded="{x:Bind ViewModel.DiagnosticsExpanded, Mode=TwoWay}"
-                                 Margin="0,22,0,4">
+                                 Margin="0,28,0,4">
                 <tk:SettingsExpander.Items>
                     <tk:SettingsCard ContentAlignment="Left" HorizontalContentAlignment="Stretch">
                 <StackPanel>

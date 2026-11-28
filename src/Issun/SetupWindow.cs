@@ -17,16 +17,18 @@ public sealed class SetupWindow : Window
     /// The inside's size in view pixels, which Microsoft's wizard guidance
     /// sizes so that every page shows without scrolling, at one size
     /// throughout (design library, microsoft/windows-setup-wizards). Connect
-    /// your source, the tallest page, needs about 768 with the buttons under
-    /// it (measured from Windows Sandbox's captures of 16 Nov 2026, where the
-    /// window was 600 by 600 outside and the page scrolled). That's rounded up
-    /// to 20, as the winui-design skill sizes a window to its content. 600
+    /// your source, the tallest page, needs about 795 with the command area
+    /// under it: a --screenshot render at 600 wide came out 794.4 tall on
+    /// 28 Nov 2026, once the command area had its line and ContentDialog's
+    /// 24 above and below the buttons (768 with the buttons alone, measured
+    /// from Windows Sandbox's captures of 16 Nov 2026). That's rounded up to
+    /// 20, as the winui-design skill sizes a window to its content. 600
     /// wide, as before, and as --screenshot renders the pages. At least 560
     /// wide, so the four buttons fit at Microsoft's 120 minimum, 8 apart,
     /// inside the page's 24 margins. No theme resource gives a window's
     /// size, so these are typed.
     /// </summary>
-    public const double ClientWidth = 600, ClientHeight = 780, MinClientWidth = 560, MinClientHeight = 480;
+    public const double ClientWidth = 600, ClientHeight = 800, MinClientWidth = 560, MinClientHeight = 480;
 
     private readonly SetupViewModel _vm;
 

@@ -6,8 +6,8 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The setup window: one page at a time above a row of Back, Next and
-         Cancel. The structure is Microsoft's wizard guidance (the design
+    <!-- The setup window: one page at a time, above a command area with Back,
+         Skip, Next and Cancel. The structure is Microsoft's wizard guidance (the design
          library's microsoft/windows-setup-wizards): a main instruction on every
          page, no welcome page, buttons at least 120 wide, 8 apart. The main
          instruction is Windows 11's Title style (28/36 semibold), with 12
@@ -46,6 +46,20 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- The page above a command area, as WinUI's ContentDialog divides
+             its content from its buttons (its template in generic.xaml,
+             Windows App SDK 2.6.5): the content on ContentDialogTopOverlay
+             (LayerFillColorAlt), ending 24 epx above a 1 epx line in
+             ContentDialogSeparatorBorderBrush, as ContentDialogPadding ends
+             the dialog's, and the buttons under the line on the window's own
+             Mica, as the dialog's are on its background. Windows' own
+             two-step dialog, Settings' Rename your PC, draws the same band and
+             line (24H2 in Windows Sandbox, 27 Nov 2026). The buttons sat on
+             the page with nothing between, and a page that scrolled slid
+             under them (the look audit's S1, 27 Nov 2026). -->
+        <Border Background="{ThemeResource ContentDialogTopOverlay}"
+                BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
+                BorderThickness="{ThemeResource ContentDialogSeparatorThickness}">
         <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False">
             <!-- MaxWidth 1000, as the main window: Windows Settings' content
                  column (and PowerToys' PageMaxWidth). The footer below keeps
@@ -54,7 +68,7 @@
                  by its content's natural width and sits right of centre in a
                  wide window (MainView.xaml says more). -->
             <Grid>
-            <Grid Margin="24,20,24,12" MaxWidth="1000">
+            <Grid Margin="24,20,24,24" MaxWidth="1000">
                 <!-- The pages slide in a Frame, with WinUI's own navigation
                      transition (SetupView.xaml.cs says which). The three pages
                      below are written here, where x:Bind reaches them, and the
@@ -173,6 +187,7 @@
             </Grid>
             </Grid>
         </ScrollViewer>
+        </Border>
 
         <!-- Back, Skip, Next, Cancel:
              right-aligned, in that order. Enter is Next and Escape is Cancel,
@@ -180,7 +195,8 @@
              tooltips are hidden, since they would add words to the window. -->
         <!-- In the page's 1000-wide column, so on a wide window the buttons stay
              under the page's right edge rather than at the window's. -->
-        <Grid Grid.Row="1" Margin="24,12,24,24" MaxWidth="1000">
+        <Grid Grid.Row="1" Padding="{ThemeResource ContentDialogPadding}">
+        <Grid MaxWidth="1000">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Back" Command="{x:Bind ViewModel.BackCommand}" Style="{StaticResource FooterButton}" />
             <!-- Skip, on every page (the owner, 13 Nov 2026): moves on without
@@ -215,6 +231,7 @@
                 </Button.KeyboardAccelerators>
             </Button>
         </StackPanel>
+        </Grid>
         </Grid>
     </Grid>
 </UserControl>

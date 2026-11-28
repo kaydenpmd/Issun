@@ -156,7 +156,7 @@ public partial class App : Application
 
         _host = HostFactory.Create(args);
         _uiState = UiState.Load(_host.DataFolder);
-        _vm = new MainViewModel(_host, _dispatcher) { OpenSetup = () => ShowSetup(afterwards: false) };
+        _vm = new MainViewModel(_host, _dispatcher) { OpenSetup = () => ShowSetup(firstRun: false) };
         _tray = new TrayIcon(_vm, ShowMainWindow, () => _ = QuitAsync(), OnSessionEnding);
         _instance.Listen(() => _dispatcher.TryEnqueue(ShowMainWindow));
         _instance.ListenForQuit(() => _dispatcher.TryEnqueue(() => _ = QuitAsync()));
@@ -166,7 +166,7 @@ public partial class App : Application
         if (!_options.Background && _host.FirstRun && !_uiState.SetupShown)
         {
             Log.Write("[ui] first run: opening setup");
-            ShowSetup(afterwards: true);
+            ShowSetup(firstRun: true);
         }
         else if (!_options.Background)
         {
@@ -175,21 +175,21 @@ public partial class App : Application
         return true;
     }
 
-    /// <param name="afterwards">Open the main window when setup closes: the first run, where setup came first.</param>
-    private void ShowSetup(bool afterwards)
+    /// <param name="firstRun">True for the setup that opens by itself on a first run. That one ticks Start with Windows by itself, and the main window opens when it closes, since setup came first.</param>
+    private void ShowSetup(bool firstRun)
     {
         if (_quitting || _host is null)
             return;
         if (_setupWindow is null)
         {
-            var vm = new SetupViewModel(_host, _dispatcher);
+            var vm = new SetupViewModel(_host, _dispatcher, firstRun: firstRun);
             _setupWindow = new SetupWindow(vm);
             _setupWindow.Closed += (_, _) =>
             {
                 _setupWindow = null;
                 _uiState?.MarkSetupShown();
                 _vm?.RefreshStartWithWindows();
-                if (afterwards && !_quitting)
+                if (firstRun && !_quitting)
                     ShowMainWindow();
             };
             vm.SetVisible(true);

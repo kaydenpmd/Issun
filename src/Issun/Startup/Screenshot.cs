@@ -65,8 +65,9 @@ public static class Screenshot
             }
 
             // --setup-page N renders the setup window's content instead, at
-            // its own width, the whole page whatever its height.
-            SetupViewModel? setup = options.SetupPage is { } n ? new SetupViewModel(host, dispatcher, (SetupPage)n) : null;
+            // its own width, the whole page whatever its height, as setup
+            // looks when it opens by itself on a first run.
+            SetupViewModel? setup = options.SetupPage is { } n ? new SetupViewModel(host, dispatcher, (SetupPage)n, firstRun: host.FirstRun) : null;
             if (options.Expanded)
                 setup?.ShowQrForScreenshot();
             var page = new Border

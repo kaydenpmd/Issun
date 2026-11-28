@@ -38,14 +38,17 @@ public sealed class SetupViewModel : Observable, IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly Coalescer _refresh;
     private readonly DispatcherQueueTimer _ticker;
+    private readonly bool _firstRun;
     private HostSnapshot _snapshot = new();
     private bool _disposed;
 
-    public SetupViewModel(IIssunHost host, DispatcherQueue dispatcher, SetupPage startPage = SetupPage.Tailscale)
+    /// <param name="firstRun">The setup that opens by itself on a first run, the only one that ticks Start with Windows by itself.</param>
+    public SetupViewModel(IIssunHost host, DispatcherQueue dispatcher, SetupPage startPage = SetupPage.Tailscale, bool firstRun = false)
     {
         _host = host;
         _dispatcher = dispatcher;
         _page = startPage;
+        _firstRun = firstRun;
         _refresh = new Coalescer(dispatcher, TimeSpan.FromMilliseconds(250), "setup refresh", Refresh);
         _ticker = dispatcher.CreateTimer();
         _ticker.Interval = TimeSpan.FromSeconds(1);
@@ -323,8 +326,12 @@ public sealed class SetupViewModel : Observable, IDisposable
         {
             var on = await Task.Run(() => _host.StartWithWindows);
             // A fresh install starts with Windows unless the person unticks it.
-            // Issun does nothing for Discord while it isn't running.
-            if (!on && _host.FirstRun)
+            // Issun does nothing for Discord while it isn't running. Only the
+            // setup that opened by itself does this. The host's FirstRun stays
+            // true for the whole first session, so Set up again later in it
+            // turned the entry back on after the person had picked No (code
+            // review, 27 Nov 2026). Set up again shows what Windows has.
+            if (!on && _firstRun)
             {
                 StartWithWindows = true;
                 return;

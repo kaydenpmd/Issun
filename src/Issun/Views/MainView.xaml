@@ -368,9 +368,23 @@
                  owner, 12 Nov 2026), the title alone (its description went the
                  same day). What it opens to is one card of free-form content,
                  left-aligned, the toolkit's way of showing it. 28 above, as a
-                 section header has (App.xaml's SectionHeader). -->
+                 section header has (App.xaml's SectionHeader).
+
+                 Each expander has an icon, as every expander in Windows
+                 Settings has, so the toolkit's item padding
+                 (SettingsExpanderItemPadding, 58) puts what it opens to under
+                 its title, where Settings has it. Without one the title was at
+                 17 epx and what it opened to at 59 (the look audit's M6, 27
+                 Nov 2026). E9D9, Diagnostic, is the icon Windows Settings gives
+                 its Diagnostics & feedback page and that page's Diagnostic data
+                 expander (24H2 in Windows Sandbox, 28 Nov 2026), and PowerToys
+                 its own Diagnostic data expander (GeneralPage.xaml, main at
+                 303f4dd). -->
             <tk:SettingsExpander Header="Diagnostics" IsExpanded="{x:Bind ViewModel.DiagnosticsExpanded, Mode=TwoWay}"
                                  Margin="0,28,0,4">
+                <tk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE9D9;" />
+                </tk:SettingsExpander.HeaderIcon>
                 <tk:SettingsExpander.Items>
                     <tk:SettingsCard ContentAlignment="Left" HorizontalContentAlignment="Stretch">
                 <StackPanel>
@@ -390,8 +404,14 @@
             </tk:SettingsExpander>
 
             <!-- ───────────── Log ───────────── -->
+            <!-- E81C, History, the icon Windows Settings gives a record of what
+                 happened, as on Troubleshoot's "Recommended troubleshooter
+                 history" card (24H2 in Windows Sandbox, 28 Nov 2026). -->
             <tk:SettingsExpander Header="Log" IsExpanded="{x:Bind ViewModel.LogExpanded, Mode=TwoWay}"
                                  Margin="0,0,0,4">
+                <tk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </tk:SettingsExpander.HeaderIcon>
                 <tk:SettingsExpander.Items>
                     <tk:SettingsCard ContentAlignment="Left" HorizontalContentAlignment="Stretch">
                 <StackPanel>

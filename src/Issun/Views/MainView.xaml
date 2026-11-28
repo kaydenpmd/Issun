@@ -251,8 +251,7 @@
                         <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
                     </StackPanel>
-                    <TextBlock Text="{x:Bind ViewModel.TailscaleError}" Style="{StaticResource ErrorText}" Margin="0,6,0,0"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}" />
+                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,6,0,0" />
 
                     <!-- What `tailscale funnel` said. On a tailnet that hasn't
                          allowed Funnel yet this is a link to the page that allows
@@ -316,8 +315,7 @@
                 <tk:SettingsCard.Description>
                     <!-- No description (the owner, 12 Nov 2026); only an error, when
                          Windows didn't take the change. -->
-                    <TextBlock Text="{x:Bind ViewModel.StartWithWindowsError}" Style="{StaticResource ErrorText}"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.StartWithWindowsError), FallbackValue=Collapsed}" />
+                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" />
                 </tk:SettingsCard.Description>
                 <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}"
                           AutomationProperties.Name="Start with Windows" />
@@ -332,8 +330,7 @@
                     <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                v:Announce.Changes="Polite" />
                 </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.SettingsErrors}" Style="{StaticResource ErrorText}" Margin="0,8,0,0"
-                           Visibility="{x:Bind v:Bind.Present(ViewModel.SettingsErrors), FallbackValue=Collapsed}" />
+                <v:ErrorLine Text="{x:Bind ViewModel.SettingsErrors}" Margin="0,8,0,0" />
             </StackPanel>
 
 

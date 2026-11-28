@@ -14,8 +14,8 @@ namespace Issun.Views;
 /// or an error appeared (code review, 27 Nov 2026). The words read are the
 /// line's own, sent as the UI Automation notification WinUI's InfoBar raises
 /// when it opens, with InfoBar's choices: a status waits its turn, and an
-/// error interrupts. The ErrorText style sets Assertive, so every error line
-/// is read out.
+/// error interrupts. ErrorLine sets Assertive, so every error line is read
+/// out.
 /// </summary>
 public static class Announce
 {

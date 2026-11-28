@@ -138,8 +138,7 @@
                         </Grid>
                     </Border>
 
-                    <TextBlock Text="{x:Bind ViewModel.TailscaleError}" Style="{StaticResource ErrorText}" Margin="2,8,0,0"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}" />
+                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="2,8,0,0" />
                 </StackPanel>
 
                 <!-- ───────────── 3. Start with Windows ───────────── -->

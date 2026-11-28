@@ -254,8 +254,7 @@
                         <!-- What `tailscale funnel` said. On a tailnet that hasn't
                              allowed Funnel yet this is a link to the page that allows
                              it, so links are clickable. -->
-                        <Border Margin="0,8,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
-                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                        <Border Style="{StaticResource OutputBox}"
                                 Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
                             <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
                                        v:Announce.Changes="Polite" />

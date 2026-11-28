@@ -76,6 +76,20 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
 
+            <!-- The box around what a command said, such as Tailscale Funnel's
+                 reply, inside a card. Its fill is one for an area at rest,
+                 CardBackgroundFillColorSecondary, which the winui-design
+                 skill's brushes reference (WinUI plugin 0.7.1) gives a nested
+                 card. It was SubtleFillColorSecondary, the pointer-over fill of
+                 subtle buttons and list rows, so it read as something under
+                 the pointer (the look audit's M10, 27 Nov 2026). -->
+            <Style x:Key="OutputBox" TargetType="Border">
+                <Setter Property="Margin" Value="0,8,0,0" />
+                <Setter Property="Padding" Value="10,8" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+            </Style>
+
             <Style x:Key="MonoBlock" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
                 <Setter Property="FontSize" Value="12" />

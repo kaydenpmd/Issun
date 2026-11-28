@@ -13,13 +13,28 @@ namespace Issun;
 /// </summary>
 public sealed class SetupWindow : Window
 {
+    /// <summary>
+    /// The inside's size in view pixels, which Microsoft's wizard guidance
+    /// sizes so that every page shows without scrolling, at one size
+    /// throughout (design library, microsoft/windows-setup-wizards). Connect
+    /// your source, the tallest page, needs about 768 with the buttons under
+    /// it (measured from Windows Sandbox's captures of 16 Nov 2026, where the
+    /// window was 600 by 600 outside and the page scrolled). That's rounded up
+    /// to 20, as the winui-design skill sizes a window to its content. 600
+    /// wide, as before, and as --screenshot renders the pages. At least 560
+    /// wide, so the four buttons fit at Microsoft's 120 minimum, 8 apart,
+    /// inside the page's 24 margins. No theme resource gives a window's
+    /// size, so these are typed.
+    /// </summary>
+    public const double ClientWidth = 600, ClientHeight = 780, MinClientWidth = 560, MinClientHeight = 480;
+
     private readonly SetupViewModel _vm;
 
     public SetupWindow(SetupViewModel vm)
     {
         _vm = vm;
         Content = new SetupView(vm);
-        WindowFit.Prepare(this, "Set up Issun", 600, 600, 520, 480, "setup");
+        WindowFit.Prepare(this, "Set up Issun", ClientWidth, ClientHeight, MinClientWidth, MinClientHeight, "setup");
         vm.CloseRequested += Close;
         AppWindow.Changed += (_, e) =>
         {

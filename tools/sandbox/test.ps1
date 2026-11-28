@@ -222,6 +222,9 @@ if ($Step -in @("all","first")) {
     ClickId $w "Skip" | Out-Null; Start-Sleep 3
     Expect "Skip leads to Connect your source" (OnPage $w "Connect your source")
     Dump $w "page 1"; Shot "setup-page-1" $w
+    # The window is sized to show this page whole, unless the work area is
+    # too short for it (CheckFits above gives both sizes).
+    Say "Waiting... on screen before any scrolling: $(OnPage $w 'Waiting...')"
     $show = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Show")),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))))
@@ -253,8 +256,9 @@ if ($Step -in @("all","first")) {
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Next")),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))))
     Expect "Next is greyed out while no source is connected" ($next -and -not $next.Current.IsEnabled)
-    # The page runs below a 600-tall window, and WinUI (unlike WPF) reports
-    # what's scrolled out of view as off screen: scroll to the status card.
+    # The page fits the window since 27 Nov 2026, but scrolls where the work
+    # area is too short for the window, and WinUI (unlike WPF) reports what's
+    # scrolled out of view as off screen: scroll to the status card.
     $scroller = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::IsScrollPatternAvailableProperty, $true)))
     if ($scroller) { $scroller.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 100); Start-Sleep 1; Say "scrolled to the foot of the page" }
     $waiting = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Waiting...")))

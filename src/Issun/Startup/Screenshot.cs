@@ -30,14 +30,13 @@ namespace Issun.Startup;
 /// nothing refers to is collected and closes mid-render, and the process
 /// exits with 0 having written nothing.
 ///
-/// The whole scrollable content is rendered, top to bottom, at the default
-/// window width. A picture of every section is more use than a picture of the
+/// The whole scrollable content is rendered, top to bottom, at the window's
+/// own inside width. A picture of every section is more use than a picture of the
 /// first screenful. Mica can't be rendered, so the page gets the theme's
 /// solid base colour, which is what Windows shows where Mica is off.
 /// </summary>
 public static class Screenshot
 {
-    public const double Width = 560;
     private const double Scale = 1.25;
 
     public static async Task<int> RunAsync(IIssunHost host, StartupOptions options, DispatcherQueue dispatcher)
@@ -73,7 +72,7 @@ public static class Screenshot
             var page = new Border
             {
                 Background = PageBackground(options.Theme),
-                Width = setup is null ? Width : 600,
+                Width = setup is null ? MainWindow.ClientWidth : SetupWindow.ClientWidth,
                 VerticalAlignment = VerticalAlignment.Top,
                 Child = setup is null ? new MainView(vm) : new SetupView(setup),
             };

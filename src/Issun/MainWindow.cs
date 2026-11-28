@@ -11,10 +11,13 @@ namespace Issun;
 /// </summary>
 public sealed class MainWindow : Window
 {
+    /// <summary>The inside's width in view pixels, which --screenshot renders the window's content at too.</summary>
+    public const double ClientWidth = 560;
+
     public MainWindow(MainViewModel vm)
     {
         Content = new MainView(vm);
-        WindowFit.Prepare(this, "Issun", 560, 820, 520, 640, "main");
+        WindowFit.Prepare(this, "Issun", ClientWidth, 820, 520, 640, "main");
 
         // The clock-driven text ("last push 12s ago") only ticks while the
         // window can be seen.

@@ -178,7 +178,7 @@ Opens by itself on a first run, once, and from **Set up again** after. Microsoft
 
 **The QR code** is plain JSON `{"endpoint": "...", "key": "..."}` (`PairingCode`), black on white in light theme and white on black in dark, error correction M. Either value may be left out. Not a link, so it names no app. **Blurred until Show, by MetaMask's numbers**: 8 while hidden; 4 at 30% opacity while out of date. The blur is animated through Win2D's `GaussianBlurEffect` (never a cross-fade) over `ControlNormalAnimationDuration` on Point to Point (0.55, 0.55, 0, 1); the dim fades linearly at `ControlFasterAnimationDuration`; nothing moves when Windows' animation effects are off. A transparent Image of the sharp code is underneath, for UI Automation. Research in the design library, `cross-platform/secret-blur-values/`.
 
-Both windows' columns stop at 1000 epx (Windows Settings' width), centred when wider.
+Both windows' columns stop at 1000 epx (Windows Settings' width), centred when wider. `WindowFit` sizes each window's inside in epx and adds Windows' own title bar and borders, read from the window, and `--screenshot` renders at the same inside width. Setup's inside is 600 by 780, so its tallest page, Connect your source, shows whole without scrolling, as Microsoft's wizard guidance asks; it can't go below 560 wide, where its four buttons fit. On a work area too short for it, the window shrinks and the page scrolls.
 
 ## WinUI 3 specifics
 

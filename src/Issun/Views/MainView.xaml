@@ -6,10 +6,11 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The whole window, top to bottom: now playing, status, pairing,
-         settings, then the two collapsed sections. Everything scrolls; the
-         window never needs to be taller than the screen. Carried over from
-         the WPF build word for word and row for row. -->
+    <!-- The whole window, top to bottom: the page's name, now playing,
+         status, pairing, settings, then the two collapsed sections.
+         Everything scrolls; the window never needs to be taller than the
+         screen. Carried over from the WPF build word for word and row for
+         row, with the page's name added on 28 Nov 2026. -->
     <ScrollViewer x:Name="Scroller"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
@@ -28,18 +29,33 @@
              dump at 1908 wide: 551.5 from the left without the Grid, 454 with
              it, which is centred. -->
         <Grid>
-        <StackPanel Margin="24,12,24,24" MaxWidth="1000">
+        <StackPanel Margin="24,13,24,24" MaxWidth="1000">
+
+            <!-- ───────────── The page's name ───────────── -->
+            <!-- Each Windows Settings page opens with its name in Title style
+                 (the look audit's M1, 27 Nov 2026). Measured on 24H2 build
+                 26100.9457 in Windows Sandbox, in a window as narrow as this
+                 one: the title's text box starts 44 epx below the window's
+                 top edge at 100% (Date & time) and at 150% (Sound, About),
+                 which is the title bar's 31 and the 13 above here, and the
+                 page's first card, InfoBar or section starts 19 epx under
+                 that box at 100% (About's cards, 93 to 112 in a wide window)
+                 and 20 at 150%. A section header that opens a page gets no
+                 space of its own above it, as Sound's Output, which sits 3
+                 epx under the InfoBar above it. No theme resource gives
+                 these, so they're typed. -->
+            <TextBlock Text="Issun" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,19"
+                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
             <!-- ───────────── Couldn't start ───────────── -->
             <Border Style="{StaticResource Card}"
                     Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
-                    Margin="0,8,0,4"
                     Visibility="{x:Bind v:Bind.Present(ViewModel.StartupError), FallbackValue=Collapsed}">
                 <TextBlock Text="{x:Bind ViewModel.StartupError}" Style="{StaticResource RowTitle}" />
             </Border>
 
             <!-- ───────────── Now playing ───────────── -->
-            <TextBlock Text="Now playing" Style="{StaticResource SectionHeader}" Margin="2,8,0,8" />
+            <TextBlock Text="Now playing" Style="{StaticResource SectionHeader}" Margin="2,0,0,8" />
             <!-- Laid out as Windows' own media card in Quick Settings, without
                  its app-name row above and its playback buttons below (26H2
                  build 26300.9457, measured 12 Nov 2026 at 150%;

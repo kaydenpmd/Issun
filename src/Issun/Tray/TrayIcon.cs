@@ -35,7 +35,8 @@ public sealed class TrayIcon : IDisposable
     private readonly MainViewModel _vm;
     private readonly WndProc _proc; // kept alive, because the window holds a pointer to it
     private readonly uint _taskbarCreated;
-    private readonly nint _icon;
+    private nint _icon;
+    private int _iconSize;
     private readonly Action _open, _quit;
     private readonly Action<SessionEnd> _sessionEnding;
     private readonly nint _hwnd;
@@ -66,18 +67,11 @@ public sealed class TrayIcon : IDisposable
             Log.Write($"[ui] the tray icon's window wasn't created (error {Marshal.GetLastWin32Error()})");
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
 
-        // The frame nearest the small-icon size for this screen's scaling,
-        // rather than the 256 px one scaled down and blurred.
-        // At this window's DPI, because plain GetSystemMetrics gives the 100% size.
-        var size = IconSize(_hwnd, SM_CXSMICON);
-        _icon = LoadTrayIcon(size, out var framePx);
-        if (_icon == 0)
-        {
-            Log.Write("[ui] the tray icon image is missing from the build; using the app icon");
-            _icon = LoadAppIcon(size);
-        }
-        else
-            Log.Write($"[ui] tray icon {size} px, from its {framePx} px frame");
+        // The frame nearest the small-icon size for the notification area's
+        // scaling, rather than the 256 px one scaled down and blurred, and
+        // again whenever that scaling changes (FitIcon).
+        _iconSize = TrayIconSize(out _);
+        _icon = LoadIcon(_iconSize);
 
         try
         {
@@ -92,6 +86,65 @@ public sealed class TrayIcon : IDisposable
         _tip = Clip(vm.TrayTooltip);
         Add();
         _vm.PropertyChanged += OnViewModelChanged;
+    }
+
+    /// <summary>
+    /// SM_CXSMICON at the scale of the display the notification area is on.
+    /// That's the primary display, where this hidden window sits too. The
+    /// scale is read from the display, not from this window, because nothing
+    /// says a window that's never shown is told when its scale changes.
+    /// </summary>
+    private int TrayIconSize(out uint dpi)
+    {
+        if (GetDpiForMonitor(MonitorFromWindow(_hwnd, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, out dpi, out _) == 0)
+            return GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+        Log.Write("[ui] couldn't read the scale of the notification area's display; using the tray window's");
+        dpi = GetDpiForWindow(_hwnd);
+        return IconSize(_hwnd, SM_CXSMICON);
+    }
+
+    private static nint LoadIcon(int size)
+    {
+        var icon = LoadTrayIcon(size, out var framePx);
+        if (icon != 0)
+        {
+            Log.Write($"[ui] tray icon {size} px, from its {framePx} px frame");
+            return icon;
+        }
+        Log.Write("[ui] the tray icon image is missing from the build; using the app icon");
+        return LoadAppIcon(size);
+    }
+
+    /// <summary>
+    /// Swaps in the frame made for the notification area's scale now, if it
+    /// isn't the one shown, so the shell doesn't stretch a frame made for
+    /// another scale. The owner moves between 150%, 100% and Remote Desktop
+    /// while Issun runs, and Issun's CLAUDE.md says never to assume the
+    /// display's scale. Which message a hidden window gets when the scale
+    /// changes isn't known,
+    /// so every likely one calls this, and so does the pointer reaching the
+    /// icon. <paramref name="add"/> adds the icon too, after Explorer restarts.
+    /// </summary>
+    private void FitIcon(string after, bool add = false)
+    {
+        var size = TrayIconSize(out var dpi);
+        var old = _icon;
+        if (size != _iconSize)
+        {
+            Log.Write($"[ui] the notification area is at {dpi} dpi after {after}; the tray icon goes from {_iconSize} to {size} px");
+            _icon = LoadIcon(size);
+            _iconSize = size;
+        }
+        if (add)
+            Add();
+        else if (_icon != old)
+        {
+            var d = Data(NIF_ICON);
+            if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
+                Log.Write("[ui] the tray icon couldn't be redrawn at its new size");
+        }
+        if (old != 0 && old != _icon)
+            DestroyIcon(old);
     }
 
     private NOTIFYICONDATAW Data(uint flags) => new()
@@ -157,12 +210,22 @@ public sealed class TrayIcon : IDisposable
             if (msg == _taskbarCreated && _taskbarCreated != 0)
             {
                 Log.Write("[ui] Explorer restarted; adding the tray icon again");
-                Add();
+                FitIcon("Explorer restarted", add: true);
                 return 0;
             }
             switch (msg)
             {
+                case WM_DPICHANGED:
+                    FitIcon("WM_DPICHANGED");
+                    break;
+                case WM_DISPLAYCHANGE:
+                    FitIcon("WM_DISPLAYCHANGE");
+                    break;
+                case WM_SETTINGCHANGE:
+                    FitIcon("WM_SETTINGCHANGE");
+                    break;
                 case CallbackMessage:
+                    FitIcon("the pointer reached the icon");
                     var ev = (uint)(lParam & 0xFFFF);
                     int x = (short)(wParam & 0xFFFF), y = (short)((wParam >> 16) & 0xFFFF);
                     if (ev == WM_CONTEXTMENU)

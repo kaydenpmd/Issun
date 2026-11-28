@@ -14,6 +14,9 @@ internal static class Native
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_APPWINDOW = 0x40000;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_CLOAK = 13;
     public const uint WM_NULL = 0, WM_USER = 0x400, WM_CONTEXTMENU = 0x7B, WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16;
+    public const uint WM_SETTINGCHANGE = 0x1A, WM_DISPLAYCHANGE = 0x7E, WM_DPICHANGED = 0x2E0;
+    public const uint MONITOR_DEFAULTTOPRIMARY = 1;
+    public const int MDT_EFFECTIVE_DPI = 0;
     public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1;
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
@@ -83,6 +86,8 @@ internal static class Native
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint LoadImageW(nint inst, nint name, uint type, int cx, int cy, uint flags);
     [DllImport("user32")] public static extern bool DestroyIcon(nint icon);
     [DllImport("user32")] public static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32")] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
+    [DllImport("shcore")] public static extern int GetDpiForMonitor(nint monitor, int dpiType, out uint dpiX, out uint dpiY);
     [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] public static extern nint GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] public static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int MessageBoxW(nint hwnd, string text, string caption, uint type);

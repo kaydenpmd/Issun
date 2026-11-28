@@ -30,6 +30,7 @@ As of 16 Nov 2026: `main` is pushed through build 178 (a238ae6, the workflow's a
 - explicitness by lookup: Apple's public Lookup returned only clean editions on 13 Nov 2026, so `trackExplicitness` may never say explicit
 - the live test's skip, pause and days of `uptime.log` (items 5, 6, 8 below)
 - build 175's look (status rows with no dots; setup's not-installed card, "Tailscale isn't installed" with Install) outside `--screenshot` renders
+- the review fixes of 27 Nov 2026 (HISTORY.md): Narrator reading out status lines, Connected's check with a Contrast theme on, the tray icon after a scale change, a cancelled shutdown, the stop at reboot now at WM_ENDSESSION, and setup at 780 inside on a work area tall enough for it
 
 ## What Issun is, in anything a user reads
 

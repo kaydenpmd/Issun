@@ -184,7 +184,7 @@ Both windows' columns stop at 1000 epx (Windows Settings' width), centred when w
 
 Moved from WPF on 12 Nov 2026 (Windows App SDK 2.6.5, referenced whole for the Community Toolkit's SettingsCard). What has no direct WinUI equivalent:
 
-- **Tray**: `Tray/TrayIcon.cs`, Shell_NotifyIcon on a hidden untitled window, a Win32 popup menu that follows dark mode; also receives `WM_QUERYENDSESSION`. **Closing the main window hides Issun to the tray; it doesn't quit.**
+- **Tray**: `Tray/TrayIcon.cs`, Shell_NotifyIcon on a hidden untitled window, a Win32 popup menu that follows dark mode. It also receives `WM_QUERYENDSESSION`, answered yes at once, and `WM_ENDSESSION`, where Issun stops and ends its process once Windows has decided; a cancelled shutdown leaves it running. **Closing the main window hides Issun to the tray; it doesn't quit.**
 - **Message boxes** are `MessageBoxW` (`DesktopShell.Message`, `AskYesNo`); the file dialog is `GetOpenFileNameW`.
 - **Every binding is x:Bind**; visibility comes from `Views/Converters.cs` (class `Bind`). A `Command` whose CanExecute depends on state names its view model and is requeried when that changes (no CommandManager).
 - **A `v:Bind.Present(...)` binding has `FallbackValue=Collapsed`**: x:Bind skips a function whose argument turns null, so without it a cleared message stays on screen, empty.

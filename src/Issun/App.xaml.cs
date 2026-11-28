@@ -336,17 +336,24 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Windows is signing out or shutting down (WM_QUERYENDSESSION, which
-    /// the tray icon's window receives) and will end the process shortly
-    /// whatever happens. Stop cleanly while there is time, so the presence is
-    /// cleared and the log says why Issun stopped.
+    /// Windows is signing out, shutting down or closing Issun alone
+    /// (WM_ENDSESSION, which the tray icon's window receives once Windows
+    /// has decided). Stop cleanly while there is time, so the presence is
+    /// cleared and the log says why Issun stopped, then end the process.
+    /// Windows ends it soon anyway when the session ends, but when Windows
+    /// closes Issun alone the session goes on, and nothing else would.
     /// </summary>
-    private void OnSessionEnding(bool shutdown)
+    private void OnSessionEnding(SessionEnd why)
     {
         if (_quitting)
             return;
         _quitting = true;
-        Log.Write($"[ui] Windows is {(shutdown ? "shutting down" : "signing out")}; stopping");
+        Log.Write(why switch
+        {
+            SessionEnd.SignOut => "[ui] Windows is signing out; stopping",
+            SessionEnd.CloseApp => "[ui] Windows is closing Issun; stopping",
+            _ => "[ui] Windows is shutting down; stopping",
+        });
         _tray?.Dispose();
         _vm?.Dispose();
         if (_host is { } host)
@@ -366,5 +373,6 @@ public partial class App : Application
             }
         }
         _instance?.Dispose();
+        Shutdown(0);
     }
 }

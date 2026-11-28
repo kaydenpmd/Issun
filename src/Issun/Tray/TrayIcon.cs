@@ -6,6 +6,9 @@ using static Issun.Platform.Native;
 
 namespace Issun.Tray;
 
+/// <summary>Why Windows stops Issun: shutting down, signing out, or closing Issun alone while the session goes on.</summary>
+public enum SessionEnd { ShutDown, SignOut, CloseApp }
+
 /// <summary>
 /// Issun's notification-area icon: tooltip with the current track, left-click
 /// to open, and a menu with Open, Start with Windows and Quit.
@@ -15,8 +18,8 @@ namespace Issun.Tray;
 /// question 2). Top-level rather than message-only, because the TaskbarCreated
 /// broadcast that re-adds the icon after Explorer restarts only reaches
 /// top-level windows, and so do WM_QUERYENDSESSION and WM_ENDSESSION, which
-/// tell Issun that Windows is signing out or shutting down (WPF's
-/// SessionEnding). The menu is a Win32 popup menu with the foreground-window
+/// tell Issun that Windows is signing out, shutting down or closing Issun
+/// (WPF's SessionEnding). The menu is a Win32 popup menu with the foreground-window
 /// workaround that makes it close when you click elsewhere (KB135788), and it
 /// follows dark mode, which the WPF build's WinForms menu didn't.
 ///
@@ -34,13 +37,13 @@ public sealed class TrayIcon : IDisposable
     private readonly uint _taskbarCreated;
     private readonly nint _icon;
     private readonly Action _open, _quit;
-    private readonly Action<bool> _sessionEnding;
+    private readonly Action<SessionEnd> _sessionEnding;
     private readonly nint _hwnd;
     private string _tip;
     private bool _disposed;
 
-    /// <param name="sessionEnding">Windows is signing out (false) or shutting down (true).</param>
-    public TrayIcon(MainViewModel vm, Action open, Action quit, Action<bool> sessionEnding)
+    /// <param name="sessionEnding">Windows is ending the session now, or closing Issun, and says why.</param>
+    public TrayIcon(MainViewModel vm, Action open, Action quit, Action<SessionEnd> sessionEnding)
     {
         _vm = vm;
         _open = open;
@@ -167,11 +170,22 @@ public sealed class TrayIcon : IDisposable
                     else if (ev is NIN_SELECT or NIN_KEYSELECT)
                         _open();
                     return 0;
+                // Microsoft's WM_QUERYENDSESSION page says to answer at once
+                // and leave cleanup for WM_ENDSESSION, because another app or
+                // the person can still cancel. Issun stopped here until 27 Nov
+                // 2026, so a cancelled shutdown left it running with no tray
+                // icon, no receiver and no presence (code review). An app that
+                // answers yes always gets WM_ENDSESSION, whose wParam says
+                // whether the session ends.
                 case WM_QUERYENDSESSION:
-                    // As WPF's SessionEnding, stop cleanly while there's time,
-                    // and let Windows go on (TRUE).
-                    _sessionEnding(((long)lParam & ENDSESSION_LOGOFF) == 0);
+                    Log.Write($"[ui] Windows asks to {Verb(Reason(lParam))}; Issun said yes and keeps running until Windows confirms");
                     return 1;
+                case WM_ENDSESSION:
+                    if (wParam == 0)
+                        Log.Write($"[ui] Windows didn't {Verb(Reason(lParam))} after all; Issun keeps running");
+                    else
+                        _sessionEnding(Reason(lParam));
+                    return 0;
             }
         }
         catch (Exception ex)
@@ -180,6 +194,19 @@ public sealed class TrayIcon : IDisposable
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
+
+    /// <summary>WM_QUERYENDSESSION's and WM_ENDSESSION's lParam: signing out, Windows closing Issun alone (ENDSESSION_CLOSEAPP, as an installer's Restart Manager does), or else shutting down.</summary>
+    private static SessionEnd Reason(nint lParam) =>
+        ((long)lParam & ENDSESSION_LOGOFF) != 0 ? SessionEnd.SignOut
+        : ((long)lParam & ENDSESSION_CLOSEAPP) != 0 ? SessionEnd.CloseApp
+        : SessionEnd.ShutDown;
+
+    private static string Verb(SessionEnd why) => why switch
+    {
+        SessionEnd.SignOut => "sign out",
+        SessionEnd.CloseApp => "close Issun",
+        _ => "shut down",
+    };
 
     private void ShowMenu(int x, int y)
     {

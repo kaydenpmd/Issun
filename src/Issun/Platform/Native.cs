@@ -21,7 +21,7 @@ internal static class Native
     public const uint MF_STRING = 0, MF_SEPARATOR = 0x800, MF_CHECKED = 8;
     public const uint TPM_RIGHTBUTTON = 2, TPM_RETURNCMD = 0x100, TPM_BOTTOMALIGN = 0x20;
     public const int SM_CXSMICON = 49, SM_CYSMICON = 50, SM_CXICON = 11, SM_CYICON = 12;
-    public const long ENDSESSION_LOGOFF = 0x80000000;
+    public const long ENDSESSION_LOGOFF = 0x80000000, ENDSESSION_CLOSEAPP = 0x1;
 
     // MessageBox: the same flags WPF's MessageBox.Show passed for the same choices.
     public const uint MB_OK = 0, MB_YESNO = 4, MB_ICONERROR = 0x10, MB_ICONQUESTION = 0x20, MB_ICONWARNING = 0x30,

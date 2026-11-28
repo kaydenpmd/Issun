@@ -61,5 +61,13 @@ public sealed partial class SetupView : UserControl
         Log.Write($"[setup] slide {(forward ? "from the right" : "from the left")} to the {SetupViewModel.Describe(ViewModel.Page)} page");
         _shown = ViewModel.Page;
         Pages.Navigate(typeof(SetupStep), StepFor(_shown), new SlideNavigationTransitionInfo { Effect = effect });
+        // Focus stays on Back, Skip or Next, below the page, so a screen
+        // reader is told the new page's main instruction.
+        Announce.Line(_shown switch
+        {
+            SetupPage.Tailscale => TailscaleTitle,
+            SetupPage.Source => SourceTitle,
+            _ => StartTitle,
+        });
     }
 }

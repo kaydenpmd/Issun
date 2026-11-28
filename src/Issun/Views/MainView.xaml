@@ -236,7 +236,8 @@
                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
                     </StackPanel>
                     <TextBlock Text="{x:Bind ViewModel.TailscaleError}" Style="{StaticResource ErrorText}" Margin="0,6,0,0"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}" />
+                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}"
+                               v:Announce.Changes="Assertive" />
 
                     <!-- What `tailscale funnel` said. On a tailnet that hasn't
                          allowed Funnel yet this is a link to the page that allows
@@ -244,7 +245,8 @@
                     <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                        <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}" />
+                        <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
+                                   v:Announce.Changes="Polite" />
                     </Border>
                 </StackPanel>
             </Border>
@@ -300,7 +302,8 @@
                     <!-- No description (the owner, 12 Nov 2026); only an error, when
                          Windows didn't take the change. -->
                     <TextBlock Text="{x:Bind ViewModel.StartWithWindowsError}" Style="{StaticResource ErrorText}"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.StartWithWindowsError), FallbackValue=Collapsed}" />
+                               Visibility="{x:Bind v:Bind.Present(ViewModel.StartWithWindowsError), FallbackValue=Collapsed}"
+                               v:Announce.Changes="Assertive" />
                 </tk:SettingsCard.Description>
                 <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}"
                           AutomationProperties.Name="Start with Windows" />
@@ -312,10 +315,12 @@
                             Style="{StaticResource AccentButtonStyle}" MinWidth="88" Margin="0,0,8,0" />
                     <Button Content="Undo changes" Command="{x:Bind ViewModel.RevertSettingsCommand}" Margin="0,0,12,0"
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SettingsDirty)}" />
-                    <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                               v:Announce.Changes="Polite" />
                 </StackPanel>
                 <TextBlock Text="{x:Bind ViewModel.SettingsErrors}" Style="{StaticResource ErrorText}" Margin="0,8,0,0"
-                           Visibility="{x:Bind v:Bind.Present(ViewModel.SettingsErrors), FallbackValue=Collapsed}" />
+                           Visibility="{x:Bind v:Bind.Present(ViewModel.SettingsErrors), FallbackValue=Collapsed}"
+                           v:Announce.Changes="Assertive" />
             </StackPanel>
 
 
@@ -359,7 +364,8 @@
                              AutomationProperties.Name="Log" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Copy log" Command="{x:Bind ViewModel.CopyLogCommand}" Margin="0,0,8,0" />
-                        <TextBlock Text="{x:Bind ViewModel.LogCopied.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind ViewModel.LogCopied.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                   v:Announce.Changes="Polite" />
                     </StackPanel>
                 </StackPanel>
                     </tk:SettingsCard>

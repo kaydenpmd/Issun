@@ -66,7 +66,7 @@
 
                 <!-- ───────────── 1. Tailscale ───────────── -->
                 <StackPanel x:Name="TailscaleStep">
-                    <TextBlock Text="Make this PC reachable with a Tailscale Funnel" Style="{StaticResource MainInstruction}" />
+                    <TextBlock x:Name="TailscaleTitle" Text="Make this PC reachable with a Tailscale Funnel" Style="{StaticResource MainInstruction}" />
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="This step will give your PC a persistent address to connect to. Without one, you'll be stuck with a rotating IP address.&#x0a;Tailscale is a free service." />
 
@@ -116,7 +116,8 @@
                             <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="{ThemeResource ControlCornerRadius}"
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                     Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                                <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}" />
+                                <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
+                                           v:Announce.Changes="Polite" />
                             </Border>
                         </StackPanel>
                     </Border>
@@ -138,12 +139,13 @@
                     </Border>
 
                     <TextBlock Text="{x:Bind ViewModel.TailscaleError}" Style="{StaticResource ErrorText}" Margin="2,8,0,0"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}" />
+                               Visibility="{x:Bind v:Bind.Present(ViewModel.TailscaleError), FallbackValue=Collapsed}"
+                               v:Announce.Changes="Assertive" />
                 </StackPanel>
 
                 <!-- ───────────── 3. Start with Windows ───────────── -->
                 <StackPanel x:Name="StartStep">
-                    <TextBlock Text="Launch Issun on startup?" Style="{StaticResource MainInstruction}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="StartTitle" Text="Launch Issun on startup?" Style="{StaticResource MainInstruction}" Margin="0,0,0,12" />
 
                     <!-- Yes and No radio buttons under the question (the owner,
                          12 Nov 2026: "radiobuttons for yes and no for the launch
@@ -158,7 +160,7 @@
 
                 <!-- ───────────── 2. Source ───────────── -->
                 <StackPanel x:Name="SourceStep">
-                    <TextBlock Text="Connect your source" Style="{StaticResource MainInstruction}" />
+                    <TextBlock x:Name="SourceTitle" Text="Connect your source" Style="{StaticResource MainInstruction}" />
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="Complete these fields in the service that you're connecting to Issun." />
 

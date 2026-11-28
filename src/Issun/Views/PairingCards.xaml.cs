@@ -75,6 +75,11 @@ public sealed partial class PairingCards : UserControl
             case nameof(PairingViewModel.QrOpacity):
                 ApplyBlur(animate: true);
                 break;
+            case nameof(PairingViewModel.SourceConnected):
+                // Waiting... and Connected take turns and never change their
+                // words, so a screen reader is told which one shows now.
+                Announce.Line(ViewModel.SourceConnected ? ConnectedText : WaitingText);
+                break;
         }
     }
 

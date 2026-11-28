@@ -68,7 +68,8 @@
                 <TextBox Text="{x:Bind ViewModel.EndpointText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0"
                          AutomationProperties.Name="Endpoint" />
                 <TextBlock Text="{x:Bind ViewModel.EndpointProblem}" Style="{StaticResource ErrorText}" Margin="0,8,0,0"
-                           Visibility="{x:Bind v:Bind.Present(ViewModel.EndpointProblem), FallbackValue=Collapsed}" />
+                           Visibility="{x:Bind v:Bind.Present(ViewModel.EndpointProblem), FallbackValue=Collapsed}"
+                           v:Announce.Changes="Assertive" />
             </StackPanel>
         </Border>
 
@@ -82,7 +83,8 @@
                     <TextBlock Text="{x:Bind ViewModel.KeyDisplay}" Margin="0,3,0,0" TextWrapping="Wrap"
                                FontFamily="{StaticResource MonoFont}" />
                     <TextBlock Text="{x:Bind ViewModel.KeyProblem}" Style="{StaticResource ErrorText}" Margin="0,8,0,0"
-                               Visibility="{x:Bind v:Bind.Present(ViewModel.KeyProblem), FallbackValue=Collapsed}" />
+                               Visibility="{x:Bind v:Bind.Present(ViewModel.KeyProblem), FallbackValue=Collapsed}"
+                               v:Announce.Changes="Assertive" />
                 </StackPanel>
             </tk:SettingsCard.Description>
             <StackPanel Orientation="Horizontal">
@@ -114,7 +116,7 @@
                             Visibility="{x:Bind v:Bind.Hidden(ViewModel.SourceConnected)}">
                     <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
                                   MinWidth="16" MinHeight="16" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBlock Text="Waiting..." Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="WaitingText" Text="Waiting..." Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
@@ -126,7 +128,7 @@
                                    FontSize="{StaticResource InfoBarIconFontSize}" Foreground="{ThemeResource InfoBarSuccessSeverityIconForeground}"
                                    AutomationProperties.AccessibilityView="Raw" />
                     </Grid>
-                    <TextBlock Text="Connected" Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>

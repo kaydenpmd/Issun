@@ -263,9 +263,16 @@ if ($Step -in @("all","first")) {
     Expect "Next is greyed out while no source is connected" ($next -and -not $next.Current.IsEnabled)
     # The page fits the window since 27 Nov 2026, but scrolls where the work
     # area is too short for the window, and WinUI (unlike WPF) reports what's
-    # scrolled out of view as off screen: scroll to the status card.
+    # scrolled out of view as off screen: scroll to the status card. Where the
+    # page fits, SetScrollPercent throws (seen on 28 Nov 2026, in a sandbox at
+    # 150% whose work area held the whole window), so only a page that scrolls
+    # is scrolled.
     $scroller = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::IsScrollPatternAvailableProperty, $true)))
-    if ($scroller) { $scroller.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 100); Start-Sleep 1; Say "scrolled to the foot of the page" }
+    if ($scroller) {
+        $scroll = $scroller.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+        if ($scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, 100); Start-Sleep 1; Say "scrolled to the foot of the page" }
+        else { Say "the page fits the window, so no scrolling" }
+    }
     $waiting = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Waiting...")))
     Expect "the status says Waiting..." ($waiting -and -not $waiting.Current.IsOffscreen)
     Start-Sleep -Milliseconds 700; Shot "source-waiting-a" $w

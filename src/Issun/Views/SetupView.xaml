@@ -21,10 +21,6 @@
          each piece still theirs to write. Carried over word for word from the
          WPF build. -->
     <UserControl.Resources>
-        <Style x:Key="MainInstruction" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-        </Style>
         <Style x:Key="PageBody" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,12,0,20" />
@@ -57,10 +53,10 @@
              line (24H2 in Windows Sandbox, 27 Nov 2026). The buttons sat on
              the page with nothing between, and a page that scrolled slid
              under them (the look audit's S1, 27 Nov 2026). -->
-        <Border Background="{ThemeResource ContentDialogTopOverlay}"
-                BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
-                BorderThickness="{ThemeResource ContentDialogSeparatorThickness}">
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False"
+                      Background="{ThemeResource ContentDialogTopOverlay}"
+                      BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
+                      BorderThickness="{ThemeResource ContentDialogSeparatorThickness}">
             <!-- MaxWidth 1000, as the main window: Windows Settings' content
                  column (and PowerToys' PageMaxWidth). The footer below keeps
                  to the same column. The outer Grid only centres it: a
@@ -81,7 +77,7 @@
 
                 <!-- ───────────── 1. Tailscale ───────────── -->
                 <StackPanel x:Name="TailscaleStep">
-                    <TextBlock x:Name="TailscaleTitle" Text="Make this PC reachable with a Tailscale Funnel" Style="{StaticResource MainInstruction}" />
+                    <TextBlock x:Name="TailscaleTitle" Text="Make this PC reachable with a Tailscale Funnel" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="This step will give your PC a persistent address to connect to. Without one, you'll be stuck with a rotating IP address.&#x0a;Tailscale is a free service." />
 
@@ -107,7 +103,7 @@
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{x:Bind v:Bind.Visible(ViewModel.GetTailscaleCommand.IsRunning)}">
                                     <ProgressBar IsIndeterminate="True" />
-                                    <TextBlock Text="[text]" Style="{StaticResource RowDescription}" Margin="0,6,0,0" />
+                                    <TextBlock Text="[text]" Style="{StaticResource Caption}" Margin="0,6,0,0" />
                                 </StackPanel>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Install" Command="{x:Bind ViewModel.GetTailscaleCommand}"
@@ -140,28 +136,18 @@
                         </StackPanel>
                     </tk:SettingsCard>
 
-                    <Border Style="{StaticResource Card}" Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowUnattended)}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Run unattended" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="{x:Bind ViewModel.UnattendedStatus.Text}" Style="{StaticResource RowDescription}" />
-                            </StackPanel>
-                            <Button Grid.Column="1" Content="Turn on" Command="{x:Bind ViewModel.EnableUnattendedCommand}"
-                                    VerticalAlignment="Center" Margin="12,0,0,0"
-                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferUnattended)}" />
-                        </Grid>
-                    </Border>
+                    <tk:SettingsCard Header="Run unattended" Description="{x:Bind ViewModel.UnattendedStatus.Text}" Style="{StaticResource Row}"
+                                     Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowUnattended)}">
+                        <Button Content="Turn on" Command="{x:Bind ViewModel.EnableUnattendedCommand}"
+                                Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferUnattended)}" />
+                    </tk:SettingsCard>
 
                     <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="2,8,0,0" />
                 </StackPanel>
 
                 <!-- ───────────── 3. Start with Windows ───────────── -->
                 <StackPanel x:Name="StartStep">
-                    <TextBlock x:Name="StartTitle" Text="Launch Issun on startup?" Style="{StaticResource MainInstruction}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="StartTitle" Text="Launch Issun on startup?" Style="{StaticResource PageTitle}" Margin="0,0,0,12" />
 
                     <!-- Yes and No radio buttons under the question (the owner,
                          12 Nov 2026: "radiobuttons for yes and no for the launch
@@ -176,7 +162,7 @@
 
                 <!-- ───────────── 2. Source ───────────── -->
                 <StackPanel x:Name="SourceStep">
-                    <TextBlock x:Name="SourceTitle" Text="Connect your source" Style="{StaticResource MainInstruction}" />
+                    <TextBlock x:Name="SourceTitle" Text="Connect your source" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="Complete these fields in the service that you're connecting to Issun." />
 
@@ -187,7 +173,6 @@
             </Grid>
             </Grid>
         </ScrollViewer>
-        </Border>
 
         <!-- Back, Skip, Next, Cancel:
              right-aligned, in that order. Enter is Next and Escape is Cancel,
@@ -195,8 +180,7 @@
              tooltips are hidden, since they would add words to the window. -->
         <!-- In the page's 1000-wide column, so on a wide window the buttons stay
              under the page's right edge rather than at the window's. -->
-        <Grid Grid.Row="1" Padding="{ThemeResource ContentDialogPadding}">
-        <Grid MaxWidth="1000">
+        <Grid Grid.Row="1" Margin="{ThemeResource ContentDialogPadding}" MaxWidth="1000">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Back" Command="{x:Bind ViewModel.BackCommand}" Style="{StaticResource FooterButton}" />
             <!-- Skip, on every page (the owner, 13 Nov 2026): moves on without
@@ -231,7 +215,6 @@
                 </Button.KeyboardAccelerators>
             </Button>
         </StackPanel>
-        </Grid>
         </Grid>
     </Grid>
 </UserControl>

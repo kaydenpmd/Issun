@@ -4,7 +4,7 @@ namespace Issun.Views;
 
 /// <summary>
 /// Functions for x:Bind, in place of the WPF build's value converters:
-/// <c>Visibility="{x:Bind v:Bind.Present(ViewModel.KeyProblem), FallbackValue=Collapsed}"</c>.
+/// <c>Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}"</c>.
 /// x:Bind calls them again whenever the property they're given changes, except
 /// when it changes to null. The generated code then skips the function and
 /// keeps its last result. So every <see cref="Present"/> binding

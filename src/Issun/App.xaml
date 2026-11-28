@@ -16,17 +16,16 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- The toolkit's SettingsCard resources, so the cards that
                      can't be SettingsCards (a picture or a field below the
-                     title, a status dot) take its padding, height and colours
-                     by name. -->
+                     title) take its padding, height and colours by name. -->
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.SettingsControls/SettingsCard/SettingsCard.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
 
             <!-- A card that isn't a SettingsCard (it has a picture or a field
-                 under its title, or a status dot), drawn with SettingsCard's own
-                 resources so it matches the SettingsCards around it. 4 apart, as
-                 Windows 11 Settings' cards are (measured, design library
+                 under its title), drawn with SettingsCard's own resources so
+                 it matches the SettingsCards around it. 4 apart, as Windows 11
+                 Settings' cards are (measured, design library
                  microsoft/windows11-settings-cards). -->
             <Style x:Key="Card" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource SettingsCardBackground}" />
@@ -41,6 +40,15 @@
             <!-- A SettingsCard in a list of them: 4 apart, as above. -->
             <Style x:Key="Row" TargetType="tk:SettingsCard">
                 <Setter Property="Margin" Value="0,0,0,4" />
+            </Style>
+
+            <!-- A page's title: the main window's, and each setup page's main
+                 instruction. Title style (28/36 semibold), as Windows
+                 Settings titles its pages and Microsoft's wizard guidance its
+                 main instructions (design library,
+                 microsoft/windows-setup-wizards). -->
+            <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
 
             <!-- 28 above, after a card's own 4: Windows Settings starts a
@@ -60,17 +68,6 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
 
-            <!-- Directly under the title, as a SettingsCard puts its
-                 description and Windows Settings' cards have it (About's
-                 "Product key and activation": title box 132 to 151 epx, the
-                 description from 151; 24H2 in Windows Sandbox, 27 Nov 2026).
-                 It was 2 lower, which made these cards 71 tall beside the
-                 SettingsCards' 69. -->
-            <Style x:Key="RowDescription" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-                <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-            </Style>
-
             <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -88,6 +85,25 @@
                 <Setter Property="Padding" Value="10,8" />
                 <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+            </Style>
+
+            <!-- One glyph of the icon WinUI's InfoBar draws for a severity.
+                 Two make the icon, as in InfoBar's template (generic.xaml,
+                 Windows App SDK 2.6.5): InfoBarIconBackgroundGlyph under the
+                 severity's glyph, at InfoBarIconFontSize, each in the
+                 severity's icon brush (InfoBarErrorSeverityIconBackground
+                 and InfoBarErrorSeverityIconForeground for an error). In Light
+                 and Dark those are the severity's fill and the inverse text
+                 colour, and in a Contrast theme Highlight and HighlightText,
+                 so the glyph shows in every theme. Screen readers skip the
+                 glyphs: the words beside the icon say what it means. The
+                 style also keeps a card description's Caption style off them.
+                 Used for Connected's mark, error lines (Views/ErrorLine) and
+                 Public now playing's warning. -->
+            <Style x:Key="SeverityGlyph" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+                <Setter Property="FontSize" Value="{StaticResource InfoBarIconFontSize}" />
+                <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
 
             <Style x:Key="MonoBlock" TargetType="TextBlock">

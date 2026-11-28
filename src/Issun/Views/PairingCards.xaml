@@ -97,9 +97,9 @@
 
         <!-- Whether a source is connected (the owner, 12 Nov 2026): Windows
              11's ProgressRing and "Waiting..." until one checks in, then the
-             InfoBar's success mark (Views/SeverityIcon says how it's drawn)
-             and "Connected". Laid out as PowerToys lays out its requirement
-             rows (Command Not Found, 0.102.3101; design library
+             InfoBar's success mark (App.xaml's SeverityGlyph says how it's
+             drawn) and "Connected". Laid out as PowerToys lays out its
+             requirement rows (Command Not Found, 0.102.3101; design library
              microsoft/fluent-command-buttons): the thing's name as the card's
              header, and at its right the words in Body and the secondary text
              colour, then the glyph, 8 apart. It was Caption text alone in an
@@ -117,7 +117,12 @@
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
                     <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <v:SeverityIcon Severity="Success" VerticalAlignment="Center" />
+                    <Grid VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarIconBackgroundGlyph}"
+                                   Foreground="{ThemeResource InfoBarSuccessSeverityIconBackground}" />
+                        <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarSuccessIconGlyph}"
+                                   Foreground="{ThemeResource InfoBarSuccessSeverityIconForeground}" />
+                    </Grid>
                 </StackPanel>
             </Grid>
         </tk:SettingsCard>

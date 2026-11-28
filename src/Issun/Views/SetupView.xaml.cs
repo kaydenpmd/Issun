@@ -35,12 +35,12 @@ public sealed partial class SetupView : UserControl
     {
         if (!_slots.TryGetValue(page, out var slot))
         {
-            slot = new StepSlot(page switch
+            slot = page switch
             {
-                SetupPage.Tailscale => TailscaleStep,
-                SetupPage.Source => SourceStep,
-                _ => StartStep,
-            });
+                SetupPage.Tailscale => new StepSlot(TailscaleStep, TailscaleTitle),
+                SetupPage.Source => new StepSlot(SourceStep, SourceTitle),
+                _ => new StepSlot(StartStep, StartTitle),
+            };
             _slots[page] = slot;
         }
         return slot;
@@ -60,14 +60,10 @@ public sealed partial class SetupView : UserControl
         var effect = forward ? SlideNavigationTransitionEffect.FromRight : SlideNavigationTransitionEffect.FromLeft;
         Log.Write($"[setup] slide {(forward ? "from the right" : "from the left")} to the {SetupViewModel.Describe(ViewModel.Page)} page");
         _shown = ViewModel.Page;
-        Pages.Navigate(typeof(SetupStep), StepFor(_shown), new SlideNavigationTransitionInfo { Effect = effect });
+        var slot = StepFor(_shown);
+        Pages.Navigate(typeof(SetupStep), slot, new SlideNavigationTransitionInfo { Effect = effect });
         // Focus stays on Back, Skip or Next, below the page, so a screen
         // reader is told the new page's main instruction.
-        Announce.Line(_shown switch
-        {
-            SetupPage.Tailscale => TailscaleTitle,
-            SetupPage.Source => SourceTitle,
-            _ => StartTitle,
-        });
+        Announce.Line(slot.Title);
     }
 }

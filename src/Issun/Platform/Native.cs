@@ -137,14 +137,12 @@ internal static class Native
     }
 
     /// <summary>
-    /// SM_CXICON or SM_CXSMICON at the window's own DPI. Plain GetSystemMetrics
-    /// gave Issun 32 at 150%, the 100% size, and the taskbar then drew the 32 px
-    /// icon as it was, 4 px smaller each way than Apple Music's 36 beside it
-    /// (seen 12 Nov 2026).
+    /// SM_CXICON or SM_CXSMICON at a DPI, such as the window's own. Plain
+    /// GetSystemMetrics gave Issun 32 at 150%, the 100% size, and the taskbar
+    /// then drew the 32 px icon as it was, 4 px smaller each way than Apple
+    /// Music's 36 beside it (seen 12 Nov 2026). A DPI of 0, which
+    /// GetDpiForWindow gives for a window that doesn't exist, takes that.
     /// </summary>
-    public static int IconSize(nint hwnd, int metric)
-    {
-        var dpi = hwnd != 0 ? GetDpiForWindow(hwnd) : 0;
-        return dpi != 0 ? GetSystemMetricsForDpi(metric, dpi) : GetSystemMetrics(metric);
-    }
+    public static int IconSize(uint dpi, int metric) =>
+        dpi != 0 ? GetSystemMetricsForDpi(metric, dpi) : GetSystemMetrics(metric);
 }

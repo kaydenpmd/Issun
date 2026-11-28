@@ -37,17 +37,18 @@ public static class WindowFit
         window.SystemBackdrop = new MicaBackdrop();
         var hwnd = WindowNative.GetWindowHandle(window);
         var appWindow = window.AppWindow;
+        var dpi = Native.GetDpiForWindow(hwnd);
 
         // Both icons at this window's DPI: the big one is the taskbar's and
         // Alt+Tab's, the small one the title bar's. One icon for both, as
         // AppWindow.SetIcon takes, left the taskbar a 32 px one at 150%.
-        int bigSize = Native.IconSize(hwnd, Native.SM_CXICON), smallSize = Native.IconSize(hwnd, Native.SM_CXSMICON);
+        int bigSize = Native.IconSize(dpi, Native.SM_CXICON), smallSize = Native.IconSize(dpi, Native.SM_CXSMICON);
         nint big = Native.LoadAppIcon(bigSize), small = Native.LoadAppIcon(smallSize);
         if (big != 0 && small != 0)
         {
             Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_BIG, big);
             Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_SMALL, small);
-            Log.Write($"[ui] {name} window: icons {bigSize} and {smallSize} px at {Native.GetDpiForWindow(hwnd)} dpi");
+            Log.Write($"[ui] {name} window: icons {bigSize} and {smallSize} px at {dpi} dpi");
         }
         else
             Log.Write($"[ui] {name} window: the icon is missing from the build");
@@ -56,7 +57,6 @@ public static class WindowFit
         // one on a light Windows.
         appWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
 
-        var dpi = Native.GetDpiForWindow(hwnd);
         var scale = dpi / 96.0;
         // Windows' title bar and borders, in pixels: the window's outside less
         // its inside.

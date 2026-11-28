@@ -348,12 +348,7 @@ public partial class App : Application
         if (_quitting)
             return;
         _quitting = true;
-        Log.Write(why switch
-        {
-            SessionEnd.SignOut => "[ui] Windows is signing out; stopping",
-            SessionEnd.CloseApp => "[ui] Windows is closing Issun; stopping",
-            _ => "[ui] Windows is shutting down; stopping",
-        });
+        Log.Write($"[ui] Windows is {TrayIcon.Describe(why)}; stopping");
         _tray?.Dispose();
         _vm?.Dispose();
         if (_host is { } host)

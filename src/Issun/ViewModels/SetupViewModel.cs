@@ -38,7 +38,6 @@ public sealed class SetupViewModel : Observable, IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly Coalescer _refresh;
     private readonly DispatcherQueueTimer _ticker;
-    private readonly bool _firstRun;
     private HostSnapshot _snapshot = new();
     private bool _disposed;
 
@@ -48,7 +47,6 @@ public sealed class SetupViewModel : Observable, IDisposable
         _host = host;
         _dispatcher = dispatcher;
         _page = startPage;
-        _firstRun = firstRun;
         _refresh = new Coalescer(dispatcher, TimeSpan.FromMilliseconds(250), "setup refresh", Refresh);
         _ticker = dispatcher.CreateTimer();
         _ticker.Interval = TimeSpan.FromSeconds(1);
@@ -134,7 +132,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         // too, so "Set up again" long after Issun started shows what's true now.
         if (_page == SetupPage.Tailscale)
             CheckTailscaleCommand.Execute(null);
-        _ = ReadStartWithWindowsAsync();
+        _ = ReadStartWithWindowsAsync(firstRun);
     }
 
     /// <summary>The window closes itself when this fires: Cancel, Close, or Escape.</summary>
@@ -307,10 +305,8 @@ public sealed class SetupViewModel : Observable, IDisposable
         get => _startWithWindows;
         set
         {
-            if (!Set(ref _startWithWindows, value))
+            if (!SetStartWithWindows(value))
                 return;
-            Raise(nameof(LaunchYes));
-            Raise(nameof(LaunchNo));
             Log.Write($"[setup] Start with Windows {(value ? "ticked" : "unticked")}");
             _ = Task.Run(() =>
             {
@@ -320,7 +316,23 @@ public sealed class SetupViewModel : Observable, IDisposable
         }
     }
 
-    private async Task ReadStartWithWindowsAsync()
+    /// <summary>
+    /// Keeps the value and tells Yes and No as well as StartWithWindows, for
+    /// a choice and a reading of the registry alike. The reading once told
+    /// only StartWithWindows, so one that came after the page's bindings left
+    /// No showing while Windows had Issun on, and picking No then changed
+    /// nothing (code review, 27 Nov 2026). False when nothing changed.
+    /// </summary>
+    private bool SetStartWithWindows(bool on)
+    {
+        if (!Set(ref _startWithWindows, on, nameof(StartWithWindows)))
+            return false;
+        Raise(nameof(LaunchYes));
+        Raise(nameof(LaunchNo));
+        return true;
+    }
+
+    private async Task ReadStartWithWindowsAsync(bool firstRun)
     {
         try
         {
@@ -331,20 +343,10 @@ public sealed class SetupViewModel : Observable, IDisposable
             // true for the whole first session, so Set up again later in it
             // turned the entry back on after the person had picked No (code
             // review, 27 Nov 2026). Set up again shows what Windows has.
-            if (!on && _firstRun)
-            {
+            if (!on && firstRun)
                 StartWithWindows = true;
-                return;
-            }
-            // Yes and No are bound to LaunchYes and LaunchNo, so they're told
-            // too. Without them, a reading that came after the page's bindings
-            // left No showing while Windows had Issun on (code review, 27 Nov
-            // 2026), and picking No then changed nothing.
-            if (Set(ref _startWithWindows, on, nameof(StartWithWindows)))
-            {
-                Raise(nameof(LaunchYes));
-                Raise(nameof(LaunchNo));
-            }
+            else
+                SetStartWithWindows(on);
         }
         catch (Exception ex)
         {

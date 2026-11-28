@@ -4,10 +4,11 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace Issun.Views;
 
-/// <summary>One of SetupView's pages, and the SetupStep showing it now, if any.</summary>
-public sealed class StepSlot(UIElement step)
+/// <summary>One of SetupView's pages, its main instruction, and the SetupStep showing it now, if any.</summary>
+public sealed class StepSlot(UIElement step, TextBlock title)
 {
     public UIElement Step { get; } = step;
+    public TextBlock Title { get; } = title;
     internal SetupStep? Holder { get; set; }
 }
 

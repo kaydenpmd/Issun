@@ -96,11 +96,12 @@ public sealed class TrayIcon : IDisposable
     /// </summary>
     private int TrayIconSize(out uint dpi)
     {
-        if (GetDpiForMonitor(MonitorFromWindow(_hwnd, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, out dpi, out _) == 0)
-            return GetSystemMetricsForDpi(SM_CXSMICON, dpi);
-        Log.Write("[ui] couldn't read the scale of the notification area's display; using the tray window's");
-        dpi = GetDpiForWindow(_hwnd);
-        return IconSize(_hwnd, SM_CXSMICON);
+        if (GetDpiForMonitor(MonitorFromWindow(_hwnd, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, out dpi, out _) != 0)
+        {
+            Log.Write("[ui] couldn't read the scale of the notification area's display; using the tray window's");
+            dpi = GetDpiForWindow(_hwnd);
+        }
+        return IconSize(dpi, SM_CXSMICON);
     }
 
     private static nint LoadIcon(int size)
@@ -121,29 +122,22 @@ public sealed class TrayIcon : IDisposable
     /// another scale. The owner moves between 150%, 100% and Remote Desktop
     /// while Issun runs, and Issun's CLAUDE.md says never to assume the
     /// display's scale. Which message a hidden window gets when the scale
-    /// changes isn't known,
-    /// so every likely one calls this, and so does the pointer reaching the
-    /// icon. <paramref name="add"/> adds the icon too, after Explorer restarts.
+    /// changes isn't known, so every likely one calls this, and so does a
+    /// click on the icon.
     /// </summary>
-    private void FitIcon(string after, bool add = false)
+    private void FitIcon(string after)
     {
         var size = TrayIconSize(out var dpi);
+        if (size == _iconSize)
+            return;
+        Log.Write($"[ui] the notification area is at {dpi} dpi after {after}; the tray icon goes from {_iconSize} to {size} px");
         var old = _icon;
-        if (size != _iconSize)
-        {
-            Log.Write($"[ui] the notification area is at {dpi} dpi after {after}; the tray icon goes from {_iconSize} to {size} px");
-            _icon = LoadIcon(size);
-            _iconSize = size;
-        }
-        if (add)
-            Add();
-        else if (_icon != old)
-        {
-            var d = Data(NIF_ICON);
-            if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
-                Log.Write("[ui] the tray icon couldn't be redrawn at its new size");
-        }
-        if (old != 0 && old != _icon)
+        _icon = LoadIcon(size);
+        _iconSize = size;
+        var d = Data(NIF_ICON);
+        if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
+            Log.Write("[ui] the tray icon couldn't be redrawn at its new size");
+        if (old != 0)
             DestroyIcon(old);
     }
 
@@ -210,7 +204,8 @@ public sealed class TrayIcon : IDisposable
             if (msg == _taskbarCreated && _taskbarCreated != 0)
             {
                 Log.Write("[ui] Explorer restarted; adding the tray icon again");
-                FitIcon("Explorer restarted", add: true);
+                Add();
+                FitIcon("Explorer restarted");
                 return 0;
             }
             switch (msg)
@@ -225,9 +220,12 @@ public sealed class TrayIcon : IDisposable
                     FitIcon("WM_SETTINGCHANGE");
                     break;
                 case CallbackMessage:
-                    FitIcon("the pointer reached the icon");
                     var ev = (uint)(lParam & 0xFFFF);
                     int x = (short)(wParam & 0xFFFF), y = (short)((wParam >> 16) & 0xFFFF);
+                    // Only a click or the menu checks the icon's size, since
+                    // every pointer move over the icon arrives here too.
+                    if (ev is WM_CONTEXTMENU or NIN_SELECT or NIN_KEYSELECT)
+                        FitIcon("a click on the icon");
                     if (ev == WM_CONTEXTMENU)
                         ShowMenu(x, y);
                     else if (ev is NIN_SELECT or NIN_KEYSELECT)
@@ -241,11 +239,11 @@ public sealed class TrayIcon : IDisposable
                 // answers yes always gets WM_ENDSESSION, whose wParam says
                 // whether the session ends.
                 case WM_QUERYENDSESSION:
-                    Log.Write($"[ui] Windows asks to {Verb(Reason(lParam))}; Issun said yes and keeps running until Windows confirms");
+                    Log.Write($"[ui] Windows asks before {Describe(Reason(lParam))}; Issun said yes and keeps running until Windows confirms");
                     return 1;
                 case WM_ENDSESSION:
                     if (wParam == 0)
-                        Log.Write($"[ui] Windows didn't {Verb(Reason(lParam))} after all; Issun keeps running");
+                        Log.Write($"[ui] Windows isn't {Describe(Reason(lParam))} after all; Issun keeps running");
                     else
                         _sessionEnding(Reason(lParam));
                     return 0;
@@ -264,11 +262,12 @@ public sealed class TrayIcon : IDisposable
         : ((long)lParam & ENDSESSION_CLOSEAPP) != 0 ? SessionEnd.CloseApp
         : SessionEnd.ShutDown;
 
-    private static string Verb(SessionEnd why) => why switch
+    /// <summary>What Windows is doing, for the log: "[ui] Windows is shutting down; stopping".</summary>
+    internal static string Describe(SessionEnd why) => why switch
     {
-        SessionEnd.SignOut => "sign out",
-        SessionEnd.CloseApp => "close Issun",
-        _ => "shut down",
+        SessionEnd.SignOut => "signing out",
+        SessionEnd.CloseApp => "closing Issun",
+        _ => "shutting down",
     };
 
     private void ShowMenu(int x, int y)

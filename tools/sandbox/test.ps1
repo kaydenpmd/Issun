@@ -175,10 +175,15 @@ function SaveLogs($tag) {
 # Issun follows Windows' setting.
 $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 if ((Get-ItemProperty $personalize -ErrorAction SilentlyContinue).AppsUseLightTheme -ne 0) {
-    New-Item -Force $personalize | Out-Null
+    # Created only when it's missing: New-Item -Force on the key deletes its
+    # other values, EnableTransparency among them, and every window then drops
+    # Mica. Every sandbox picture from 13 to 27 Nov 2026 had a solid page for
+    # that reason (the look audit of 27 Nov 2026, in the design library's
+    # audits/issun-2026-11-27).
+    if (-not (Test-Path $personalize)) { New-Item $personalize | Out-Null }
     Set-ItemProperty $personalize AppsUseLightTheme 0 -Type DWord
     Set-ItemProperty $personalize SystemUsesLightTheme 0 -Type DWord
-    Say "switched Windows to dark mode"
+    Say "switched Windows to dark mode, EnableTransparency=$((Get-ItemProperty $personalize).EnableTransparency)"
 }
 
 # Windows Sandbox is a remote session, and Windows turns animation effects off

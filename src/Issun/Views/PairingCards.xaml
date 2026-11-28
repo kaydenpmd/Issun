@@ -98,9 +98,15 @@
 
         <!-- Whether a source is connected (the owner, 12 Nov 2026): Windows
              11's ProgressRing and "Waiting..." until one checks in, then the
-             InfoBar's success mark (F136 in the success colour under F13E in
-             the inverse text colour, 16 px, as WinUI's InfoBar draws it) and
-             "Connected". -->
+             InfoBar's success mark and "Connected". The mark is drawn as
+             WinUI's InfoBar draws it, from InfoBar's own resources: its
+             background glyph under its success glyph, in its success icon
+             colours, at its icon size. In Light and Dark those colours are the
+             success fill and the inverse text colour. In a Contrast theme they
+             are Highlight and HighlightText. The two brushes this used before
+             are both WindowText there, so the check vanished into the disc
+             (code review, 27 Nov 2026). Screen readers skip both glyphs, since
+             "Connected" beside them says it. -->
         <Border Style="{StaticResource Card}">
             <!-- Centred in the card's height, as a SettingsCard centres its content. -->
             <Grid VerticalAlignment="Center">
@@ -112,11 +118,13 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
-                    <Grid Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="&#xF136;" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16"
-                                   Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                        <TextBlock Text="&#xF13E;" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16"
-                                   Foreground="{ThemeResource TextFillColorInverseBrush}" />
+                    <Grid Width="{StaticResource InfoBarIconFontSize}" Height="{StaticResource InfoBarIconFontSize}" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="{StaticResource InfoBarIconBackgroundGlyph}" FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                   FontSize="{StaticResource InfoBarIconFontSize}" Foreground="{ThemeResource InfoBarSuccessSeverityIconBackground}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{StaticResource InfoBarSuccessIconGlyph}" FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                   FontSize="{StaticResource InfoBarIconFontSize}" Foreground="{ThemeResource InfoBarSuccessSeverityIconForeground}"
+                                   AutomationProperties.AccessibilityView="Raw" />
                     </Grid>
                     <TextBlock Text="Connected" Style="{StaticResource RowDescription}" Margin="0" VerticalAlignment="Center" />
                 </StackPanel>

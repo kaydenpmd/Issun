@@ -287,20 +287,29 @@
                 </tk:SettingsCard.ActionIcon>
             </tk:SettingsCard>
 
-            <tk:SettingsCard Header="Public now playing" Style="{StaticResource Row}">
-                <tk:SettingsCard.Description>
+            <!-- Check boxes, not Windows' toggle switch, because these two
+                 wait for Apply (the owner, 12 Nov 2026), and Microsoft keeps
+                 check boxes for settings that take an extra step to apply
+                 (Toggle switches, Microsoft Learn, ms.date 2025-02-26). So each
+                 sits where the Community Toolkit puts a check box on a card,
+                 at the card's left with the setting's name as its label, and
+                 a description under the label in Caption and the secondary
+                 text colour, as PowerToys' CheckBoxWithDescriptionControl
+                 draws one. They were bare boxes at the cards' right edge (the
+                 look audit's M3, 27 Nov 2026). -->
+            <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
+                <CheckBox IsChecked="{x:Bind ViewModel.PublicRead, Mode=TwoWay}" AutomationProperties.Name="Public now playing">
                     <StackPanel>
-                        <TextBlock Text="Lets a web page read what you're playing from this PC's address without the key." TextWrapping="Wrap" />
+                        <TextBlock Text="Public now playing" TextWrapping="Wrap" />
+                        <TextBlock Text="Lets a web page read what you're playing from this PC's address without the key." Style="{StaticResource Caption}" />
                         <!-- In the caution colour and semibold while it's on. -->
-                        <TextBlock Text="Anyone who has the address can then see what you're listening to." TextWrapping="Wrap"
+                        <TextBlock Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}"
                                    Visibility="{x:Bind v:Bind.Hidden(ViewModel.PublicRead)}" />
-                        <TextBlock Text="Anyone who has the address can then see what you're listening to." TextWrapping="Wrap"
+                        <TextBlock Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}"
                                    Foreground="{ThemeResource SystemFillColorCautionBrush}" FontWeight="SemiBold"
                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.PublicRead)}" />
                     </StackPanel>
-                </tk:SettingsCard.Description>
-                <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind ViewModel.PublicRead, Mode=TwoWay}"
-                          AutomationProperties.Name="Public now playing" />
+                </CheckBox>
             </tk:SettingsCard>
 
             <tk:SettingsCard Header="Port" Style="{StaticResource Row}"
@@ -311,14 +320,16 @@
 
             <!-- Above Apply, and applied by it, as the settings above it are
                  (the owner, 12 Nov 2026). -->
-            <tk:SettingsCard Header="Start with Windows" Style="{StaticResource Row}">
-                <tk:SettingsCard.Description>
+            <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
+                <StackPanel>
+                    <CheckBox Content="Start with Windows" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}" />
                     <!-- No description (the owner, 12 Nov 2026); only an error, when
-                         Windows didn't take the change. -->
-                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" />
-                </tk:SettingsCard.Description>
-                <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}"
-                          AutomationProperties.Name="Start with Windows" />
+                         Windows didn't take the change, under the check box's
+                         label: the box is CheckBoxSize, 20, and CheckBoxPadding
+                         puts the label 8 after it (generic.xaml, Windows App SDK
+                         2.6.5). No resource gives the sum. -->
+                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" Margin="28,0,0,0" />
+                </StackPanel>
             </tk:SettingsCard>
 
             <StackPanel Padding="2,8,2,4" Margin="0,0,0,4">

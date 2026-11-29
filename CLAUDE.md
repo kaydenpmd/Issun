@@ -20,7 +20,7 @@ iPhone (Ammy) ──https──▶ <machine>.<tailnet>.ts.net (Tailscale Funnel)
 
 ## Where things stand
 
-As of 16 Nov 2026: `main` is pushed through build 178 (a238ae6, the workflow's actions off Node 20, on top of 2e2b040, a mistyped setting no longer costs the key; build 177's release failed, HISTORY.md), and build 178 is installed on the owner's PC (17 Nov 2026). The window still has `[text]` placeholders for the owner to write (the line under setup's progress bar while Tailscale installs, the new-key errors, the Tailscale page's cards, and `PresenceWorker.InvalidIdDetail`). The wording page (claude.ai/artifact/BKtxXmKxc3ot9CSi7D2xRJ, its `texts` collection) has a field for each of the 11, with build 175's pictures, and no Discord page, since 16 Nov 2026; it waits on the owner. "New key" is the owner's word, not a placeholder.
+As of 29 Nov 2026: `main` is released through build 214 (c4255f9, the review fixes of 27 Nov 2026 and the look fixes of 28 Nov 2026, HISTORY.md), and build 214 is installed on the owner's PC (29 Nov 2026). The window still has `[text]` placeholders for the owner to write (the line under setup's progress bar while Tailscale installs, the new-key errors, the Tailscale page's cards, and `PresenceWorker.InvalidIdDetail`). The wording page (claude.ai/artifact/BKtxXmKxc3ot9CSi7D2xRJ, its `texts` collection) has a field for each of the 11, with build 175's pictures, and no Discord page, since 16 Nov 2026; it waits on the owner. "New key" is the owner's word, not a placeholder.
 
 **Not yet seen on the owner's PC or in a real window:**
 - setup opening on the Tailscale page on the owner's PC (the sandbox's first run has); the sandbox's `address`, `qrrules` and `tailscale` steps, which now skip one page fewer, and its `shots` step's new names, not run since
@@ -31,7 +31,7 @@ As of 16 Nov 2026: `main` is pushed through build 178 (a238ae6, the workflow's a
 - the live test's skip, pause and days of `uptime.log` (items 5, 6, 8 below)
 - build 175's look (status rows with no dots; setup's not-installed card, "Tailscale isn't installed" with Install) outside `--screenshot` renders
 - the review fixes of 27 Nov 2026 (HISTORY.md): Narrator reading out status lines, Connected's check with a Contrast theme on, the tray icon after a scale change, a cancelled shutdown, and the stop at reboot now at WM_ENDSESSION
-- the look fixes of 28 Nov 2026 (HISTORY.md) on the owner's PC; Windows Sandbox showed them in real windows at 150%, with Mica, but not in light mode, at 100%, with Narrator or a Contrast theme, or with a long error in a real window
+- the look fixes of 28 Nov 2026 (HISTORY.md) on the owner's PC, where build 214 has run in the tray since 29 Nov 2026 with no window opened; Windows Sandbox showed them in real windows at 150%, with Mica, but not in light mode, at 100%, with Narrator or a Contrast theme, or with a long error in a real window
 
 ## What Issun is, in anything a user reads
 

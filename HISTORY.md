@@ -600,3 +600,7 @@ Checked: `dotnet build Issun.sln` clean; `dotnet test` 1196 of 1196; `--screensh
 ## 29 Nov 2026: build 214 installed
 
 The owner said yes to updating the installed copy. `tools/install-local.ps1` ran on `main` at `c4255f9`, the release commit, so the local build is 214 as released. All 1196 tests passed, the .exe's SHA-256 is EF553718F38CCCDE123EF2DD3A9E7464E90CEFD7880762AA3FF3105AADE2F435, and the receiver was down 7.4 s at 00:04. Build 178 is kept as `Issun.exe.b178.bak`. The new build registered 0.1.0 (214) in Settings › Apps, loaded the settings, and deleted the 104 MB folder that earlier builds had unpacked into. It logged `[rpc] connected to Discord` at 00:04:31. The phone didn't check in afterwards. Its last check-in was on 21 Nov 2026 at 22:59:57, from Ammy 184. The update didn't open a window, so nobody has seen the look fixes on this PC yet.
+
+## 2 Dec 2026: the old builds' backups left the install folder
+
+The owner said to delete the 31 `Issun.exe.b<build>.bak` files in `%LOCALAPPDATA%\Programs\Issun`, builds 34 to 178 and 3.03 GB in all. They went to the Recycle Bin, so they can be restored until it's emptied. Build 214 had run since 29 Nov 2026 with nothing wrong in its log. The folder now has only `Issun.exe`. A rollback from here is a download of an earlier release, such as v0.1.0-b178.

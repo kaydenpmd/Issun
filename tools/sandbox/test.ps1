@@ -223,9 +223,10 @@ if ($Step -in @("all","first")) {
     Expect "Back is greyed out on the first page" ($back -and -not $back.Current.IsEnabled)
     Click $w "Next" | Out-Null; Start-Sleep 4
     Expect "Next stays on the Tailscale page without Tailscale" (OnPage $w "Make this PC reachable with a Tailscale Funnel")
+    Expect "Next says what Tailscale still needs" (OnPage $w "This PC doesn't have a Tailscale address. Finish setting up Tailscale, and then select Next.")
     Dump $w "page 0 after Next"; Shot "setup-page-0-refused" $w
     ClickId $w "Skip" | Out-Null; Start-Sleep 3
-    Expect "Skip leads to Connect your source" (OnPage $w "Connect your source")
+    Expect "Skip leads to Connect your relay" (OnPage $w "Connect your relay")
     Dump $w "page 1"; Shot "setup-page-1" $w
     # The window is sized to show this page whole, unless the work area is
     # too short for it (CheckFits above gives both sizes).
@@ -280,7 +281,7 @@ if ($Step -in @("all","first")) {
     ClickId $w "Skip" | Out-Null; Start-Sleep 2
     Expect "Skip leads to Start with Windows" (OnPage $w "Launch Issun on startup?")
     Click $w "Back" | Out-Null; Start-Sleep 1
-    Expect "Back returns to Connect your source" (OnPage $w "Connect your source")
+    Expect "Back returns to Connect your relay" (OnPage $w "Connect your relay")
     ClickId $w "Skip" | Out-Null; Start-Sleep 2
     Dump $w "page 2"; Shot "setup-page-2" $w
     function Picked($id) { $r = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id))); return [bool]($r -and $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) }
@@ -500,10 +501,8 @@ if ($Step -eq "tailscale") {
     Get-Service Tailscale -ErrorAction SilentlyContinue | ForEach-Object { Say "  service: $($_.Name) $($_.Status) $($_.StartType)" }
     SaveLogs "tailscale"
 }
-# A first run that types an address of its own on the Tailscale page, as
-# someone without Tailscale would, then checks the source page uses it.
 # A first run that skips Tailscale, types an endpoint of its own on Connect your
-# source, reloads the QR code, and makes a new key.
+# relay, reloads the QR code, and makes a new key.
 if ($Step -eq "address") {
     Say "##### first run with an endpoint of its own"
     Start-Process $download.FullName
@@ -525,6 +524,7 @@ if ($Step -eq "address") {
     Expect "an edit shows the reload button" ($r -and -not $r.Current.IsOffscreen)
     ClickId $w "ReloadQr" | Out-Null; Start-Sleep 2
     Dump $w "after an http endpoint"; Shot "endpoint-rejected" $w
+    Expect "an http endpoint says what to enter" (OnPage $w "Enter an endpoint that starts with https://.")
     Expect "an http endpoint isn't saved" (-not ((Get-Content "$env:APPDATA\Issun\settings.json" -Raw | ConvertFrom-Json).publicBase))
     $value.SetValue("issun-test.example.com")
     ClickId $w "ReloadQr" | Out-Null; Start-Sleep 2

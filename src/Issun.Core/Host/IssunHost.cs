@@ -411,7 +411,7 @@ public sealed class IssunHost : IIssunHost
         if (s.Port is < 1 or > 65535)
             return "Port must be between 1 and 65535.";
         if (s.Key.Length == 0)
-            return "The key can't be empty — nothing could authenticate.";
+            return "The key can't be empty. Without one, nothing could authenticate.";
         if (s.StatusLine is not ("name" or "state" or "details"))
             return "Status line must be name, state or details.";
         if (s.ArtMinScore is < 0 or > 1 || double.IsNaN(s.ArtMinScore))

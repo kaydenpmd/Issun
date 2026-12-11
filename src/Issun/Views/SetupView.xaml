@@ -15,11 +15,13 @@
          cards, rows and type below that are the main window's, which follow
          Windows 11 Settings.
 
-         Every word on these pages is the owner's, from the wording page of
-         12 Nov 2026 (claude.ai/artifact/BKtxXmKxc3ot9CSi7D2xRJ): where they
-         left a field blank the text was taken out, not emptied. [text] marks
-         each piece still theirs to write. Carried over word for word from the
-         WPF build. -->
+         The words on these pages are the owner's, from the wording page of
+         Nov 12, 2026 (claude.ai/artifact/BKtxXmKxc3ot9CSi7D2xRJ), carried
+         over word for word from the WPF build. Where they left a field blank,
+         the text was taken out. The second page's title is theirs of Nov 18,
+         2026. The line under the install's progress bar is Claude's, written
+         by Microsoft's rules on Dec 11, 2026, after the owner left such text
+         to Claude. -->
     <UserControl.Resources>
         <Style x:Key="PageBody" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -83,7 +85,7 @@
 
                     <Border Style="{StaticResource Card}" Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferInstall)}">
                         <!-- Not installed: the owner's title and an Install button on
-                             the right, nothing else (16 Nov 2026: "card title:
+                             the right, nothing else (Nov 16, 2026: "card title:
                              "Tailscale isn't installed."", "button on right:
                              "Install"", "that's it i don't wanna show the command
                              anymore"). Their title ended in a period they weren't
@@ -92,7 +94,9 @@
                              that day: command links are for choosing between paths
                              (design library, microsoft/command-links). While winget
                              installs, an indeterminate bar, as Windows Settings shows
-                             while it adds a feature, and a line of the owner's words. -->
+                             while it adds a feature, and a line that says what's
+                             happening, ending in an ellipsis as the window's other
+                             progress text does. -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -103,7 +107,7 @@
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{x:Bind v:Bind.Visible(ViewModel.GetTailscaleCommand.IsRunning)}">
                                     <ProgressBar IsIndeterminate="True" />
-                                    <TextBlock Text="[text]" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                                    <TextBlock Text="Installing Tailscale…" Style="{StaticResource Caption}" Margin="0,6,0,0" />
                                 </StackPanel>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Install" Command="{x:Bind ViewModel.GetTailscaleCommand}"
@@ -162,7 +166,7 @@
 
                 <!-- ───────────── 2. Source ───────────── -->
                 <StackPanel x:Name="SourceStep">
-                    <TextBlock x:Name="SourceTitle" Text="Connect your source" Style="{StaticResource PageTitle}" />
+                    <TextBlock x:Name="SourceTitle" Text="Connect your relay" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource PageBody}"
                                Text="Complete these fields in the service that you're connecting to Issun." />
 

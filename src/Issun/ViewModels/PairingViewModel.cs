@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Media;
 namespace Issun.ViewModels;
 
 /// <summary>
-/// Connect your source: the QR code, the endpoint, the key and whether a
+/// Connect your relay: the QR code, the endpoint, the key and whether a
 /// source is checking in. The setup window's page and the main window's
 /// section are the same cards on this one view model (the owner, 12 Nov 2026:
 /// "i want parity between the connect your source screen on setup and on the
@@ -40,10 +40,10 @@ public sealed class PairingViewModel : Observable
         }, _ => EndpointCopied.Show("Couldn't copy — try again"), () => _endpointText.Trim().Length > 0);
 
         ReloadQrCommand = new AsyncCommand($"{tag}: reload QR code", async () => { await ApplyEndpointAsync(); },
-            ex => EndpointProblem = $"[text] {ex.Message}");
+            ex => EndpointProblem = $"Couldn't regenerate the QR code: {ex.Message}");
 
         // A new key straight away: the owner asked for the button, not a
-        // confirmation (12 Nov 2026, for the setup page, and the main window
+        // confirmation (Nov 12, 2026, for the setup page, and the main window
         // follows it).
         NewKeyCommand = new AsyncCommand($"{tag}: new key", async () =>
         {
@@ -57,7 +57,7 @@ public sealed class PairingViewModel : Observable
         }, ex =>
         {
             Log.Write($"[{_tag}] couldn't make a new key: {ex.Message}");
-            KeyProblem = $"[text] {ex.Message}";
+            KeyProblem = $"Couldn't create a new key: {ex.Message}";
         });
 
         CopyKeyCommand = new AsyncCommand($"{tag}: copy key", async () =>
@@ -256,7 +256,7 @@ public sealed class PairingViewModel : Observable
     /// Applies the field to the QR code. The code is redrawn with it, and a
     /// blank field leaves the endpoint out of the code, so the source keeps its
     /// own. Nothing is saved. Issun's own address is always Tailscale's. The
-    /// Public address override that this used to save went on 13 Nov 2026 (the
+    /// Public address override that this used to save went on Nov 13, 2026 (the
     /// owner: "clear that publicbase mechanic"), after the old Cloudflare
     /// address it held from relay.py's .env kept showing in setup.
     /// </summary>
@@ -266,7 +266,7 @@ public sealed class PairingViewModel : Observable
         var address = NormaliseAddress(typed);
         if (address is null)
         {
-            EndpointProblem = "[text]";
+            EndpointProblem = "Enter an endpoint that starts with https://.";
             Log.Write($"[{_tag}] not applying an endpoint of {typed.Trim().Length} characters: not an https address");
             return Task.FromResult(false);
         }

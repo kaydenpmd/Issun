@@ -255,10 +255,13 @@
                 </StackPanel>
             </tk:SettingsCard>
 
-            <!-- ───────────── Connect your source ───────────── -->
-            <!-- "Connect your source", and the setup page's own cards (the
-                 owner, 12 Nov 2026: parity between the two, favouring setup). -->
-            <TextBlock Text="Connect your source" Style="{StaticResource SectionHeader}" />
+            <!-- ───────────── Connect your relay ───────────── -->
+            <!-- The owner's words of Nov 18, 2026, for this heading and the
+                 setup page's title alike. Both said "Connect your source"
+                 before, and the log lines still call the page that. The cards
+                 are the setup page's own (the owner, Nov 12, 2026: parity
+                 between the two, favoring setup). -->
+            <TextBlock Text="Connect your relay" Style="{StaticResource SectionHeader}" />
             <ContentControl x:Name="PairingHost" HorizontalContentAlignment="Stretch" IsTabStop="False" />
 
             <!-- ───────────── Settings ───────────── -->

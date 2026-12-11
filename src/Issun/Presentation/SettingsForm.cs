@@ -6,7 +6,7 @@ namespace Issun.Presentation;
 /// <summary>
 /// The settings the window lets a person edit, as the text they typed. Only
 /// these fields, because the key and the public address have their own controls in
-/// Connect your source, and building a Settings from a stale copy of either
+/// Connect your relay, and building a Settings from a stale copy of either
 /// would quietly undo a change made there since the form loaded. (The public
 /// address had a field here, under Advanced, until 12 Nov 2026. The owner had
 /// it removed once the endpoint field did the same.)

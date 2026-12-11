@@ -38,11 +38,12 @@ public sealed record PresenceWorkerOptions
 /// </summary>
 public sealed class PresenceWorker : IPresenceWorker
 {
-    // 4000, "Invalid Client ID". With the ID built in since 14 Nov 2026 it
-    // means the application itself is gone, which nobody running Issun can
-    // fix, so the old advice (check the ID for a misread digit) went with the
-    // setting. The words are the owner's to write.
-    public const string InvalidIdDetail = "[text]";
+    // 4000, "Invalid Client ID". With the ID built in since Nov 14, 2026, it
+    // means Discord no longer has the application this build names. The old
+    // advice to check the ID for a misread digit went with the setting, and
+    // only a build with a working ID connects again.
+    public const string InvalidIdDetail =
+        "Discord doesn't recognize this version of Issun. Install the latest version.";
 
     internal const string NotRunningDetail =
         "Discord isn't running. Open the Discord desktop app and Issun will connect by itself.";

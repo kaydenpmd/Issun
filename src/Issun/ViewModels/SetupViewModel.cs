@@ -11,7 +11,7 @@ namespace Issun.ViewModels;
 public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
 
 /// <summary>
-/// The setup window: three pages, each one live. Connect your source comes
+/// The setup window: three pages, each one live. Connect your relay comes
 /// straight after Tailscale (the owner, 12 Nov 2026), and its endpoint is a
 /// field: filled from Tailscale when it has an address, editable either way,
 /// and applied by the QR code's reload button or on leaving the page.
@@ -63,7 +63,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         NextCommand = new AsyncCommand("setup: next", NextAsync, ex =>
         {
             Log.Write($"[setup] Next failed on the {Describe(_page)} page: {ex.Message}");
-            if (_page == SetupPage.Tailscale) TailscaleError = $"[text] {ex.Message}";
+            if (_page == SetupPage.Tailscale) TailscaleError = $"Couldn't check Tailscale: {ex.Message}";
         }, () => _page switch
         {
             SetupPage.Source => Pairing.SourceConnected,
@@ -83,10 +83,10 @@ public sealed class SetupViewModel : Observable, IDisposable
                 Go(_page + 1);
         });
         CloseCommand = new Command(() => CloseRequested?.Invoke());
-        // Installs with winget, as the owner asked (12 Nov 2026). Where there is
+        // Installs with winget, as the owner asked (Nov 12, 2026). Where there is
         // no winget (some Windows 10 and LTSC installs, Windows Sandbox) it opens
-        // the download page instead, as the button did before. The words are
-        // the owner's to write, so [text] marks each until they do.
+        // the download page instead, as the button did before, and says to
+        // install Tailscale from there.
         GetTailscaleCommand = new AsyncCommand("setup: install Tailscale", async () =>
         {
             TailscaleError = null;
@@ -94,11 +94,11 @@ public sealed class SetupViewModel : Observable, IDisposable
             if (result.WingetMissing)
             {
                 Open(TailscaleDownload, "Tailscale's download page (no winget)");
-                TailscaleError = "[text]";
+                TailscaleError = "Issun can't install Tailscale on this PC. Install it from the download page in your browser, and then select Next.";
             }
             else if (!result.Ok)
-                TailscaleError = $"[text] {result.Output}";
-        }, ex => TailscaleError = $"[text] {ex.Message}");
+                TailscaleError = $"Couldn't install Tailscale: {result.Output}";
+        }, ex => TailscaleError = $"Couldn't install Tailscale: {ex.Message}");
 
         CheckTailscaleCommand = new AsyncCommand("setup: check Tailscale", async () =>
         {
@@ -179,7 +179,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     public Command SkipCommand { get; }
 
     /// <summary>
-    /// Next, as the owner set it out on 12 Nov 2026. On the Tailscale page it
+    /// Next, as the owner set it out on Nov 12, 2026. On the Tailscale page it
     /// asks Tailscale for this PC's address and stays put with an error if
     /// there is none, or when Funnel isn't on (Skip is the way past without
     /// Tailscale). Elsewhere it moves on.
@@ -194,7 +194,7 @@ public sealed class SetupViewModel : Observable, IDisposable
                 if (_host.Snapshot.Tailscale?.PublicBase is null)
                 {
                     Log.Write("[setup] Next on the Tailscale page: Tailscale has no address for this PC yet, staying");
-                    TailscaleError = "[text]";
+                    TailscaleError = "This PC doesn't have a Tailscale address. Finish setting up Tailscale, and then select Next.";
                     return;
                 }
                 // Funnel too, the owner's ask the same day: an address with
@@ -202,7 +202,7 @@ public sealed class SetupViewModel : Observable, IDisposable
                 if (_host.Snapshot.Tailscale is not { FunnelOn: true, FunnelTargetsPort: true })
                 {
                     Log.Write("[setup] Next on the Tailscale page: Tailscale has an address but Funnel isn't on for Issun's port, staying");
-                    TailscaleError = "[text]";
+                    TailscaleError = "Funnel isn't on for Issun. Turn on Funnel, and then select Next.";
                     return;
                 }
                 Log.Write("[setup] Next on the Tailscale page: Tailscale has this PC's address and Funnel is on");
@@ -223,7 +223,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     {
         if (page < SetupPage.Tailscale || page > SetupPage.StartWithWindows || page == _page)
             return;
-        // Leaving Connect your source with an edited endpoint still applies it.
+        // Leaving Connect your relay with an edited endpoint still applies it.
         if (_page == SetupPage.Source)
             _ = Pairing.ApplyPendingAsync();
         Log.Write($"[setup] {Describe(_page)} -> {Describe(page)}");
@@ -242,6 +242,9 @@ public sealed class SetupViewModel : Observable, IDisposable
         NextCommand.RaiseCanExecuteChanged();
     }
 
+    // The pages' names in the log. The second page's title has been Connect
+    // your relay since Dec 11, 2026, and its log lines keep their old name,
+    // so a search of the log finds them in every build.
     internal static string Describe(SetupPage page) => page switch
     {
         SetupPage.Tailscale => "Tailscale",
@@ -356,7 +359,7 @@ public sealed class SetupViewModel : Observable, IDisposable
 
     // ───────────────────────────── Source ─────────────────────────────
 
-    /// <summary>Connect your source's cards: the same ones the main window shows.</summary>
+    /// <summary>Connect your relay's cards: the same ones the main window shows.</summary>
     public PairingViewModel Pairing { get; }
 
     /// <summary>--screenshot --expanded: draw the QR code too. Only ever on the demo host's made-up key.</summary>
@@ -385,7 +388,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     private bool _sourceSeenLogged;
 
     /// <summary>
-    /// Next on Connect your source follows whether a source is checking in
+    /// Next on Connect your relay follows whether a source is checking in
     /// (the owner, 12 Nov 2026: the check runs by itself, so Next only follows
     /// it).
     /// </summary>

@@ -620,3 +620,72 @@ Since 26 Nov 2026, as a trial, interface text is Claude's to write by the platfo
 ## Dec 11, 2026: CLAUDE.md follows the rule of Dec 5, 2026
 
 Since Dec 5, 2026, the global CLAUDE.md lets Claude's new interface text and public text go out without the owner checking the wording, and a change to text already in an app still waits for the owner's yes. A session updated four lines of this file for it that evening at 22:31 and left the edit uncommitted. On Dec 11, 2026, a session started from one in Ammy's folder committed the edit with the two lines it missed: "CI and releases", which said never to push interface text the owner hadn't confirmed, and Queued work item 1, which said to show the placeholders to the owner and push once they OK them. The Interface text section had said that new or changed strings go out unchecked, and it now says that a change to a string already in the window waits for the owner's yes. The edit's dates are American, as the global CLAUDE.md asks since Dec 7, 2026.
+
+## Dec 11, 2026: build 219, and the recheck against the current rules
+
+The same session wrote words for the 11 `[text]` placeholders, put the owner's "Connect your relay" on `main` and checked Issun against every rule in the global CLAUDE.md's "Rechecks against new rules". Issun had never been checked against them, so all 15 were due.
+
+**Build 219** (2cf3ab8, v0.1.0-b219) went out through CI run 48790235198. Its .exe, `Issun-0.1.0-b219-2cf3ab8.exe`, has SHA-256 b60d8af5afcc18324ff47282d1edb784f137eda6b983401def0364096946bf0d. It isn't installed on the owner's PC, because installing stops the receiver for 6 to 7 seconds and waits for the owner's yes.
+
+The placeholders' words follow Microsoft's rules in the rulebook:
+
+| Where | It says |
+|---|---|
+| Under setup's progress bar while Tailscale installs | Installing Tailscale… |
+| Setup, when Issun can't ask Tailscale | Couldn't check Tailscale: <message> |
+| Setup, on a PC without winget | Issun can't install Tailscale on this PC. Install it from the download page in your browser, and then select Next. |
+| Setup, when winget fails (two placeholders) | Couldn't install Tailscale: <winget's output or the error> |
+| Next, with no Tailscale address | This PC doesn't have a Tailscale address. Finish setting up Tailscale, and then select Next. |
+| Next, with Funnel off for Issun | Funnel isn't on for Issun. Turn on Funnel, and then select Next. |
+| The endpoint field, for an address that isn't https | Enter an endpoint that starts with https://. |
+| Regenerate, when it fails | Couldn't regenerate the QR code: <message> |
+| New key, when it fails | Couldn't create a new key: <message> |
+| The Discord row, after a handshake close 4000 | Discord doesn't recognize this version of Issun. Install the latest version. |
+
+The reasons, which CLAUDE.md's "Interface text" now keeps as rules:
+
+- An error that includes the system's message takes the form the window's other errors have, such as "Couldn't save: <message>" and "Couldn't run Tailscale: <message>".
+- Steps say "select" and are joined with ", and then", as Microsoft's A to Z entries for click and right-click are (`AZ:shortcut-shortcut-menu`, `AZ:right-click`).
+- The progress line ends in the ellipsis character, as "Checking…", "Connecting…" and "Working…" in the window do. The rulebook allows one where Windows shows one in the same place, as in "Loading your personal settings ..." (`AZ:load`).
+- The 4000 message says what to do, since the application ID is built in and only a newer build can change it.
+
+The empty-key message in `IssunHost.Validate`, which the window can't show, lost its em dash: "The key can't be empty. Without one, nothing could authenticate."
+
+**Connect your relay** is now the title of setup's second page and of the main window's section over the same cards, the owner's words of Nov 18, 2026. Commit b3de5ac on branch `wording` no longer applied, so the change was made again in `SetupView.xaml`, `MainView.xaml`, the comments that name the page and `tools/sandbox/test.ps1`. Log lines keep "Connect your source" (`SetupViewModel.Describe`), so a search of the log finds the page in every build. The entry of Dec 4, 2026, above has what the branch's notes commit, 24042e8, says, so the branch and its worktree can go.
+
+**Checked before the push.** `dotnet build Issun.sln` had no warnings, and `dotnet test` passed 1,196 of 1,196. Dark `--screenshot` renders of the main window, setup's Tailscale page, the not-installed card, the installing state, Next's two errors and Funnel off were read on this PC. In Windows Sandbox, `run.ps1 -Steps first,again,tray,update,uninstall,shots` (`%LOCALAPPDATA%\IssunSandbox\20261211-070406\out`) and `-Steps address` in a fresh sandbox (`20261211-070820\out`) ran on the change before it was committed, with no failures. They include two new checks, "Next says what Tailscale still needs" and "an http endpoint says what to enter".
+
+**The recheck.** CLAUDE.md's new "Checked against" section has one line for each rule, with what was left and why. The findings, rule by rule:
+
+- Writing rules. Vale's notes config found 31 errors and 79 warnings in CLAUDE.md before the rewrite, and 21 errors and 31 warnings after it. The errors left are in the quoted gap verdicts, which are log data with their em dashes and "it died", and in wording kept on purpose, such as "Two waves arriving at a speech bubble" for the icon and "The owner wants" about the owner. The README had been the name only since Nov 3, 2026, for the owner to write, and it now says what Issun is, what it needs and how to install it. The sweep of Nov 27 to Dec 2, 2026, edited the comments in 78 of Issun's files. The 76 files it didn't reach have 2,001 comment lines with 116,348 characters and 115 em dashes. By the sweep's measure of about 280,000 tokens for each 36,000 characters, a pass is three or four agents, so it waits for the owner's yes.
+- Log lines. Issun's rule kept relay.py's log text exactly, em dashes included, and the writing rules cover everything Claude writes. Settled: log lines are data. The owner searches months of logs for them, and `Summarize()` and Ammy's `local/reboot_census.ps1` parse some of them, so relay.py's lines and Issun's own keep their wording. A new line follows the writing rules unless it joins a family of lines that something parses. Ammy's recheck of Dec 6, 2026, kept the log text that Issun prints for the same reason.
+- American dates. `convert_dates.py`'s `convert()` made 36 dates in CLAUDE.md American. A wrapper called it, because the script's own `main()` adds a line to a log in Kayden's PC. Code comments keep 147 day-first dates until the next real change to their code.
+- American spelling. CLAUDE.md's British spellings, such as "behaviour", "centred" and "authorised", are American now. The window's text had none. Code comments have 80, and log lines have four: "not recognised", "cancelled", "colour settings" and "greyed out". Names in the code, such as `Normalise`, keep theirs.
+- The `commit-msg` hook. `.git/hooks/commit-msg` is the same file as Ammy's, and it checked 01dbbca and 2cf3ab8.
+- Interface text. A script gathered every string the window, setup, the tray and the message boxes show or speak, 494 lines with their files. Changes to strings already in the window are proposals, below.
+- Code gets a check too. Simplify passes went over the code changed on Nov 27 and 28, 2026. Build 219 changed only strings, comments and the sandbox test's checks.
+- The review skills. The WinUI plugin's review of Nov 27, 2026, confirmed seven findings, and build 214 fixed them. The plugin's update to 0.8.0 since then removed a skill and narrowed where the others apply (Kayden's PC's HISTORY.md). The review's low findings are open.
+- Log everything. `Log.Write` puts each line on disk with its time before it returns, and each run starts with `[init] issun <version> (<build>) (<commit>)`. What people do in the window and setup is logged as `[ui]` and `[setup]` lines. Lines are written on the thread that logs them, the window's included. Tuner's Windows app writes from one background thread (`windows/src/Tuner/Platform/LogFile.cs`), and moving Issun to the same is Queued work, item 3.
+- Keep every project level. Tuner's Windows app has copies of Issun's `WindowFit.cs`, `Announce.cs` and `Screenshot.cs`, and none has a fix that Issun's lacks. Tuner's `/simplify` review of Dec 11, 2026, took its `<Product>` line out and has its build read `<AssemblyName>`, and Tuner's HISTORY.md left the same change in Issun for this check. Nothing in Issun reads Product, and the change goes with the next change to `build.yml` (Queued work, item 6). Albums' errors can be selected and copied since Dec 7, 2026, and Issun's can't, which is a proposal.
+- Follow existing design standards. The look audit of Nov 27, 2026, listed eleven differences, M1 to M10 and S1, and build 214 fixed them. Covers have their hairline, the empty square has none, and the icons draw no stroke.
+- Flags instead of values. The XAML doesn't set a color, font size or corner radius as a number. Fifteen lines set a size as one. Some of those numbers, such as the port box's 90, the Apply button's 88, the log box's 320 and the buttons' 64, have no comment saying where they came from.
+- Artifacts look like iOS pages. Issun Setup Wording and Issun Setup Buttons are both in the iOS page kit's `pages.json`.
+- Hex colors written plain. On Dec 11, 2026, the owner narrowed it to what Claude says in the conversation ("i was only talking about in chat when i said this"), and it left the list, so Issun's "Checked against" has no line for it.
+
+**Proposals waiting for the owner's yes.** Each changes what people see or hear, so none is in a build:
+
+| Where | Now | Proposed |
+|---|---|---|
+| Copy endpoint, Copy key and Copy log, when copying fails | Couldn't copy — try again | Couldn't copy. Try again. |
+| The tray icon's tooltip | "Issun – <title> · <artist>", "Issun – not playing", "Issun – waiting for the first push", "Issun – source quiet since <time>", "Issun – Discord: <state>", "Issun – not receiving: <state>" | "Issun" on the first line and the state on the second, in sentence case, such as "Not playing" |
+| Times in the window and the tooltip | 07:05, and "11 Dec 07:05" on another day, the same on every PC | The PC's own formats, such as 7:05 AM and "December 11, 7:05 AM" |
+| The Funnel status line | Funnel on → port 8787 | Funnel is on for port 8787 |
+| The message boxes that ask people to quit Issun first | "…Quit Issun from its icon in the notification area, then open this file again." and "…Quit it from its icon in the notification area, then uninstall it again." | "…in the system tray, and then open this file again." and "…in the system tray, and then uninstall it again." |
+| The message after an unexpected error | …but something may not have updated. | …but something might not have updated. |
+| Start with Windows' error | The log may say why. | The log might say why. |
+| The port's error | The port must be a whole number from 1 to 65535. | The port must be a whole number from 1 through 65535. |
+| The QR code's name for screen readers | QR code with the address and key | QR code with the endpoint and key |
+| Error lines | can't be selected | can be selected and copied, as Albums' errors can |
+| The GitHub About box | empty | Shows what you're playing on Discord, as Rich Presence. A source, such as an app on your phone, sends it to your Windows PC over HTTPS. |
+
+The Tailscale card's lines come from `TailscaleCli`, and the owner asked to talk that card's text through (Queued work, item 1). By the rulebook, these would change: "log in" becomes "sign in", "click Connect" becomes "select Connect", "may fix it" becomes "might fix it" in three messages, ", then check again" becomes ", and then check again", "Give it a moment" becomes "Wait a few seconds", "(it reports "<state>")" becomes a sentence of its own, and the Funnel hint's " — Tailscale will first give you a link…" becomes a sentence of its own.

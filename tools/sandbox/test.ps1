@@ -159,6 +159,15 @@ function State($label) {
 
 function Expect($what, $ok) { if ($ok) { Say "ok $what" } else { Say "FAIL $what" } }
 
+# The heading level Narrator's heading keys go by, UI Automation's HeadingLevel.
+# .NET gives it as a name, such as Level1, or as UI Automation's own number,
+# 80051 for level 1 and 80052 for level 2.
+function HeadingLevel($root, $name) {
+    $el = $root.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $name)))
+    if (-not $el) { return "no element named $name" }
+    return "$($el.GetCurrentPropertyValue([System.Windows.Automation.AutomationElementIdentifiers]::HeadingLevelProperty))"
+}
+
 function SaveLogs($tag) {
     $d = Join-Path $out "logs-$tag"; New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$env:LOCALAPPDATA\Issun\*.log" $d -ErrorAction SilentlyContinue
@@ -227,6 +236,8 @@ if ($Step -in @("all","first")) {
     Dump $w "page 0 after Next"; Shot "setup-page-0-refused" $w
     ClickId $w "Skip" | Out-Null; Start-Sleep 3
     Expect "Skip leads to Connect your relay" (OnPage $w "Connect your relay")
+    $level = HeadingLevel $w "Connect your relay"; Say "the page title's heading level: $level"
+    Expect "the page title is a heading at level 1" ($level -in @("Level1", "80051"))
     Dump $w "page 1"; Shot "setup-page-1" $w
     # The window is sized to show this page whole, unless the work area is
     # too short for it (CheckFits above gives both sizes).
@@ -314,7 +325,11 @@ if ($Step -in @("all","first")) {
     Expect "Finish finishes setup" (-not (FindWindow "Set up Issun" 1))
     Expect "Start with Windows registered (ticked by default)" ((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
     $main = FindWindow "Issun" 10
-    if ($main) { CheckFits $main "main"; Shot "main" $main }
+    if ($main) {
+        CheckFits $main "main"; Shot "main" $main
+        $level = HeadingLevel $main "Now playing"; Say "Now playing's heading level: $level"
+        Expect "Now playing is a heading at level 2" ($level -in @("Level2", "80052"))
+    }
     State "after setup closed"
     SaveLogs "first"
 }

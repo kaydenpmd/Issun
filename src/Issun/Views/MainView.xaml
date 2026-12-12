@@ -7,11 +7,10 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The whole window, top to bottom: the page's name, now playing,
-         status, pairing, settings, then the two collapsed sections.
-         Everything scrolls; the window never needs to be taller than the
-         screen. Carried over from the WPF build word for word and row for
-         row, with the page's name added on Nov 28, 2026. -->
+    <!-- The whole window, top to bottom: now playing, status, pairing,
+         settings, then the two collapsed sections. Everything scrolls; the
+         window never needs to be taller than the screen. Carried over from
+         the WPF build word for word and row for row. -->
     <ScrollViewer x:Name="Scroller"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
@@ -29,23 +28,21 @@
              epx left and 257 right, maximized at 1920). Measured in a layout
              dump at 1908 wide: 551.5 from the left without the Grid, 454 with
              it, which is centered. -->
+        <!-- No page title. Windows titles a page with the page's own name,
+             under a title bar that names the app, as Settings shows "Date &
+             time" under "Settings". This window has one page, and its title
+             would repeat the title bar's Issun (design library,
+             audits/issun-2026-11-27/NOTES.md, "Mistakes found", Dec 12, 2026).
+             The page starts 13 epx under the title bar, where Windows Settings
+             starts its first element, the page's title. That title's text box
+             starts 44 epx below the window's top edge at 100% (Date & time)
+             and at 150% (Sound, About, Troubleshoot), which is the title bar's
+             31 and these 13, measured on 24H2 build 26100.9457 in Windows
+             Sandbox, in a window as narrow as this one. What Windows puts at
+             the top of a window with one page isn't measured. No theme
+             resource gives this, so it's typed. -->
         <Grid>
         <StackPanel Margin="24,13,24,24" MaxWidth="1000">
-
-            <!-- ───────────── The page's name ───────────── -->
-            <!-- Windows Settings' pages open with their name in Title style
-                 (the look audit's M1, Nov 27, 2026). Measured on 24H2 build
-                 26100.9457 in Windows Sandbox, in a window as narrow as this
-                 one: the title's text box starts 44 epx below the window's
-                 top edge at 100% (Date & time) and at 150% (Sound, About,
-                 Troubleshoot), which is the title bar's 31 and the 13 above
-                 here, and the page's first card, InfoBar or section header
-                 starts 19 epx under that box at 100% (About's cards, 93 to 112
-                 in a wide window) and 20 at 150%. Troubleshoot's first section
-                 header, Options, starts there too, so Now playing has no space
-                 of its own above it. No theme resource gives these, so they're
-                 typed. -->
-            <TextBlock Text="Issun" Style="{StaticResource PageTitle}" Margin="0,0,0,19" />
 
             <!-- ───────────── Couldn't start ───────────── -->
             <Border Style="{StaticResource Card}"
@@ -55,6 +52,10 @@
             </Border>
 
             <!-- ───────────── Now playing ───────────── -->
+            <!-- It opens the page, so it has no space of its own above it.
+                 Under the "Couldn't start" card it sits 4 under the card, as
+                 Sound's Output sits 3 epx under the InfoBar above it in Windows
+                 Settings (24H2 build 26100.9457, Windows Sandbox). -->
             <TextBlock Text="Now playing" Style="{StaticResource SectionHeader}" Margin="2,0,0,8" />
             <!-- Laid out as Windows' own media card in Quick Settings, without
                  its app-name row above and its playback buttons below (26H2

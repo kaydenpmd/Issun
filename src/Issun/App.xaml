@@ -42,13 +42,14 @@
                 <Setter Property="Margin" Value="0,0,0,4" />
             </Style>
 
-            <!-- A page's title: the main window's, and each setup page's main
-                 instruction. Title style (28/36 semibold), as Windows
-                 Settings titles its pages and Microsoft's wizard guidance its
-                 main instructions (design library,
-                 microsoft/windows-setup-wizards). -->
+            <!-- A setup page's main instruction. Title style (28/36 semibold),
+                 as Windows Settings titles its pages and Microsoft's wizard
+                 guidance its main instructions (design library,
+                 microsoft/windows-setup-wizards). A heading at level 1, so
+                 Narrator's heading keys find it. -->
             <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
             </Style>
 
             <!-- 28 above, after a card's own 4: Windows Settings starts a
@@ -57,10 +58,13 @@
                  Sandbox, Nov 27, 2026: About's Storage card ends at y 472,
                  "Related support" starts at 504 and its card at 531; the
                  look audit's M2, design library audits/issun-2026-11-27).
-                 No theme resource gives a section header's spacing. -->
+                 No theme resource gives a section header's spacing. A heading
+                 at level 2, under the window's name, so Narrator's heading
+                 keys find it, as Nuzzle's section headers are. -->
             <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="Margin" Value="2,28,0,8" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
             </Style>
 
             <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">

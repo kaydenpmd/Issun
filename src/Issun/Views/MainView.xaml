@@ -51,7 +51,7 @@
             <Border Style="{StaticResource Card}"
                     Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
                     Visibility="{x:Bind v:Bind.Present(ViewModel.StartupError), FallbackValue=Collapsed}">
-                <TextBlock Text="{x:Bind ViewModel.StartupError}" Style="{StaticResource RowTitle}" />
+                <TextBlock Text="{x:Bind ViewModel.StartupError}" Style="{StaticResource RowTitle}" IsTextSelectionEnabled="True" />
             </Border>
 
             <!-- ───────────── Now playing ───────────── -->

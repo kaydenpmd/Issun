@@ -56,7 +56,7 @@ public class CheckinProcessorTests : IDisposable
 
     private string[] GapLines() => UptimeLines().Where(l => l.Contains("  gap ", StringComparison.Ordinal)).ToArray();
 
-    // ───────────────────────── the 14 Sept 2026 bug ─────────────────────────
+    // ───────────────────────── the Sept 14, 2026, bug ─────────────────────────
 
     [Fact]
     public void Two_pushes_ending_one_gap_log_it_once_and_say_the_app_stayed_up()
@@ -118,7 +118,7 @@ public class CheckinProcessorTests : IDisposable
     {
         using var capture = Log.Capture();
 
-        Assert.True(_checkins.Accept(Push(false, BaseMs + 500, 100)).Applied);   // the farewell lands first
+        Assert.True(_checkins.Accept(Push(false, BaseMs + 500, 100)).Applied);   // the farewell arrives first
         var (track, updatedAt) = _state.Get();
         Assert.Null(track);
         Assert.Equal(Base, updatedAt);
@@ -236,7 +236,7 @@ public class CheckinProcessorTests : IDisposable
     {
         // The case item 6 exists for, straddling a second boundary: uptime went
         // backwards by one, which a naive "uptime went backwards" rule would
-        // take for a relaunch — and apply the stale playing:true push.
+        // take for a relaunch, and then apply the stale playing:true push.
         using var capture = Log.Capture();
         _checkins.Accept(Push(false, BaseMs + 1_200, 1001));
         Assert.False(_checkins.Accept(Push(true, BaseMs + 400, 1000)).Applied);
@@ -293,7 +293,7 @@ public class CheckinProcessorTests : IDisposable
     [Fact]
     public void A_new_build_ending_the_gap_is_an_update_not_a_death()
     {
-        // 14 Nov 2026 04:02:23: the install of Ammy 184 over 181.
+        // Nov 14, 2026 04:02:23: the install of Ammy 184 over 181.
         using var capture = Log.Capture();
         _checkins.Accept(Push(true, BaseMs, 5937, "\"push_fails\": 0", version: "1.0 (181)"));
         _clock.Advance(99);
@@ -319,7 +319,7 @@ public class CheckinProcessorTests : IDisposable
     [Fact]
     public void A_new_boot_ending_the_gap_is_a_phone_restart_not_a_death()
     {
-        // 15 Nov 2026, 22:36:14 to 00:32:12: the phone restarted in the gap.
+        // Nov 15, 2026, 22:36:14 to 00:32:12: the phone restarted in the gap.
         using var capture = Log.Capture();
         _checkins.Accept(Push(true, BaseMs, 153233, "\"push_fails\": 0, \"device_uptime_s\": 232063"));
         _clock.Advance(6957);

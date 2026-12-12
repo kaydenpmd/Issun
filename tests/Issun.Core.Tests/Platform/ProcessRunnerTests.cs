@@ -3,8 +3,8 @@ using Issun.Core.Platform;
 namespace Issun.Core.Tests.Platform;
 
 /// <summary>
-/// Real child processes, all cmd.exe builtins or ping to 127.0.0.1 — nothing
-/// that touches the network or Tailscale — and all started without a window.
+/// Real child processes, all cmd.exe builtins or ping to 127.0.0.1, nothing
+/// that touches the network or Tailscale, and all started without a window.
 /// </summary>
 public class ProcessRunnerTests
 {

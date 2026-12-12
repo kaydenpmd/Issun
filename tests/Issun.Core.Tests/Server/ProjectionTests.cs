@@ -12,7 +12,7 @@ namespace Issun.Core.Tests.Server;
 /// They are committed as literals so the tests need no Python.
 ///
 /// updated_at is set as Now - Age in both languages, so the age the projection
-/// computes (Now - updated_at) carries the same floating-point error in each —
+/// computes (Now - updated_at) has the same floating-point error in each,
 /// which is why "partial_links" rounds 89.95 to 90.0 and still reads as fresh.
 /// </summary>
 public class ProjectionTests
@@ -239,7 +239,7 @@ public class ProjectionTests
 
     /// <summary>
     /// (repr(x), json.dumps(round(x, 1))) pairs from Python 3.14. The ties and
-    /// near-ties are the point: 0.35, 2.675 and 231.45 sit just below their
+    /// near-ties are the point: 0.35, 2.675 and 231.45 are just below their
     /// midpoints in binary, 0.25 and -2.5 are exact ties that go to even.
     /// </summary>
     [Theory]

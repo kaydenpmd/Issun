@@ -1,4 +1,4 @@
-// A Windows task dialog with command links that carry a note (a second line),
+// A Windows task dialog with command links that have a note (a second line),
 // for measuring how Windows draws them. Built and run inside Windows Sandbox by
 // capture-taskdialog.ps1 with the .NET Framework compiler that ships in
 // Windows; the manifest beside it turns on Common Controls 6, without which

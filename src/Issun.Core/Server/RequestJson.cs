@@ -18,7 +18,7 @@ internal static class RequestJson
     ///
     /// An empty body is <c>{}</c>, as it was in relay.py: a valid push that says
     /// nothing is playing. Anything that parses but is not an object is refused
-    /// here — relay.py accepted it, then crashed on <c>body.get</c> and dropped
+    /// here. relay.py accepted it, then crashed on <c>body.get</c> and dropped
     /// the connection without a response.
     ///
     /// Duplicate keys keep the last value, as Python's dict does, rather than
@@ -27,9 +27,9 @@ internal static class RequestJson
     /// Numbers too large for a double become infinity, as they did in Python
     /// (json.loads("1e400") is inf). Strings are decoded here, eagerly, so a
     /// lone escaped surrogate ("\ud800") is refused as bad JSON now, rather than
-    /// surfacing as an exception in whichever module first reads that field —
+    /// appearing as an exception in whichever module first reads that field,
     /// which would turn one malformed push into a 500 from somewhere unrelated.
-    /// Python accepted lone surrogates; Swift strings cannot hold them, so Ammy
+    /// Python accepted lone surrogates; Swift strings cannot contain them, so Ammy
     /// never sends one.
     /// </summary>
     public static JsonObject? ParseObject(ReadOnlyMemory<byte> body, out string? problem)
@@ -37,7 +37,7 @@ internal static class RequestJson
         problem = null;
 
         // json.loads on bytes detects and skips a UTF-8 BOM; System.Text.Json
-        // doesn't. Spelled as bytes on purpose: a u8 string literal of the
+        // doesn't. Spelled as bytes on purpose, because a u8 string literal of the
         // three hex escapes is three Latin-1 characters, six bytes once encoded,
         // and never matches.
         if (body.Span.StartsWith(Utf8Bom))
@@ -59,7 +59,7 @@ internal static class RequestJson
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             // InvalidOperationException is System.Text.Json's word for a string
-            // that parsed but cannot be decoded — the lone surrogate above.
+            // that parsed but cannot be decoded, such as the lone surrogate above.
             problem = ex.Message;
             return null;
         }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- WinUI 3 (Windows App SDK) since 12 Nov 2026, the owner's decision ("let's
+  <!-- WinUI 3 (Windows App SDK) since Nov 12, 2026, the owner's decision ("let's
        move to winui 3 actually"); WPF before that. The winui3-spike branch's
        spike/winui3/REPORT.md (fce7811) has the measurements this file follows. -->
   <PropertyGroup>
@@ -35,7 +35,7 @@
     <!-- WinUI finds its compiled XAML and styles in <exe name>.pri, or else in
          resources.pri. Named after the exe (Issun.pri), a renamed copy, such
          as a release download (Issun-0.1.0-b88-....exe), found none. Every
-         ThemeResource failed and no view would load (seen 12 Nov 2026). The
+         ThemeResource failed and no view would load (seen Nov 12, 2026). The
          generic name works whatever the .exe is called. -->
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
   </PropertyGroup>
@@ -47,7 +47,7 @@
          The toolkit's SettingsControls below asks for Microsoft.WindowsAppSDK
          1.6 or later; with only the WinUI and Runtime packages referenced,
          NuGet satisfied that with 1.6's own copy beside 2.6.5's. The owner
-         chose the size for the real SettingsCard, 12 Nov 2026 ("switch"). -->
+         chose the size for the real SettingsCard, Nov 12, 2026 ("switch"). -->
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <!-- Windows 11 Settings' rows: SettingsCard and SettingsExpander, which
          WinUI itself lacks and Microsoft's settings guidance points to. -->
@@ -55,13 +55,13 @@
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <!-- Win2D, Microsoft's effects library for WinUI: its GaussianBlurEffect
          is how a composition brush blurs, which WinUI's own API doesn't
-         expose. Used for the QR code's animated blur (PairingCards), 13 Nov
-         2026. 1.4.0 (16 Mar 2026) needs only WinUI 1.8, which 2.6.5 covers. -->
+         expose. Used for the QR code's animated blur (PairingCards), Nov 13,
+         2026. 1.4.0 (Mar 16, 2026) needs only WinUI 1.8, which 2.6.5 covers. -->
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
   </ItemGroup>
 
   <!-- The tray's icon, which differs from the .exe's as Discord's does: the
-       white picture alone, no disc (tools/make_icon.py, 14 Nov 2026). The .exe
+       white picture alone, no disc (tools/make_icon.py, Nov 14, 2026). The .exe
        has one icon resource, so this one is embedded as a managed resource. -->
   <ItemGroup>
     <EmbeddedResource Include="Assets\tray.ico" LogicalName="Issun.tray.ico" />

@@ -2,7 +2,7 @@
 # dialog, Windows 11's own command links, by copying a file onto one that
 # already exists, then screenshots it and writes every element's position
 # (UI Automation) to C:\IssunOut. Run once per theme: -Theme light or dark.
-# Used for the setup window's command links (12 Nov 2026); the results are
+# Used for the setup window's command links (Nov 12, 2026); the results are
 # saved in the design library under microsoft/command-links.
 param([ValidateSet("light", "dark")][string]$Theme = "dark")
 $out = "C:\IssunOut\command-links"; New-Item -ItemType Directory -Force $out | Out-Null
@@ -10,7 +10,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.For
 $AE = [System.Windows.Automation.AutomationElement]
 
 $p = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-# Created only when it's missing: New-Item -Force on the key deletes its other
+# Created only when it's missing, because New-Item -Force on the key deletes its other
 # values, EnableTransparency among them, and windows then drop Mica (test.ps1
 # says more).
 if (-not (Test-Path $p)) { New-Item $p | Out-Null }

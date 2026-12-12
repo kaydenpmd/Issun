@@ -7,8 +7,8 @@ namespace Issun.Core.State;
 /// <summary>
 /// What <see cref="PhoneDiagnostics.RecordDiag"/> saw, for the rest of the
 /// check-in: the app uptime of the snapshot it replaced (what _gap_verdict
-/// calls _prev_app_uptime), and the snapshot this push carried. Current is
-/// null when the push carried no diag object at all. PreviousDeviceUptime is
+/// calls _prev_app_uptime), and the snapshot this push included. Current is
+/// null when the push had no diag object at all. PreviousDeviceUptime is
 /// the replaced snapshot's device_uptime_s, which tells a phone restart from
 /// a death (not relay.py's).
 /// </summary>
@@ -23,22 +23,22 @@ internal readonly record struct DiagRecord(PyValue PreviousUptime, PyDict? Curre
 
 /// <summary>
 /// The phone's own account of itself: which Ammy build is talking, and the
-/// <c>diag</c> snapshot every push carries.
+/// <c>diag</c> snapshot every push includes.
 ///
-/// The app cannot report its own death — by the time anyone notices it is gone
+/// The app cannot report its own death. By the time anyone notices it is gone
 /// there is nothing left running to ask. So the most recent snapshot is kept
 /// and printed on the "phone stopped checking in" line. Two readings decide
 /// most cases:
 ///
-///   engine_running false while running is true — the keepalive was already
+///   engine_running false while running is true means the keepalive was already
 ///   dead before the app was, and iOS suspended it for having no audio to
 ///   justify its background time.
 ///
-///   mem_mb climbing towards a death — iOS reclaimed the app under memory
+///   mem_mb increasing toward a death means iOS reclaimed the app under memory
 ///   pressure instead, which is a different bug and is not fixed by anything in
 ///   KeepAlive.swift.
 ///
-/// Values are held with Python's types (<see cref="PyValue"/>) because every
+/// Values are stored with Python's types (<see cref="PyValue"/>) because every
 /// line this class writes is compared, character for character, with months of
 /// relay.log that Python wrote.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         "int_reason",
     ];
 
-    // Counters only ever climb, so any increase is an event that just happened.
+    // Counters only ever increase, so any increase is an event that just happened.
     private static readonly string[] Counters =
     [
         "resume_failures", "self_heals", "config_changes", "media_resets",
@@ -61,8 +61,8 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         // pressure, rather than the inference you are left with from footprint
         // alone.
         "mem_warnings",
-        // Both halves of the interruption pair. began outrunning ended is the
-        // case KeepAlive.swift warns about — iOS does not guarantee .ended, and
+        // Both halves of the interruption pair. began exceeding ended is the
+        // case KeepAlive.swift warns about. iOS does not guarantee .ended, and
         // before relay 1.5.1 only began was logged, so the mismatch that
         // motivated counting them separately was the one thing the log could
         // not show.
@@ -82,7 +82,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// <summary><see cref="PhoneVersion"/> until a source reports a build.</summary>
     internal const string UnknownVersion = "unknown";
 
-    // The build matters more than Issun's own version: whether the phone
+    // The build matters more than Issun's own version. Whether the phone
     // survives backgrounding is decided by code in the iOS build, so it is the
     // axis every uptime-log line is attributed to.
     private string _version = UnknownVersion;
@@ -92,7 +92,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     private double _diagAt;
 
     // The previous-run account last logged, so one that arrives twice is
-    // logged once: Ammy sends it until a push lands, and a push can land here
+    // logged once. Ammy sends it until a push succeeds, and a push can arrive here
     // while the phone, timing out, counts it as failed and sends it again.
     private string? _previousRunKey;
 
@@ -188,8 +188,8 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// relay.py's <c>record_phone_diag()</c>: store the phone's latest
     /// self-report, and log whatever changed.
     ///
-    /// Logging changes as they happen — rather than only dumping state at a
-    /// death — is what turns the log into a sequence: a route change stopping
+    /// Logging changes as they happen, rather than only dumping state at a
+    /// death, is what turns the log into a sequence: a route change stopping
     /// the engine, a resume failing, a self-heal putting it back. A death
     /// preceded by "config_changes +1" and no recovery says something a
     /// timestamp cannot.
@@ -223,7 +223,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
             _diagAt = now;
         }
 
-        // Captured here, at the moment the snapshot is replaced: note_checkin
+        // Captured here, at the moment the snapshot is replaced, because note_checkin
         // runs after this and compares the two uptimes to decide whether a
         // silence was a death or a network outage.
         var record = new DiagRecord(
@@ -242,7 +242,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// Ammy's account of how its previous process ended, from build 167 on:
     /// <c>prev_alive</c>, the last stamp its keepalive's 10 s tick wrote, and
     /// <c>prev_tail</c>, the last 25 lines of its keepalive journal. A new
-    /// process sends them on every push until one lands, so they arrive once
+    /// process sends them on every push until one succeeds, so they arrive once
     /// per launch, with the first push that gets through. Nothing else can say
     /// what happened after the previous process's last push, since a suspended
     /// or killed app reports nothing, and the next snapshot replaces this one,
@@ -318,8 +318,8 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         }
 
         // A relaunch resets every counter at once, so the comparison below sees
-        // only decreases and prints nothing — the app restarting would be the
-        // one event the log stays silent about. Report it and stop: every other
+        // only decreases and prints nothing. The app restarting would be the
+        // one event the log stays silent about. Report it and stop, because every other
         // field here is being compared across two different processes and means
         // nothing.
         var wasUp = previous.Get("app_uptime_s");
@@ -422,7 +422,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         ]);
 
         // Present only while the phone is failing to send, so seeing it at all
-        // is the signal. On a death line it is absent by definition — the last
+        // is the signal. On a death line it is absent by definition, because the last
         // push to arrive is one that worked.
         if (d.Get("offline_s").Kind != PyKind.None)
             parts.Add($"offline={d.Get("offline_s")}s");

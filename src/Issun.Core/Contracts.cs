@@ -4,8 +4,8 @@ namespace Issun.Core;
 
 // The seams between Issun's modules. Each module implements its interfaces in
 // its own folder under src/Issun.Core; the host (IssunHost) wires them
-// together. Behaviour is ported from relay.py, which lived in the Ammy repo's
-// bridge/ folder until the owner retired it on 25 Sept 2026 (last changed at
+// together. Behavior is ported from relay.py, which was in the Ammy repo's
+// bridge/ folder until the owner retired it on Sept 25, 2026 (last changed at
 // commit 3b7875c), and the doc comments below name the relay.py function each
 // member replaces.
 //
@@ -20,14 +20,14 @@ public interface IPhoneState
     /// <summary>
     /// relay.py's <c>state.get()</c>: the track Discord should show (null when
     /// the phone said it isn't playing) and when that reading *arrived*. That
-    /// arrival time is the <c>observed_at</c> the playhead anchors to — never
+    /// arrival time is the <c>observed_at</c> the playhead anchors to, never
     /// the current time. See "The playhead anchor is paired with the push's
     /// arrival time" in this repo's CLAUDE.md; it was the project's most expensive bug.
     /// </summary>
     (TrackInfo? Track, double UpdatedAt) Get();
 
     /// <summary>
-    /// When the phone last checked in with an authorised push, whether that push
+    /// When the phone last checked in with an authorized push, whether that push
     /// was applied or dropped as out of order. 0 = never. Gap and silence
     /// detection measure this.
     /// </summary>
@@ -43,9 +43,9 @@ public interface ICheckinProcessor
     /// record the app version and diag snapshot, apply the track unless its seq
     /// says it is stale, and log any gap that just ended.
     ///
-    /// Atomic with respect to other calls. relay.py was not, and on 14 Sept 2026
+    /// Atomic with respect to other calls. relay.py was not, and on Sept 14, 2026
     /// two near-simultaneous pushes both read the same pre-gap "previous"
-    /// check-in, so one 38-minute gap was logged twice — the second time with a
+    /// check-in, so one 38-minute gap was logged twice, the second time with a
     /// verdict computed against the first push's uptime ("app restarted 3358s ->
     /// 3359s — it died"), which was wrong.
     /// </summary>
@@ -54,7 +54,7 @@ public interface ICheckinProcessor
 
 public interface IPhoneDiagnostics
 {
-    /// <summary>The Ammy build reported by app_version, clipped to 32 chars; "unknown" until one arrives.</summary>
+    /// <summary>The Ammy build reported by app_version, clipped to 32 characters; "unknown" until one arrives.</summary>
     string PhoneVersion { get; }
 
     /// <summary>What the source calls itself, from app_name; null until one sends it.</summary>
@@ -102,8 +102,8 @@ public sealed record CatalogLinks(string? Song, string? Artist, string? Album);
 public interface IArtworkResolver
 {
     /// <summary>
-    /// build_payload's artwork chain, best first: exact store-ID lookup →
-    /// JPEG uploaded with this push → JPEG uploaded earlier for this track →
+    /// build_payload's artwork chain, best first: exact store-ID lookup, then
+    /// JPEG uploaded with this push, then JPEG uploaded earlier for this track, then
     /// fuzzy iTunes Search. Caches every answer, negative ones included, the way
     /// relay.py's _artwork_cache did. Logs every failure path. Never throws.
     /// </summary>
@@ -114,7 +114,7 @@ public interface IArtworkResolver
 
     /// <summary>
     /// Cover URL from a store-ID lookup that has already run; null otherwise.
-    /// Never performs a lookup: GET /now-playing uses this, and a public GET must
+    /// Never performs a lookup. GET /now-playing uses this, and a public GET must
     /// not be a way to make this machine issue outbound traffic.
     /// </summary>
     string? CachedArtwork(string storeId);
@@ -137,8 +137,8 @@ public interface IArtworkResolver
 // ───────────────────────────────── Discord ─────────────────────────────────
 
 /// <summary>
-/// One Rich Presence activity — the fields relay.py handed to pypresence's
-/// update(). Serialised onto the IPC wire by <see cref="IDiscordClient"/>.
+/// One Rich Presence activity, the fields relay.py handed to pypresence's
+/// update(). Serialized onto the IPC wire by <see cref="IDiscordClient"/>.
 /// </summary>
 public sealed record DiscordActivity
 {
@@ -152,8 +152,8 @@ public sealed record DiscordActivity
     /// The text after "Listening to", on the card and, with status display
     /// type 0, in the member list. Null leaves Discord to show the application's
     /// own name. The source chooses it, as <c>activity_name</c> (the owner,
-    /// 14 Nov 2026: "i actually want to have the source decide what comes after
-    /// 'listening to.'"); nothing in Issun sets it. Seen working on 14 Nov 2026:
+    /// Nov 14, 2026: "i actually want to have the source decide what comes after
+    /// 'listening to.'"); nothing in Issun sets it. Seen working on Nov 14, 2026:
     /// a name sent over the IPC pipe replaced the application's on the card
     /// header and in the member list.
     /// </summary>
@@ -177,10 +177,10 @@ public sealed record DiscordUser(string Id, string Username, string? GlobalName)
 
 public class DiscordException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>No discord-ipc pipe to open: the Discord desktop app isn't running.</summary>
+/// <summary>No discord-ipc pipe to open. The Discord desktop app isn't running.</summary>
 public sealed class DiscordUnavailableException(string message) : DiscordException(message);
 
-/// <summary>Discord closed the handshake — e.g. 4000 "Invalid Client ID", which reads like a deleted application but is usually a typo.</summary>
+/// <summary>Discord closed the handshake, for example with 4000 "Invalid Client ID". With the ID built in, that means Discord no longer has the application this build names.</summary>
 public sealed class DiscordHandshakeException(int code, string message) : DiscordException(message)
 {
     public int Code { get; } = code;
@@ -188,7 +188,7 @@ public sealed class DiscordHandshakeException(int code, string message) : Discor
 
 /// <summary>
 /// Discord answered SET_ACTIVITY with an ERROR. The connection is fine; this
-/// payload was refused. **Not a dead socket** — tearing the connection down
+/// payload was refused. **Not a dead socket**. Tearing the connection down
 /// re-sends the same payload forever. See "A rejected payload is not a dead
 /// socket" in this repo's CLAUDE.md.
 /// </summary>
@@ -223,7 +223,7 @@ public interface IActivityBuilder
     /// <summary>
     /// build_payload() minus the artwork lookup, which the caller has already
     /// done. <paramref name="observedAt"/> is when the reading arrived from the
-    /// phone — <see cref="IPhoneState.Get"/>'s UpdatedAt — never now.
+    /// phone, <see cref="IPhoneState.Get"/>'s UpdatedAt, never now.
     /// </summary>
     DiscordActivity Build(TrackInfo track, double observedAt, ArtworkResult art, CatalogLinks? links);
 
@@ -237,7 +237,7 @@ public interface IActivityBuilder
 public enum DiscordLinkState { Disconnected, Connecting, Connected }
 
 /// <param name="User">Display name of the Discord account, when connected.</param>
-/// <param name="Detail">Why it isn't connected, or the last refusal — shown in the window as-is.</param>
+/// <param name="Detail">Why it isn't connected, or the last refusal. The window shows it as-is.</param>
 public sealed record DiscordStatus(DiscordLinkState State, string? User, string? Detail);
 
 public interface IPresenceWorker
@@ -256,7 +256,7 @@ public interface IPresenceWorker
     /// </summary>
     string? CurrentArtworkUrl { get; }
 
-    /// <summary>relay.py's rpc_worker loop. Returns when cancelled; logs and survives everything else.</summary>
+    /// <summary>relay.py's rpc_worker loop. Returns when canceled; logs everything else and keeps running.</summary>
     Task RunAsync(CancellationToken ct);
 }
 
@@ -276,7 +276,7 @@ public interface IRelayServer : IAsyncDisposable
 
     ServerStatus Status { get; }
 
-    /// <summary>Binds 127.0.0.1 only — the tunnel is the sole ingress. Throws <see cref="PortInUseException"/>.</summary>
+    /// <summary>Binds 127.0.0.1 only. The tunnel is the sole ingress. Throws <see cref="PortInUseException"/>.</summary>
     Task StartAsync(int port, CancellationToken ct);
 
     Task StopAsync();
@@ -293,7 +293,7 @@ public interface IRelayServer : IAsyncDisposable
 /// <param name="Unattended">
 /// Tailscale's "Run unattended" (ForceDaemon): it connects at boot, before
 /// anyone signs in, instead of waiting for its tray app. Null when unknown.
-/// Off, it cost Funnel three hours after the 23 Sept 2026 reboot.
+/// Off, it cost Funnel three hours after the Sept 23, 2026, reboot.
 /// </param>
 public sealed record TailscaleStatus(
     bool Installed, bool Running, string? DnsName, bool FunnelOn, bool FunnelTargetsPort, string? Detail,
@@ -308,7 +308,7 @@ public interface ITailscale
 
     /// <summary>
     /// <c>tailscale funnel --bg --https=443 localhost:&lt;port&gt;</c>. --bg is
-    /// load-bearing: without it Funnel dies with the shell and does not resume
+    /// needed, because without it Funnel dies with the shell and does not resume
     /// after a reboot. Only ever run because the person clicked a button.
     /// </summary>
     Task<(bool Ok, string Output)> EnableFunnelAsync(int port, CancellationToken ct);
@@ -318,7 +318,7 @@ public interface ITailscale
 
     /// <summary>
     /// Installs Tailscale with winget (<c>winget install --id Tailscale.Tailscale
-    /// --exact</c>). The id, not the name: "tailscale" matches four packages, and
+    /// --exact</c>). The id, not the name, because "tailscale" matches four packages, and
     /// winget stops to ask which. Only ever run because the person clicked a button.
     /// </summary>
     Task<TailscaleInstallResult> InstallAsync(CancellationToken ct);
@@ -363,7 +363,7 @@ public sealed record HostSnapshot
 
     public string PhoneVersion { get; init; } = "unknown";
 
-    /// <summary>What the source calls itself, e.g. "Ammy"; null when it sends no name.</summary>
+    /// <summary>What the source calls itself, such as "Ammy"; null when it sends no name.</summary>
     public string? SourceName { get; init; }
     public string DiagSummary { get; init; } = "";
 
@@ -392,7 +392,7 @@ public interface IIssunHost : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct = default);
 
-    /// <summary>Saves, then applies: a new port restarts the server, a new client ID reconnects Discord.</summary>
+    /// <summary>Saves, then applies, so a new port restarts the server.</summary>
     Task UpdateSettingsAsync(Settings updated);
 
     /// <summary>Replaces the key and returns it. Ammy stops being accepted until its Key field is updated.</summary>

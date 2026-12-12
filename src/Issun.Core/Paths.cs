@@ -24,11 +24,11 @@ public static class Paths
 
     /// <summary>
     /// The source's check-in history. Named ammy-uptime.log, relay.py's name for
-    /// it, until 23 Sept 2026; IssunHost moves a file by that name here once.
+    /// it, until Sept 23, 2026; IssunHost moves a file by that name here once.
     /// </summary>
     public static string UptimeLog => Path.Combine(DataDir, "uptime.log");
 
-    /// <summary>Where builds before 23 Sept 2026 kept <see cref="UptimeLog"/>.</summary>
+    /// <summary>Where builds before Sept 23, 2026, kept <see cref="UptimeLog"/>.</summary>
     public static string LegacyUptimeLog => Path.Combine(DataDir, "ammy-uptime.log");
 
     public static string ArtCache => Path.Combine(DataDir, "art_cache");

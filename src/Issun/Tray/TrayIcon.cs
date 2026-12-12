@@ -233,8 +233,8 @@ public sealed class TrayIcon : IDisposable
                     return 0;
                 // Microsoft's WM_QUERYENDSESSION page says to answer at once
                 // and leave cleanup for WM_ENDSESSION, because another app or
-                // the person can still cancel. Issun stopped here until 27 Nov
-                // 2026, so a cancelled shutdown left it running with no tray
+                // the person can still cancel. Issun stopped here until Nov 27
+                // 2026, so a canceled shutdown left it running with no tray
                 // icon, no receiver and no presence (code review). An app that
                 // answers yes always gets WM_ENDSESSION, whose wParam says
                 // whether the session ends.

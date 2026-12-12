@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Issun.Demo;
 
-/// <summary>A colour for the demo's covers: what WPF's Color.FromRgb gave them.</summary>
+/// <summary>A color for the demo's covers: what WPF's Color.FromRgb gave them.</summary>
 internal readonly record struct Color(byte R, byte G, byte B)
 {
     public static Color FromRgb(byte r, byte g, byte b) => new(r, g, b);
@@ -41,7 +41,7 @@ internal static class DemoCovers
                 var cover = Math.Clamp(radius + 0.75 - d, 0, 1);
                 r += (disc.R - r) * cover; g += (disc.G - g) * cover; b += (disc.B - b) * cover;
 
-                // Horizontal brush bars that thin out towards the right.
+                // Horizontal brush bars that thin out toward the right.
                 foreach (var (barY, barH) in bars)
                 {
                     var h = barH * (1 - x / (double)Size * 0.8);

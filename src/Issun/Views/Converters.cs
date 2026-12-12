@@ -10,8 +10,8 @@ namespace Issun.Views;
 /// keeps its last result. So every <see cref="Present"/> binding
 /// has FallbackValue=Collapsed, which the generated code applies on null
 /// instead. Without it a message that was shown and then cleared stayed on
-/// screen empty: setup's grey Funnel box after a failed, then successful, Turn
-/// on Funnel (16 Nov 2026). Visible, Hidden and Not take bools, never null.
+/// screen empty: setup's gray Funnel box after a failed, then successful, Turn
+/// on Funnel (Nov 16, 2026). Visible, Hidden and Not take bools, never null.
 /// </summary>
 public static class Bind
 {

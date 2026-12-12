@@ -64,7 +64,7 @@ internal sealed class FakeArtwork : IArtworkResolver
     public ConcurrentDictionary<string, CatalogLinks> Links { get; } = new();
     public ConcurrentDictionary<string, bool> Explicit { get; } = new();
 
-    /// <summary>name → absolute path, for GET /art.</summary>
+    /// <summary>name to absolute path, for GET /art.</summary>
     public ConcurrentDictionary<string, string> Files { get; } = new();
 
     public ConcurrentQueue<string> ArtNamesAsked { get; } = new();

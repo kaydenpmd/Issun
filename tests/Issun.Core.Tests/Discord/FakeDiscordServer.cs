@@ -8,7 +8,7 @@ namespace Issun.Core.Tests.Discord;
 /// <summary>
 /// Plays Discord's side of the local IPC pipe, one scripted connection at a
 /// time. Every instance invents its own pipe prefix, so tests never touch
-/// \\.\pipe\discord-ipc-N — the real Discord's pipes — and can run in parallel.
+/// \\.\pipe\discord-ipc-N, the real Discord's pipes, and can run in parallel.
 /// </summary>
 internal sealed class FakeDiscordServer : IAsyncDisposable
 {
@@ -32,10 +32,10 @@ internal sealed class FakeDiscordServer : IAsyncDisposable
 
     public string Prefix { get; }
 
-    /// <summary>A pipe prefix no other test — and no real Discord — is using.</summary>
+    /// <summary>A pipe prefix no other test, and no real Discord, is using.</summary>
     public static string NewPrefix() => $"issun-test-{Guid.NewGuid():N}-";
 
-    /// <summary>The script's outcome; awaiting it surfaces a failed assertion inside the script.</summary>
+    /// <summary>The script's outcome; awaiting it rethrows a failed assertion inside the script.</summary>
     public Task Completion { get; }
 
     public async ValueTask DisposeAsync()
@@ -73,7 +73,7 @@ internal sealed class FakeDiscordServer : IAsyncDisposable
 
     /// <summary>
     /// The refusal Discord sent for "i" by Kendrick Lamar before padding existed.
-    /// pypresence stripped the brackets and capitalised it; relay.log recorded
+    /// pypresence stripped the brackets and capitalized it; relay.log recorded
     /// what was left: Child "activity" fails because child "details" fails ...
     /// </summary>
     public const string ShortDetailsMessage =

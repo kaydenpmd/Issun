@@ -50,7 +50,7 @@ public class UptimeLogTests : IDisposable
 
     private static string When(double at) => UnixTime.ToLocal(at).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
-    /// <summary>The text each [uptime] line carried, with the stamp's tags removed.</summary>
+    /// <summary>The text each [uptime] line had, with the stamp's tags removed.</summary>
     private static string[] UptimeTexts(IEnumerable<string> lines, string phoneVersion)
     {
         var tags = Tags(phoneVersion);
@@ -95,7 +95,7 @@ public class UptimeLogTests : IDisposable
             ", app stayed up 20852s -> 20852s — the path failed, not the app",
         [(91.3, false, "500", "{\"app_uptime_s\": 582}")] =
             ", app stayed up 500s -> 582s — the path failed, not the app",
-        // Not one push failed, so the app wasn't trying to send: it was suspended.
+        // Not one push failed, so the app wasn't trying to send. It was suspended.
         [(157.0, false, "20695", "{\"app_uptime_s\": 20852, \"push_fails\": 0, \"offline_s\": 156}")] =
             ", app stayed up 20695s -> 20852s — suspended, no pushes failed",
     };
@@ -118,8 +118,8 @@ public class UptimeLogTests : IDisposable
     }
 
     [Theory]
-    // The two "it died" lines Issun wrote itself, 16 Oct and 8 Nov 2026: each
-    // push that ended the gap carried a snapshot taken well before it arrived.
+    // The two "it died" lines Issun wrote itself, Oct 16 and Nov 8, 2026: each
+    // push that ended the gap included a snapshot taken well before it arrived.
     [InlineData(93.0, 89081, 89165)]
     [InlineData(133.0, 6211, 6242)]
     public void A_process_older_than_its_gap_stayed_up(double gap, int prev, int up)
@@ -176,7 +176,7 @@ public class UptimeLogTests : IDisposable
             UptimeLog.GapVerdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": \"soon\\nafter noon\"}")));
         Assert.Equal(", app restarted 6554s -> 12s — it died",
             UptimeLog.GapVerdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": 5}")));
-        // A process that stayed up had no predecessor, whatever it carries.
+        // A process that stayed up had no predecessor, whatever it reports.
         Assert.Equal(", app stayed up 6554s -> 9554s — suspended, no pushes failed",
             UptimeLog.GapVerdict(3000, false, prev,
                 Dict("{\"app_uptime_s\": 9554, \"push_fails\": 0, \"prev_alive\": \"2026-11-04T18:50:06Z engine=no\"}")));
@@ -197,7 +197,7 @@ public class UptimeLogTests : IDisposable
     [Fact]
     public void A_restart_that_brings_a_new_build_was_an_update()
     {
-        // 14 Nov 2026 04:02:23: Ammy 184 installed over 181, logged as a death.
+        // Nov 14, 2026 04:02:23: Ammy 184 installed over 181, logged as a death.
         var at = Local("2026-11-14T12:00:46Z", "HH:mm:ss");
         var prev = Int("5937");
         var update = ("1.0 (181)", "1.0 (184)");
@@ -249,7 +249,7 @@ public class UptimeLogTests : IDisposable
     [Fact]
     public void A_restart_on_a_new_boot_says_the_phone_restarted()
     {
-        // 15 Nov 2026: last seen 22:36:14, back at 00:32:12 (01:55:57), logged
+        // Nov 15, 2026: last seen 22:36:14, back at 00:32:12 (01:55:57), logged
         // as a death. The phone had been up 232063 s before the gap.
         var at = Local("2026-11-16T04:36:11Z", "HH:mm:ss");
         var prev = Int("153233");
@@ -462,7 +462,7 @@ public class UptimeLogTests : IDisposable
     public void Summary_files_verdict_lines_under_their_build_where_relay_did_not()
     {
         // relay.py's regex took the first "app ...]" on the line, and from 1.8.0
-        // the verdict itself starts with "app": this is what it printed.
+        // the verdict itself starts with "app". This is what it printed.
         var (_, content, expected, original) = RelayParityData.UptimeSummaries.Single(s => s.Name == "mixed_history");
         Assert.Contains("  restarted 16048s -> 0s \x2014 it died  [relay 1.8.0 / app 1.0 (38)\n", original);
         Assert.DoesNotContain("restarted", expected);

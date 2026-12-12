@@ -248,7 +248,7 @@ public sealed class UptimeLog : IUptimeLog
         // Not relay.py's: gaining less than that is still the same process when
         // the uptime is more than any process started during the gap could
         // have. relay.py called those deaths, and Issun wrote two itself before
-        // this (16 Oct 2026, 89081s -> 89165s over 93 s; 8 Nov, 6211s -> 6242s
+        // this (Oct 16, 2026, 89081s -> 89165s over 93 s; Nov 8, 6211s -> 6242s
         // over 133 s). The push that ended the gap had a snapshot taken a
         // minute or more before it arrived, built before iOS suspended the app and
         // sent when it resumed.
@@ -262,15 +262,15 @@ public sealed class UptimeLog : IUptimeLog
             return $", app {(restarted ? "restarted" : "stayed up")} {previousUptime}s -> {now}s — stopped on the phone{tried}";
         // Not relay.py's: installing a build ends the process it replaces, so a
         // different build ending the gap explains the restart. Issun called
-        // these deaths until 15 Nov 2026; 14 Nov had two, the installs of Ammy
+        // these deaths until Nov 15, 2026; Nov 14 had two, the installs of Ammy
         // 181 and 184. A reinstall of the same build, such as a SideStore
         // refresh, can't be told from a death here and still reads as one.
         if (restarted && update is { } u)
             return $", app restarted {previousUptime}s -> {now}s — updated, {u.From} -> {u.To}{LastRan(current)}{tried}";
         // Not relay.py's: a phone that restarts ends every app on it, and Ammy
         // stays closed until it's opened. Issun called these deaths until
-        // 16 Nov 2026, when 23 of the 75 in uptime.log turned out to be
-        // restarts, among them the silence from 22:36 on 15 Nov, after which
+        // Nov 16, 2026, when 23 of the 75 in uptime.log turned out to be
+        // restarts, among them the silence from 22:36 on Nov 15, after which
         // devup read 6214s where it had read 232063s.
         if (restarted && PhoneRestarted(gap, previousDeviceUptime, current) is { } boot)
             return $", app restarted {previousUptime}s -> {now}s — the phone restarted, devup {boot.From}s -> {boot.To}s{LastRan(current)}{tried}";
@@ -284,7 +284,7 @@ public sealed class UptimeLog : IUptimeLog
         // Not relay.py's: an app that ran through the gap without one failed
         // push wasn't trying to send, and a running app sends at least every
         // 30 s, so it wasn't running. iOS had suspended it. relay.py blamed the
-        // path for these too; the census of 11 Nov 2026 found 24 in the history.
+        // path for these too; the census of Nov 11, 2026, found 24 in the history.
         // A build too old to count failed pushes can't tell the two apart, and
         // keeps relay.py's words.
         if (fails.IsInt && fails.IntValue.IsZero)
@@ -342,7 +342,7 @@ public sealed class UptimeLog : IUptimeLog
     /// <summary>relay.py's <c>_format_gap()</c>: whole seconds as H:MM:SS, hours unbounded.</summary>
     internal static string FormatGap(double seconds)
     {
-        // Python's int() of a float truncates towards zero. Gaps are differences
+        // Python's int() of a float truncates toward zero. Gaps are differences
         // of clock readings and always finite; a NaN would have raised in
         // relay.py, and here it prints as unreadable rather than crashing a check-in.
         if (!double.IsFinite(seconds))

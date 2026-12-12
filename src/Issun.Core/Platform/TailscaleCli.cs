@@ -359,7 +359,7 @@ public sealed partial class TailscaleCli : ITailscale
 
     /// <summary>
     /// Run unattended is the ForceDaemon preference. <c>tailscale debug prefs</c>
-    /// is the one place the CLI prints it (checked on 1.104.4, 11 Nov 2026);
+    /// is the one place the CLI prints it (checked on 1.104.4, Nov 11, 2026);
     /// it is read-only, and a debug command, so anything unexpected means
     /// "unknown" rather than "off".
     /// </summary>
@@ -599,7 +599,7 @@ public sealed partial class TailscaleCli : ITailscale
         {
             var config = new FunnelConfig();
             if (string.IsNullOrWhiteSpace(json))
-                return config;       // nothing served, nothing funnelled
+                return config;       // nothing served, nothing funneled
 
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)

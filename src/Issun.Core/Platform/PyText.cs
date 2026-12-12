@@ -57,7 +57,7 @@ internal static class PyText
     };
 
     /// <summary>
-    /// <c>s.splitlines()</c>: breaks on every separator Python recognises, "\r\n"
+    /// <c>s.splitlines()</c>: breaks on every separator Python recognizes, "\r\n"
     /// counts once, and a trailing separator does not produce an empty last line.
     /// </summary>
     public static List<string> SplitLines(string s)

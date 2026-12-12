@@ -21,7 +21,7 @@ public interface IProcessRunner
     /// <summary>
     /// Never throws for the program's own failures, meaning not found, non-zero exit,
     /// or timeout. It throws only <see cref="OperationCanceledException"/> when
-    /// <paramref name="ct"/> is cancelled.
+    /// <paramref name="ct"/> is canceled.
     /// </summary>
     Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct);
 }

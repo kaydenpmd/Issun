@@ -12,7 +12,7 @@ namespace Issun.Core.Artwork;
 /// <c>_album_url</c>.
 ///
 /// .NET's own helpers are close but not the same. Uri.EscapeDataString writes
-/// a space as %20 where quote_plus writes "+", and System.Uri normalises paths
+/// a space as %20 where quote_plus writes "+", and System.Uri normalizes paths
 /// and hosts that urlsplit leaves alone, so "close" would make the album link
 /// Discord shows differ from the one relay.py sent, for no reason anyone could
 /// see from the outside.
@@ -233,7 +233,7 @@ internal static class PyUrl
             return;
         // Characters like U+2100 (℀) expand to "a/c" under NFKC, which IDNA
         // applies, so a netloc that looks harmless could produce a delimiter.
-        // .NET refuses to normalise a lone surrogate, which Python passes
+        // .NET refuses to normalize a lone surrogate, which Python passes
         // through unchanged; U+FFFD is equally inert under NFKC, so substituting it
         // in keeps the check running on everything else in the netloc.
         var n = TitleMatch.ReplaceLoneSurrogates(
@@ -283,7 +283,7 @@ internal static class PyUrl
         // ipaddress.ip_address(): an IPv4 address is refused in brackets, and so
         // is anything that is neither. An optional %scope must be non-empty and
         // contain no second "%". IPAddress.TryParse alone is too lenient. It
-        // reads "1" as 0.0.0.1, so IPv4 is recognised by Python's own rules
+        // reads "1" as 0.0.0.1, so IPv4 is recognized by Python's own rules
         // and IPv6 must at least contain a colon.
         if (IsPythonIPv4(hostname))
             throw new FormatException("An IPv4 address cannot be in brackets");
@@ -322,9 +322,9 @@ internal static class PyUrl
     /// the two links open the same page.
     ///
     /// Everything else in the query string is kept, though not byte for byte.
-    /// Python's parse-then-re-encode round trip normalises it (%20 and "+"
+    /// Python's parse-then-re-encode round trip normalizes it (%20 and "+"
     /// both come back as "+", reserved characters come back percent-encoded, a
-    /// bare "x" comes back as "x="). That normalisation is reproduced too, so
+    /// bare "x" comes back as "x="). That normalization is reproduced too, so
     /// the link is the one relay.py sent. Throws <see cref="FormatException"/>
     /// where Python's urlsplit raised ValueError.
     /// </summary>

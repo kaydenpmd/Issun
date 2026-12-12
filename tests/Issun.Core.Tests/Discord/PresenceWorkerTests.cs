@@ -62,7 +62,7 @@ public class PresenceWorkerTests
 
         public void PlayNow(TrackInfo? track) => Phone.Push(track, Clock.Now);
 
-        /// <summary>Waits for <paramref name="n"/> more ticks to begin — NoteSilence runs once per tick.</summary>
+        /// <summary>Waits for <paramref name="n"/> more ticks to begin. NoteSilence runs once per tick.</summary>
         public Task Ticks(int n)
         {
             var target = Uptime.SilenceChecks + n;
@@ -145,7 +145,7 @@ public class PresenceWorkerTests
         rig.Start();
         await Until(() => rig.Discord.Sets.Count == 1, "the first push");
 
-        // relay.py: time.time() - updated_at > IDLE_TIMEOUT — strictly more.
+        // relay.py: time.time() - updated_at > IDLE_TIMEOUT, strictly more.
         rig.Clock.Advance(Timing.IdleTimeout);
         await rig.Ticks(3);
         Assert.Single(rig.Discord.Sets);
@@ -202,7 +202,7 @@ public class PresenceWorkerTests
         rig.Clock.Advance(30);                 // well past the push gap
         await rig.Ticks(5);
 
-        // Two attempts and then silence — not one a tick, not one a reconnect.
+        // Two attempts and then silence. Not one a tick, not one a reconnect.
         Assert.Equal(2, rig.Discord.Sets.Count);
         Assert.Equal("https://music.example/song", rig.Discord.Sets[0]!.DetailsUrl);
         Assert.Equal(PresenceWorker.Degraded(rig.Discord.Sets[0]!), rig.Discord.Sets[1]);

@@ -6,7 +6,7 @@ namespace Issun.Core.Tests.Server;
 
 /// <summary>
 /// Issun is a WinExe with no console, so anything ASP.NET or Kestrel reports
-/// has to land in Issun's own log or it lands nowhere.
+/// has to go to Issun's own log or it goes nowhere.
 /// </summary>
 public class HttpLogProviderTests
 {

@@ -29,7 +29,7 @@ internal static class AtomicFile
 
         // Same folder, so the rename never crosses a volume and stays atomic.
         // Hidden-ish and unique, so two writers can't share a temp file and a
-        // leftover from a crash is recognisable for what it is.
+        // leftover from a crash is recognizable for what it is.
         var temp = Path.Combine(dir, $".{Path.GetFileName(full)}.{Guid.NewGuid():N}.tmp");
         try
         {

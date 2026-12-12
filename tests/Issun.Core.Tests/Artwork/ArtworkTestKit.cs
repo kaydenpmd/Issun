@@ -40,7 +40,7 @@ internal sealed class FakeItunes : HttpMessageHandler
             bytes = [0xEF, 0xBB, 0xBF, .. bytes];
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
-            // iTunes answers text/javascript, which is what json.load() never cared about either.
+            // iTunes answers text/javascript, which is what json.load() never checked either.
             Content = new ByteArrayContent(bytes) { Headers = { { "Content-Type", "text/javascript; charset=utf-8" } } },
         };
     }
@@ -72,7 +72,7 @@ internal static class Py
 {
     /// <summary>
     /// A string from the generated parity data: plain JSON, or {"cp": [...]}
-    /// for one carrying a lone surrogate, which JSON cannot hold.
+    /// for one containing a lone surrogate, which JSON cannot hold.
     /// </summary>
     public static string Str(JsonElement e)
     {

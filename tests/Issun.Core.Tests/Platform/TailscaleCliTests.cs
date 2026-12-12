@@ -3,7 +3,7 @@ using static Issun.Core.Tests.Platform.TailscaleFixtures;
 
 namespace Issun.Core.Tests.Platform;
 
-/// <summary>Stands in for tailscale.exe: answers by argument list and records every call.</summary>
+/// <summary>Stands in for tailscale.exe. Answers by argument list and records every call.</summary>
 internal sealed class FakeRunner : IProcessRunner
 {
     // Run unattended is read on every probe of a running Tailscale; on unless a test says otherwise.

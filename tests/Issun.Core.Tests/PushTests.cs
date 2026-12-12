@@ -86,7 +86,7 @@ public class PushTests
     }
 
     [Theory]
-    [InlineData(true, false, true)]      // the source's word beats the catalog's
+    [InlineData(true, false, true)]      // the source's word overrides the catalog's
     [InlineData(false, true, false)]     // ...in both directions
     [InlineData(null, true, true)]       // silence falls back to the exact lookup
     [InlineData(null, false, false)]

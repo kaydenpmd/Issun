@@ -5,7 +5,7 @@ namespace Issun.Core.Platform;
 /// <summary>
 /// Tells Explorer that the installed .exe and the Start menu entry may have a
 /// new icon. An update replaces the .exe at the same path, so nothing else
-/// tells the shell, and its icon cache keeps the old picture: on 12 Nov 2026
+/// tells the shell, and its icon cache keeps the old picture: on Nov 12, 2026
 /// the taskbar went on drawing build 48's icon through builds 111, 113 and 114,
 /// whose icon had changed, until these same notifications went out by hand
 /// (this repo's CLAUDE.md, "Same night, builds 113 and 114"). Issun isn't

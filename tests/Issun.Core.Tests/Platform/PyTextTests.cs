@@ -3,8 +3,8 @@ using Issun.Core.Platform;
 namespace Issun.Core.Tests.Platform;
 
 /// <summary>
-/// Expected values come from CPython 3.14.7 — the interpreter relay.py runs
-/// under on the owner's machine — generated once and committed here.
+/// Expected values come from CPython 3.14.7, the interpreter relay.py runs
+/// under on the owner's machine. They were generated once and committed here.
 /// </summary>
 public class PyTextTests
 {
@@ -153,7 +153,7 @@ public class PyTextTests
             Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
             Assert.Equal("on", PyText.Lower("ON"));
             Assert.Equal("details", PyText.Lower("DETAILS"));
-            // 'DETAİLS'.lower() == 'detai̇ls' in Python — not "details".
+            // 'DETAİLS'.lower() == 'detai̇ls' in Python, not "details".
             Assert.Equal("detai\u0307ls", PyText.Lower("DETA\u0130LS"));
         }
         finally

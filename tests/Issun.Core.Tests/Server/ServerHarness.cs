@@ -27,7 +27,7 @@ internal sealed class ServerHarness : IAsyncDisposable
         Server = new RelayServer(Config, Checkins, Phone, Diagnostics, Artwork, Clock);
     }
 
-    /// <summary>Port 0: the OS picks a free one. Never 8787 — the live relay is there.</summary>
+    /// <summary>Port 0: the OS picks a free one. Never 8787, because the live relay is there.</summary>
     public static async Task<ServerHarness> StartAsync()
     {
         var harness = new ServerHarness();
@@ -63,7 +63,7 @@ internal sealed class ServerHarness : IAsyncDisposable
 
     /// <summary>
     /// Writes <paramref name="request"/> verbatim and reads until the server
-    /// closes — for what HttpClient won't send (lowercase methods, bodies that
+    /// closes, for what HttpClient won't send (lowercase methods, bodies that
     /// stop short). Send "Connection: close" so the server does close.
     /// </summary>
     public async Task<string> RawAsync(string request)
@@ -80,7 +80,7 @@ internal sealed class ServerHarness : IAsyncDisposable
 
     /// <summary>
     /// Runs <paramref name="action"/> and waits for a matching log line from
-    /// any thread — Kestrel's request threads are outside Log.Capture's reach.
+    /// any thread, because Kestrel's request threads are outside Log.Capture's reach.
     /// </summary>
     public static async Task<string> WaitForLogAsync(Func<string, bool> match, Func<Task> action)
     {

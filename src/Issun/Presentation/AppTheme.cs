@@ -6,8 +6,8 @@ namespace Issun.Presentation;
 /// <summary>
 /// Whether Issun is drawn dark: --theme when one was given, otherwise
 /// Windows' own app mode, followed live. The QR code reads it, since it is
-/// white on black in the dark theme (the owner, 12 Nov 2026). WPF answered
-/// this from its theme's text colour; WinUI's Application.RequestedTheme
+/// white on black in the dark theme (the owner, Nov 12, 2026). WPF answered
+/// this from its theme's text color; WinUI's Application.RequestedTheme
 /// doesn't follow a change Windows makes while Issun runs, so this asks
 /// Windows directly.
 /// </summary>

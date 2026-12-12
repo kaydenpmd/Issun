@@ -48,7 +48,7 @@ public class PyValueTests
     [Fact]
     public void A_node_built_in_code_keeps_its_clr_type()
     {
-        // Serialising a double 5.0 writes "5", which would read back as an int.
+        // Serializing a double 5.0 writes "5", which would read back as an int.
         Assert.Equal(PyKind.Float, PyValue.FromJson(JsonValue.Create(5.0)).Kind);
         Assert.Equal(PyKind.Int, PyValue.FromJson(JsonValue.Create(5L)).Kind);
     }

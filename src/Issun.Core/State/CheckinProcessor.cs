@@ -5,8 +5,8 @@ namespace Issun.Core.State;
 /// parsed, as one atomic step.
 ///
 /// relay.py ran the same sequence without a lock around it, and it showed. On
-/// 14 Sept 2026 a push ended a 38-minute silence and a second push — the
-/// correction Ammy fires right after a change, most likely — arrived with it.
+/// Sept 14, 2026, a push ended a 38-minute silence and a second push, most likely the
+/// correction Ammy fires right after a change, arrived with it.
 /// Both read the same pre-gap check-in as "previous", so the gap was logged
 /// twice; and by the time the second one ran, the first had already replaced
 /// the uptime it compared against, so the second verdict read "app restarted
@@ -39,20 +39,20 @@ public sealed class CheckinProcessor : ICheckinProcessor
             var previous = _state.LastCheckinAt;
 
             // The build that checked in last, read before this push can replace
-            // it: a different build ending a gap is an update, not a death.
+            // it, because a different build ending a gap is an update, not a death.
             var previousBuild = _diag.PhoneVersion;
             _diag.RecordVersion(push.Raw["app_version"]);
             _diag.RecordName(push.Raw["app_name"]);
-            // The raw node rather than push.Diag: record_phone_diag took whatever
+            // The raw node rather than push.Diag, because record_phone_diag took whatever
             // json.loads produced, and the log's rendering of it depends on that.
             var diag = _diag.RecordDiag(push.Raw["diag"], now);
 
             // push.Track is null for playing:false, so a farewell clears the
-            // track — relay.py's state.set(body if body.get("playing") else None).
+            // track, as in relay.py's state.set(body if body.get("playing") else None).
             var result = _state.Apply(push.Track, push.Seq, diag.CurrentUptime, now);
 
             // Ammy's Stop says goodbye with playing:false and no diag, and every
-            // other push it sends carries one. The gap that follows a goodbye is
+            // other push it sends has one. The gap that follows a goodbye is
             // the person's doing, and the uptime log says so. A source that has
             // never sent a diag has no goodbye to tell apart from a pause. A
             // push the seq dropped was overtaken by the one applied before it,

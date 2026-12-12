@@ -229,7 +229,7 @@ public class RelayServerTests
     [InlineData("wrong", null)]
     [InlineData(Key + "x", null)]
     [InlineData(null, "wrong")]
-    [InlineData("wrong", Key)]   // a non-empty X-Relay-Key wins, even when wrong
+    [InlineData("wrong", Key)]   // a non-empty X-Relay-Key takes precedence, even when wrong
     public async Task Refused_keys_get_401_and_the_body_is_never_read(string? key, string? secret)
     {
         await using var h = await ServerHarness.StartAsync();

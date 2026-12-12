@@ -53,7 +53,7 @@ public sealed class SelfInstall
 
     /// <summary>
     /// <c>%LOCALAPPDATA%\Programs\Issun</c>, the folder the owner's copy has
-    /// been in since 22 Sept 2026. Under ISSUN_HOME, inside it instead, so a
+    /// been in since Sept 22, 2026. Under ISSUN_HOME, inside it instead, so a
     /// test copy never replaces the real one.
     /// </summary>
     public static string DefaultInstallDir =>

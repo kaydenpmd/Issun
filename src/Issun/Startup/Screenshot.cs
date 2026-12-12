@@ -33,7 +33,7 @@ namespace Issun.Startup;
 /// The whole scrollable content is rendered, top to bottom, at the window's
 /// own inside width. A picture of every section is more use than a picture of the
 /// first screenful. Mica can't be rendered, so the page gets the theme's
-/// solid base colour, which is what Windows shows where Mica is off.
+/// solid base color, which is what Windows shows where Mica is off.
 /// </summary>
 public static class Screenshot
 {
@@ -46,7 +46,7 @@ public static class Screenshot
         Window? window = null;
         try
         {
-            // A disconnected session renders, but wrongly. On 12 Nov 2026,
+            // A disconnected session renders, but wrongly. On Nov 12, 2026,
             // with the owner's session disconnected (a 1080 x 2272 virtual
             // display), the main window came out at twice the size with
             // checkboxes and section arrows drawn in states they weren't in.
@@ -106,7 +106,7 @@ public static class Screenshot
 
             // Scrolled through to the bottom, as a person would. Lists that
             // build only what's in view, the SettingsExpanders' contents among
-            // them, drew nothing below the window (seen 12 Nov 2026), and the
+            // them, drew nothing below the window (seen Nov 12, 2026), and the
             // window can't be made as tall as the page. Windows limited it to the
             // screen's height. RenderAsync draws the whole page whatever the
             // scroll position.
@@ -122,7 +122,7 @@ public static class Screenshot
             // the screen's own scaling. Without setting it RenderAsync draws
             // at 1x and stretches the result; set to 1.25 outright, it came
             // out at 1.25 times the screen's scaling (2.19x on a 175% screen,
-            // 12 Nov 2026), and a long page passed RenderTargetBitmap's
+            // Nov 12, 2026), and a long page passed RenderTargetBitmap's
             // 4096 px limit and was cut off.
             // An element's RasterizationScale multiplies its XamlRoot's, which
             // follows the screen, and RenderAsync multiplies the size it's
@@ -155,7 +155,7 @@ public static class Screenshot
 
             // A locked or disconnected session renders nothing. Every pixel
             // comes back transparent, and a blank PNG would pass for a picture
-            // of the window. Seen 12 Nov 2026 with the PC at its lock screen.
+            // of the window. Seen Nov 12, 2026, with the PC at its lock screen.
             var drawn = false;
             for (var i = 3; i < pixels.Length; i += 4)
             {
@@ -186,8 +186,8 @@ public static class Screenshot
     }
 
     /// <summary>
-    /// The theme's solid base colour, what Windows shows where Mica is off.
-    /// In Windows Sandbox (12 Nov 2026) the published build couldn't find
+    /// The theme's solid base color, what Windows shows where Mica is off.
+    /// In Windows Sandbox (Nov 12, 2026) the published build couldn't find
     /// SolidBackgroundFillColorBaseBrush by key, though the same build found
     /// it on this PC and real windows there were styled; so when the lookup
     /// fails, WinUI's own values for it are used (#202020 dark, #F3F3F3 light,
@@ -242,7 +242,7 @@ public static class Screenshot
     /// Beside the PNG, where every visible piece of text is in it, in the
     /// PNG's pixels: <c>[{"text": "...", "x": .., "y": .., "w": .., "h": ..}]</c>.
     /// For pages that put a field over each piece of text so the owner can
-    /// write the wording (their rule since 12 Nov 2026: the words are theirs).
+    /// write the wording (their rule since Nov 12, 2026: the words are theirs).
     /// </summary>
     private static void WriteTextBoxes(FrameworkElement page, string jsonPath, double scale)
     {

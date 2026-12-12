@@ -25,7 +25,7 @@ public sealed class SettingsStore : ISettingsStore
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        // Tolerate the hand edits people make to a JSON file: any capitalisation,
+        // Tolerate the hand edits people make to a JSON file: any capitalization,
         // a comment, a trailing comma, a port typed in quotes.
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -164,7 +164,7 @@ public sealed class SettingsStore : ISettingsStore
     /// Reads each setting on its own, so a hand edit that leaves one value of
     /// the wrong type, such as a port typed as "87o7", "yes" for true, costs that
     /// value alone. It falls back to its default, a WARNING names it, and the
-    /// key and every other setting load as written. Until 16 Nov 2026 one such
+    /// key and every other setting load as written. Until Nov 16, 2026, one such
     /// value made the whole file unreadable, and setting it aside cost the key
     /// with it. The file is left as the person wrote it, so the warning comes
     /// back every start until the value is corrected or a save writes the

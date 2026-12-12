@@ -4,7 +4,7 @@ namespace Issun.Core.Tests.Host;
 
 /// <summary>
 /// How soon the host looks at Tailscale again. At sign-in Issun can start
-/// before Tailscale has connected, and on 24 Sept 2026 the window said "not
+/// before Tailscale has connected, and on Sept 24, 2026, the window said "not
 /// connected" for minutes after it had, because the next look was ten minutes
 /// away.
 /// </summary>

@@ -19,9 +19,9 @@ public sealed class SetupWindow : Window
     /// throughout (design library, microsoft/windows-setup-wizards). Connect
     /// your source, the tallest page, needs about 795 with the command area
     /// under it: a --screenshot render at 600 wide came out 794.4 tall on
-    /// 28 Nov 2026, once the command area had its line and ContentDialog's
+    /// Nov 28, 2026, once the command area had its line and ContentDialog's
     /// 24 above and below the buttons (768 with the buttons alone, measured
-    /// from Windows Sandbox's captures of 16 Nov 2026). That's rounded up to
+    /// from Windows Sandbox's captures of Nov 16, 2026). That's rounded up to
     /// 20, as the winui-design skill sizes a window to its content. 600
     /// wide, as before, and as --screenshot renders the pages. At least 560
     /// wide, so the four buttons fit at Microsoft's 120 minimum, 8 apart,

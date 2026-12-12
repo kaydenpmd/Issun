@@ -1,16 +1,16 @@
 # Builds main's HEAD exactly as CI does (same publish command, IssunBuild =
 # git rev-list --count HEAD) and swaps it in for the owner's installed Issun,
 # keeping the old build beside it as Issun.exe.b<old>.bak. This is how builds
-# 109 to 127 were installed on 12-13 Nov 2026 without a release (CLAUDE.md,
+# 109 to 127 were installed on Nov 12 to 13, 2026, without a release (CLAUDE.md,
 # "Updating the installed copy"). Updating stops the live receiver for a few
-# seconds: get the owner's yes first.
+# seconds, so get the owner's yes first.
 #
 #   pwsh -NoProfile -File tools/install-local.ps1
 #
-# Stops the old process by the ID read before the rename: after the rename,
+# Stops the old process by the ID read before the rename, because after the rename,
 # Get-Process still reports the old path, so a path filter misses it.
 # With ISSUN_CLEAR_PUBLICBASE=1 it also drops a leftover publicBase from
-# settings.json while Issun is stopped (used once, 13 Nov 2026).
+# settings.json while Issun is stopped (used once, Nov 13, 2026).
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..'))
 $b = git rev-list --count HEAD; $sha = git rev-parse --short HEAD

@@ -6,7 +6,7 @@ namespace Issun.Core.Discord;
 /// <summary>How often the worker does things. The defaults are relay.py's; tests shrink them.</summary>
 public sealed record PresenceWorkerOptions
 {
-    /// <summary>One pass of the loop — relay.py's <c>time.sleep(1)</c> at the bottom of rpc_worker.</summary>
+    /// <summary>One pass of the loop, relay.py's <c>time.sleep(1)</c> at the bottom of rpc_worker.</summary>
     public TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>After a failed connect: "Discord not reachable (...); retrying in 10s".</summary>
@@ -14,8 +14,8 @@ public sealed record PresenceWorkerOptions
 
     /// <summary>
     /// After a lost connection, before reconnecting. Never zero in practice:
-    /// relay.py's "never spin: reconnecting has a real cost". The 1.3.0 incident
-    /// — a refused payload read as a dead socket — reconnected and re-sent in a
+    /// relay.py's "never spin: reconnecting has a real cost". The 1.3.0 incident,
+    /// a refused payload read as a dead socket, reconnected and re-sent in a
     /// tight loop until the song changed.
     /// </summary>
     public TimeSpan LostDelay { get; init; } = TimeSpan.FromSeconds(1);
@@ -31,7 +31,7 @@ public sealed record PresenceWorkerOptions
 /// relay.py's rpc_worker: owns the Discord connection and turns the phone's
 /// latest reading into Rich Presence, once a tick.
 ///
-/// Everything the loop owns — the client, what was last sent, when — is
+/// Everything the loop owns, such as the client, what was last sent and when, is
 /// touched only by <see cref="RunAsync"/>'s own flow. What other threads read
 /// (<see cref="Status"/>, <see cref="Current"/>, <see cref="CurrentArtworkUrl"/>)
 /// is an immutable value swapped in whole.
@@ -40,7 +40,7 @@ public sealed class PresenceWorker : IPresenceWorker
 {
     // 4000, "Invalid Client ID". With the ID built in since Nov 14, 2026, it
     // means Discord no longer has the application this build names. The old
-    // advice to check the ID for a misread digit went with the setting, and
+    // advice to check the ID for a misread digit was removed with the setting, and
     // only a build with a working ID connects again.
     public const string InvalidIdDetail =
         "Discord doesn't recognize this version of Issun. Install the latest version.";
@@ -130,11 +130,11 @@ public sealed class PresenceWorker : IPresenceWorker
                 catch (Exception ex)
                 {
                     // relay.py had no handler out here. Anything build_payload
-                    // raised — float() of a duration that wasn't a number, a
-                    // disk error writing uploaded art — ended the worker
+                    // raised, such as float() of a duration that wasn't a number or a
+                    // disk error writing uploaded art, ended the worker
                     // thread, and presence stopped for good while the HTTP
                     // side went on accepting pushes as if nothing had happened.
-                    // Held to one line per ten minutes while it repeats: a
+                    // Held to one line per ten minutes while it repeats, because a
                     // tick-rate failure would otherwise write 3,600 an hour.
                     var text = $"{ex.GetType().Name}: {ex.Message}";
                     if (_workerErrors.ShouldLog(text, _clock.Now, out var held, out var since))
@@ -153,7 +153,7 @@ public sealed class PresenceWorker : IPresenceWorker
         }
         finally
         {
-            // Closing the IPC connection is what clears presence: Discord drops
+            // Closing the IPC connection is what clears presence, because Discord drops
             // an application's activity when its connection goes.
             if (_client is not null)
                 Log.Write("[rpc] disconnecting from Discord (shutting down)");
@@ -210,7 +210,7 @@ public sealed class PresenceWorker : IPresenceWorker
             _failing = false;
             _connectFailures.Reset();
             // A fresh connection shows nothing, so whatever the phone says now
-            // is news — relay.py's last_payload = None on connect.
+            // is news. This is relay.py's last_payload = None on connect.
             _lastIntended = null;
             Log.Write("[rpc] connected to Discord");
             SetStatus(new DiscordStatus(DiscordLinkState.Connected, _user, null));
@@ -289,15 +289,15 @@ public sealed class PresenceWorker : IPresenceWorker
     private async Task<DiscordActivity?> ObserveAsync(CancellationToken ct)
     {
         // updatedAt is when this reading *arrived*. It goes to the builder as
-        // observedAt and nothing here may substitute the current time for it:
+        // observedAt and nothing here may substitute the current time for it.
         // build_payload runs every second against a reading the phone refreshes
         // every thirty, and anchoring that frozen elapsed to now slid Discord's
-        // bar a second behind per second — the rubberbanding that was the
+        // bar a second behind per second, the rubberbanding that was the
         // project's most expensive bug.
         var (track, updatedAt) = _state.Get();
         _uptime.NoteSilence(_state.LastCheckinAt);
 
-        // The phone stopped reporting — force-quit, or evicted in the background.
+        // The phone stopped reporting. It was force-quit, or evicted in the background.
         if (track is not null && _clock.Now - updatedAt > Timing.IdleTimeout)
             track = null;
 
@@ -314,7 +314,7 @@ public sealed class PresenceWorker : IPresenceWorker
         SetArtwork(art.Url, TrackText.Key(track));
 
         // Links only ever come from an exact store-ID lookup. A near-miss cover
-        // is cosmetic; a link that opens the wrong song is a broken promise.
+        // is cosmetic; a link that opens the wrong song misleads.
         var storeId = TrackText.StoreId(track);
         var links = storeId is null ? null : _resolver.CachedLinks(storeId);
 
@@ -337,7 +337,7 @@ public sealed class PresenceWorker : IPresenceWorker
         {
             // The socket is fine; Discord refused this activity. Tearing the
             // connection down would reconnect and re-send the same payload
-            // forever with presence empty the whole time — which is exactly what
+            // forever with presence empty the whole time, which is exactly what
             // happened on "i" by Kendrick Lamar, until the song changed. Record
             // the intended payload as sent so the next tick moves on instead.
             //
@@ -362,15 +362,15 @@ public sealed class PresenceWorker : IPresenceWorker
     }
 
     /// <summary>
-    /// The analogue of relay.py's push_with_fallback: a refusal is a payload
-    /// problem, not a dead socket, so shed the optional extras and try once
+    /// The analog of relay.py's push_with_fallback: a refusal is a payload
+    /// problem, not a dead socket, so drop the optional extras and try once
     /// more rather than lose presence altogether. Returns what Discord took.
     ///
-    /// push_with_fallback shed keyword arguments pypresence didn't know, one at
+    /// push_with_fallback dropped keyword arguments pypresence didn't know, one at
     /// a time, which only ever happens on a library version mismatch. The IPC
     /// client has no keywords to mismatch; what it can meet is Discord refusing
-    /// a field, so the retry hangs off the refusal instead. Title, artist,
-    /// cover and progress bar survive it: the source's name for the activity,
+    /// a field, so the refusal starts the retry instead. Title, artist,
+    /// cover and progress bar are kept. The source's name for the activity,
     /// the links, the album line and the member-list choice are what go.
     /// </summary>
     private static async Task<DiscordActivity?> SendWithFallbackAsync(IDiscordClient client, DiscordActivity? payload, CancellationToken ct)
@@ -416,7 +416,7 @@ public sealed class PresenceWorker : IPresenceWorker
 
     // ─────────────────────────────── publishing ───────────────────────────────
 
-    /// <summary>Appended when a <see cref="RepeatGate"/> held identical lines back, e.g. " (repeated 59x since 14:02:11)".</summary>
+    /// <summary>Appended when a <see cref="RepeatGate"/> held identical lines back, for example " (repeated 59x since 14:02:11)".</summary>
     private static string HeldSuffix(int held, double since) => held <= 0
         ? ""
         : string.Create(CultureInfo.InvariantCulture, $" (repeated {held}x since {UnixTime.ToLocal(since):HH:mm:ss})");

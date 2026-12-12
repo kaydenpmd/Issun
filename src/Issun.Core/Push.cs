@@ -96,7 +96,7 @@ public sealed class NowPlayingPush
     /// <summary>
     /// A JSON true or false; null for anything else, absence included. Stricter
     /// than <see cref="Truthy"/> on purpose. relay.py never read this field, so
-    /// there is no Python behaviour to match, and "false" is truthy.
+    /// there is no Python behavior to match, and "false" is truthy.
     /// </summary>
     public static bool? Bool(JsonNode? node) => node is JsonValue v
         ? v.GetValueKind() switch

@@ -5,14 +5,14 @@ using Issun.Core.Presence;
 namespace Issun.Core.Tests.Presence;
 
 /// <summary>
-/// What the parity data cannot show: behaviour over time, settings that change
-/// between builds, concurrency, and the places Issun deliberately parts from
+/// What the parity data cannot show: behavior over time, settings that change
+/// between builds, concurrency, and the places Issun deliberately differs from
 /// relay.py.
 /// </summary>
 public class ActivityBuilderTests
 {
     // Well in the past, so any build that quietly consulted the real clock
-    // would land nowhere near the expected anchor.
+    // would be nowhere near the expected anchor.
     private const double T0 = 1_750_000_000.25;
 
     private static readonly ArtworkResult Cover =
@@ -34,8 +34,8 @@ public class ActivityBuilderTests
         // builds once a second; the phone refreshes elapsed once every thirty.
         // For thirty builds the reading and its arrival time are frozen while
         // the clock moves on, and Start must not move with it. The builder is
-        // given no clock at all — that is the fix: the only time it ever sees
-        // is observedAt — so the clock here only drives the broken half below.
+        // given no clock at all. That is the fix. The only time it ever sees
+        // is observedAt, so the clock here only drives the broken half below.
         var clock = new ManualClock(T0);
         var builder = new ActivityBuilder(new MutableConfig());
         var track = Track(elapsed: 12);
@@ -56,9 +56,9 @@ public class ActivityBuilderTests
         Assert.All(ends, e => Assert.Equal((long)(T0 - 12 + 200), e));
         Assert.DoesNotContain(capture.Lines, l => l.StartsWith("[playhead]", StringComparison.Ordinal));
 
-        // The same loop fed the clock instead: what relay 1.2.0 did. The anchor
-        // slides, and the tell in relay.log was the same re-anchor line over and
-        // over — a noisy sensor gives varying numbers; a constant drift is a clock.
+        // The same loop fed the clock instead, as relay 1.2.0 did. The anchor
+        // slides, and the sign in relay.log was the same re-anchor line over and
+        // over. A noisy sensor gives varying numbers; a constant drift is a clock.
         var broken = new ActivityBuilder(new MutableConfig());
         using var brokenCapture = Log.Capture();
         var brokenStarts = new HashSet<long?>();
@@ -122,7 +122,7 @@ public class ActivityBuilderTests
         // No matched album: the phone's album instead.
         Assert.Equal("Album", builder.Build(Track(), T0, Cover with { MatchedAlbum = "" }, null).LargeText);
 
-        // No cover, no tooltip — there is nothing to hover.
+        // No cover, no tooltip. There is nothing to hover.
         Assert.Null(builder.Build(Track(), T0, ArtworkResult.None, null).LargeText);
     }
 
@@ -163,7 +163,7 @@ public class ActivityBuilderTests
     [InlineData(100.0, -1e300)]
     public void An_unusable_position_costs_the_progress_bar_not_the_worker(double duration, double elapsed)
     {
-        // relay.py raised here — OverflowError or ValueError from int() — outside
+        // relay.py raised OverflowError or ValueError from int() here, outside
         // the worker's try, which ended the RPC thread for good.
         var builder = new ActivityBuilder(new MutableConfig());
         var track = Track(title: "Broken clock", duration: duration, elapsed: elapsed);
@@ -187,7 +187,7 @@ public class ActivityBuilderTests
     [Fact]
     public void A_nan_duration_is_no_duration_as_it_was_to_relay_py()
     {
-        // float("nan") > 0 is False in Python too: no bar, and nothing to report.
+        // float("nan") > 0 is False in Python too, so there is no bar and nothing to report.
         var builder = new ActivityBuilder(new MutableConfig());
         using var capture = Log.Capture();
         var built = builder.Build(Track(duration: double.NaN), T0, Cover, null);
@@ -237,8 +237,8 @@ public class ActivityBuilderTests
     {
         // ActivityBuilder finds the fields to compare by reflection, so a
         // property added to DiscordActivity later is compared without anyone
-        // remembering to list it. This walks the same list from the other side:
-        // every property, changed alone, must count as a change.
+        // remembering to list it. This walks the same list from the other side.
+        // Every property, changed alone, must count as a change.
         var baseline = new DiscordActivity
         {
             Details = "Song",

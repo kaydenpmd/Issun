@@ -11,7 +11,7 @@ namespace Issun.Views;
 /// <c>v:Announce.Changes="Polite"</c>, or <c>"Assertive"</c> for an error, on a
 /// TextBlock: a screen reader reads the line out when its words appear or
 /// change, wherever focus is. Narrator said nothing when Apply showed Saved
-/// or an error appeared (code review, 27 Nov 2026). The words read are the
+/// or an error appeared (code review, Nov 27, 2026). The words read are the
 /// line's own, sent as the UI Automation notification WinUI's InfoBar raises
 /// when it opens, with InfoBar's choices: a status waits its turn, and an
 /// error interrupts. ErrorLine sets Assertive, so every error line is read

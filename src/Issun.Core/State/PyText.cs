@@ -6,12 +6,12 @@ namespace Issun.Core.State;
 
 /// <summary>
 /// The handful of Python string and integer operations relay.py's uptime code
-/// leaned on, with Python's exact meaning. Each one differs from its nearest
-/// .NET equivalent in a way the uptime log can actually hit: splitlines()
+/// relied on, with Python's exact meaning. Each one differs from its nearest
+/// .NET equivalent in a way the uptime log can hit: splitlines()
 /// breaks on more than CR and LF, split() and strip() treat U+001C..U+001F as
 /// whitespace, int() takes signs, underscores and non-ASCII digits, sorted()
 /// orders by code point rather than by UTF-16 unit, and // and % floor
-/// towards negative infinity.
+/// toward negative infinity.
 /// </summary>
 internal static class PyText
 {
@@ -81,7 +81,7 @@ internal static class PyText
 
     /// <summary>
     /// int(text) for a str: surrounding whitespace, one optional sign, then
-    /// decimal digits — any script's, as Python allows — with single
+    /// decimal digits of any script, as Python allows, with single
     /// underscores permitted between them. False wherever Python raises ValueError.
     /// </summary>
     public static bool TryParseInt(string text, out BigInteger value)
@@ -146,7 +146,7 @@ internal static class PyText
     /// <summary>
     /// Python's ordering of str: by code point. Ordinal comparison in .NET
     /// orders by UTF-16 unit instead, which puts everything above U+FFFF
-    /// (surrogates, D800..DFFF) before U+E000..U+FFFF — so an emoji build
+    /// (surrogates, D800..DFFF) before U+E000..U+FFFF, so an emoji build
     /// name would sort differently from the way --summary printed it.
     /// </summary>
     public static readonly IComparer<string> CodePointOrder = Comparer<string>.Create(CompareCodePoints);
@@ -173,7 +173,7 @@ internal static class PyText
         return (a.Length - i).CompareTo(b.Length - j);
     }
 
-    /// <summary>Python's <c>a // b</c> for a positive divisor: rounds towards negative infinity.</summary>
+    /// <summary>Python's <c>a // b</c> for a positive divisor: rounds toward negative infinity.</summary>
     public static BigInteger FloorDiv(BigInteger a, BigInteger b)
     {
         var q = BigInteger.DivRem(a, b, out var r);
@@ -184,8 +184,8 @@ internal static class PyText
     public static BigInteger FloorMod(BigInteger a, BigInteger b) => a - FloorDiv(a, b) * b;
 
     /// <summary>
-    /// <c>f"{n:02d}"</c>: at least two characters, zero-padded — and a minus
-    /// sign counts towards the two, so -5 is "-5" rather than "-05".
+    /// <c>f"{n:02d}"</c>: at least two characters, zero-padded, and a minus
+    /// sign counts toward the two, so -5 is "-5" rather than "-05".
     /// </summary>
     public static string Pad2(BigInteger n) =>
         n.Sign < 0
@@ -194,7 +194,7 @@ internal static class PyText
 
     /// <summary>
     /// Exact <c>a &lt; b</c> between a Python int and a float, the way Python
-    /// compares them — no rounding of either side, so a very large uptime is
+    /// compares them, with no rounding of either side, so a very large uptime is
     /// never misjudged by a conversion to double.
     /// </summary>
     public static bool LessThan(BigInteger a, double b)

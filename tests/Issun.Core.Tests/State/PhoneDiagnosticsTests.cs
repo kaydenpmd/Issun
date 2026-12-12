@@ -121,7 +121,7 @@ public class PhoneDiagnosticsTests
         Assert.Equal("100", second.PreviousUptime.Repr());
         Assert.Equal(130, (int)second.CurrentUptime!.Value);
 
-        // A float uptime is not an int to relay.py's isinstance, so it carries none.
+        // A float uptime is not an int to relay.py's isinstance, so it has none.
         Assert.Null(diag.RecordDiag(Json("{\"app_uptime_s\": 160.0}"), 3).CurrentUptime);
     }
 
@@ -237,7 +237,7 @@ public class PhoneDiagnosticsTests
             }, capture.Lines);
         }
 
-        // Sent again by a phone that didn't hear the first one land.
+        // Sent again by a phone that didn't know the first one arrived.
         using (var again = Log.Capture())
         {
             diag.RecordDiag(Json("{\"app_uptime_s\": 42, " + carried + "}"), 3);

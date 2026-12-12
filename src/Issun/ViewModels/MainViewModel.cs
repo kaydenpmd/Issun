@@ -179,7 +179,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
     /// The cover's drawn size in effective pixels: its own pixels at the
     /// cover's scale, so it is drawn one to one. A cover that isn't square
     /// is fitted in the square, its longer side the square's, as Ammy and
-    /// iOS draw theirs (the owner, 14 Nov 2026: "i will not publish
+    /// iOS draw theirs (the owner, Nov 14, 2026: "i will not publish
     /// something that crops album art"). Windows' Quick Settings crops.
     /// </summary>
     public double CoverWidth { get => _coverWidth; private set => Set(ref _coverWidth, value); }
@@ -232,7 +232,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // the screen's scale, so it is drawn one to one. WinUI's compositor
         // shrinks a bigger bitmap with a plain bilinear filter, which turns
         // blocky past about 2x. The fixed 256 px this used to decode to was
-        // drawn at 87 px at 150%, and the owner saw "it looks blocky" (14 Nov
+        // drawn at 87 px at 150%, and the owner saw "it looks blocky" (Nov 14
         // 2026). The WPF build decoded 256 for a 112 epx cover (168 px), too
         // little a shrink to show. The shrink is Quick Settings' own, an area
         // average (Images.DecodeAsync), its longer side the square's.

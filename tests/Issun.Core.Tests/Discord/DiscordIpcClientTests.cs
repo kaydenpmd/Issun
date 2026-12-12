@@ -334,7 +334,7 @@ public class DiscordIpcClientTests
         var client = Client(server);
         await client.ConnectAsync(ClientId, Timeout);
 
-        // A healthy idle pipe must keep reading as connected — a false "closed"
+        // A healthy idle pipe must keep reading as connected. A false "closed"
         // here would reconnect a working connection every tick.
         for (var i = 0; i < 5; i++)
         {
@@ -365,7 +365,7 @@ public class DiscordIpcClientTests
 
         var ex = await Assert.ThrowsAsync<DiscordUnavailableException>(() => client.ConnectAsync(ClientId, Timeout));
 
-        // The same words relay.log carries 25 times over.
+        // The same words relay.log contains 25 times over.
         Assert.Equal("Could not find Discord installed and running on this machine.", ex.Message);
         // Absent pipes are skipped rather than each waited on for the connect timeout.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"took {watch.Elapsed}");

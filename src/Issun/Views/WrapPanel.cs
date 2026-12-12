@@ -7,7 +7,7 @@ namespace Issun.Views;
 /// <summary>
 /// WPF's WrapPanel, horizontal only, which WinUI doesn't have: children left
 /// to right, onto the next line when the next one won't fit. For the
-/// now-playing card's source and Discord captions, which sit side by side
+/// now-playing card's source and Discord captions, which are side by side
 /// until a long one pushes the other down.
 /// </summary>
 public sealed partial class WrapPanel : Panel

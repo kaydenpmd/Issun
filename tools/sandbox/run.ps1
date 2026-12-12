@@ -10,7 +10,7 @@
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
 # Containers-DisposableClientVM) and its `wsb` command. A build here gets the
 # commit count as its build number, so it installs itself like a release does,
-# which is why it must never be opened on this PC outside the sandbox: it
+# which is why it must never be opened on this PC outside the sandbox. It
 # would replace the installed Issun. The sandbox has its own network, so
 # Issun there can't touch port 8787 or Discord here.
 #

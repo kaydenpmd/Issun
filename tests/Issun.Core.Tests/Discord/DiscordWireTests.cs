@@ -45,7 +45,7 @@ public class DiscordWireTests
             """{"cmd": "SET_ACTIVITY", "args": {"pid": 4242, "activity": {"type": 0, "status_display_type": 0, "state": "Kendrick Lamar", "details": "i⁠", "instance": true}}, "nonce": "<nonce>"}"""
         },
         {
-            // What relay.py actually sent for that track: LISTENING always, and
+            // What relay.py sent for that track: LISTENING always, and
             // here STATUS_LINE=name.
             "relay_short_title", new DiscordActivity { Details = "i⁠", State = "Kendrick Lamar", Type = 2, StatusDisplayType = 0 },
             """{"cmd": "SET_ACTIVITY", "args": {"pid": 4242, "activity": {"type": 2, "status_display_type": 0, "state": "Kendrick Lamar", "details": "i⁠", "instance": true}}, "nonce": "<nonce>"}"""
@@ -65,12 +65,12 @@ public class DiscordWireTests
             """{"cmd": "SET_ACTIVITY", "args": {"pid": 4242, "activity": {"type": 0, "status_display_type": 0, "state": "cd", "details": "ab", "timestamps": {"start": 1750000000}, "instance": true}}, "nonce": "<nonce>"}"""
         },
         {
-            // A cover link with no cover: the assets object carries just the URL.
+            // A cover link with no cover: the assets object has just the URL.
             "no_art_urls", new DiscordActivity { Details = "ab", State = "cd", DetailsUrl = "https://x/s", LargeUrl = "https://x/a" },
             """{"cmd": "SET_ACTIVITY", "args": {"pid": 4242, "activity": {"type": 0, "status_display_type": 0, "state": "cd", "details": "ab", "details_url": "https://x/s", "assets": {"large_url": "https://x/a"}, "instance": true}}, "nonce": "<nonce>"}"""
         },
         {
-            // The source's activity_name, as Ammy sends it (14 Nov 2026):
+            // The source's activity_name, as Ammy sends it (Nov 14, 2026):
             // pypresence 4.6.2's own name= keyword, after details_url.
             "named", new DiscordActivity { Details = "Not Like Us", State = "Kendrick Lamar", Type = 2, StatusDisplayType = 1, DetailsUrl = "https://x/s", Name = "Apple Music", Start = 1750000000 },
             """{"cmd": "SET_ACTIVITY", "args": {"pid": 4242, "activity": {"type": 2, "status_display_type": 1, "state": "Kendrick Lamar", "details": "Not Like Us", "details_url": "https://x/s", "name": "Apple Music", "timestamps": {"start": 1750000000}, "instance": true}}, "nonce": "<nonce>"}"""
@@ -107,7 +107,7 @@ public class DiscordWireTests
         Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(frame));
         Assert.Equal(frame.Length - 8, BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(4)));
 
-        // json.dumps' ensure_ascii: the padding and the Ø travel escaped, so
+        // json.dumps' ensure_ascii: the padding and the Ø are sent escaped, so
         // the length pypresence wrote (characters) was also the byte count.
         var json = frame.AsSpan(8);
         Assert.True(json.ToArray().All(b => b < 0x80));

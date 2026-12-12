@@ -24,9 +24,9 @@ public static class Images
     /// <summary>
     /// A JPEG, PNG or BMP, shrunk to fit a <paramref name="box"/> pixels
     /// square, its longer side the box's, the other in proportion (a cover is
-    /// fitted, never cropped: the owner, 14 Nov 2026), with WIC's Fant
-    /// interpolation, an area average:
-    /// what Quick Settings' media card does with a cover (measured 14 Nov
+    /// fitted, never cropped: the owner, Nov 14, 2026), with WIC's Fant
+    /// interpolation, an area average,
+    /// as Quick Settings' media card does with a cover (measured Nov 14
     /// 2026 against the exact thumbnail Spotify gave Windows; the box filter
     /// fit at 1.4 of 255, GPU bilinear at 8.6, design library
     /// microsoft\windows11-media-controls). BitmapImage's DecodePixelWidth,

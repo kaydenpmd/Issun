@@ -2,13 +2,13 @@ namespace Issun.Core.Discord;
 
 /// <summary>
 /// Lets a line through when it says something new, and otherwise at most once
-/// per interval — with a count of how many identical ones were held back, so a
+/// per interval, with a count of how many identical ones were held back, so a
 /// quiet log still shows the loop is alive and still failing.
 ///
 /// relay.py logged "Discord not reachable" every 10 s for as long as Discord
-/// was closed: a whole night of identical lines burying the few that mattered.
-/// Silence is not the fix either — an unexplained silence is this project's
-/// recurring bug — so the first occurrence and every change are always written.
+/// was closed: a whole night of identical lines hiding the few that mattered.
+/// Silence is not the fix either. An unexplained silence is this project's
+/// recurring bug, so the first occurrence and every change are always written.
 ///
 /// Not thread-safe; each instance belongs to one loop.
 /// </summary>

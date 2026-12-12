@@ -106,7 +106,7 @@ internal static class TailscaleFixtures
         }
         """;
 
-    /// <summary>Nothing served or funnelled.</summary>
+    /// <summary>Nothing served or funneled.</summary>
     public const string FunnelOff = "{}\n";
 
     public static readonly string FunnelToLoopbackIp = FunnelToIssun
@@ -151,7 +151,7 @@ internal static class TailscaleFixtures
         }
         """;
 
-    /// <summary>`tailscale funnel 8787` typed in a terminal without --bg: lives in Foreground, keyed by session.</summary>
+    /// <summary>`tailscale funnel 8787` typed in a terminal without --bg: is in Foreground, keyed by session.</summary>
     public const string FunnelForeground = """
         {
           "Foreground": {
@@ -170,7 +170,7 @@ internal static class TailscaleFixtures
 
     /// <summary>
     /// What `tailscale funnel --bg` prints when the tailnet hasn't allowed Funnel
-    /// yet, before it sits waiting for the link to be opened. The node ID is a
+    /// yet, before it waits for the link to be opened. The node ID is a
     /// placeholder.
     /// </summary>
     public const string FunnelNeedsEnabling =

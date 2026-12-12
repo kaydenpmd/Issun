@@ -20,7 +20,7 @@ public static class IssunInfo
 
     public static string Commit { get; } = Metadata("IssunCommit") ?? "local";
 
-    /// <summary>"0.1.0 (12)", or "0.1.0 (dev)" — the same shape as Ammy's Version row, "1.0 (80)".</summary>
+    /// <summary>"0.1.0 (12)", or "0.1.0 (dev)", the same shape as Ammy's Version row, "1.0 (80)".</summary>
     public static string Display => Build > 0 ? $"{Version} ({Build})" : $"{Version} (dev)";
 
     /// <summary>

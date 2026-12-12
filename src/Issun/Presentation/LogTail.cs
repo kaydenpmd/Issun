@@ -17,9 +17,10 @@ public sealed class LogTail
 {
     public const int Capacity = 300;
 
-    // Trimming is batched. Removing one line from the front means rewriting the
-    // whole text box, so it happens once per this many lines rather than on
-    // every line past the capacity.
+    // Trimming is batched. Taking lines off the front moves the text under a
+    // reader who has scrolled up, so it happens once in this many lines rather
+    // than at every line past the capacity. Tuner's MainViewModel.LogSlack
+    // does the same.
     private const int TrimSlack = 60;
 
     private readonly Queue<string> _lines = new();

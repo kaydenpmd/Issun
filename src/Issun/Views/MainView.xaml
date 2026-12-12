@@ -11,7 +11,7 @@
          status, pairing, settings, then the two collapsed sections.
          Everything scrolls; the window never needs to be taller than the
          screen. Carried over from the WPF build word for word and row for
-         row, with the page's name added on 28 Nov 2026. -->
+         row, with the page's name added on Nov 28, 2026. -->
     <ScrollViewer x:Name="Scroller"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
@@ -21,20 +21,20 @@
              design-research\microsoft\windows11-settings-content-width). No
              theme resource gives a page's width, so it is typed. It was 820,
              from Issun's first window, with no source. -->
-        <!-- The Grid is only there to centre the column. Placed straight in
-             the ScrollViewer, a column limited to MaxWidth was centred by its
+        <!-- The Grid is only there to center the column. Placed straight in
+             the ScrollViewer, a column limited to MaxWidth was centered by its
              content's natural width rather than the 1000 it's drawn at, so
-             in a wide window it was right of centre, the more so the narrower
-             its content (the owner, 14 Nov 2026: "menu is off-center"; 665
+             in a wide window it was right of center, the more so the narrower
+             its content (the owner, Nov 14, 2026: "menu is off-center"; 665
              epx left and 257 right, maximized at 1920). Measured in a layout
              dump at 1908 wide: 551.5 from the left without the Grid, 454 with
-             it, which is centred. -->
+             it, which is centered. -->
         <Grid>
         <StackPanel Margin="24,13,24,24" MaxWidth="1000">
 
             <!-- ───────────── The page's name ───────────── -->
             <!-- Windows Settings' pages open with their name in Title style
-                 (the look audit's M1, 27 Nov 2026). Measured on 24H2 build
+                 (the look audit's M1, Nov 27, 2026). Measured on 24H2 build
                  26100.9457 in Windows Sandbox, in a window as narrow as this
                  one: the title's text box starts 44 epx below the window's
                  top edge at 100% (Date & time) and at 150% (Sound, About,
@@ -58,9 +58,9 @@
             <TextBlock Text="Now playing" Style="{StaticResource SectionHeader}" Margin="2,0,0,8" />
             <!-- Laid out as Windows' own media card in Quick Settings, without
                  its app-name row above and its playback buttons below (26H2
-                 build 26300.9457, measured 12 Nov 2026 at 150%;
+                 build 26300.9457, measured Nov 12, 2026, at 150%;
                  design-research\microsoft\windows11-media-controls): title and
-                 artist on the left, centred against the cover on the right.
+                 artist on the left, centered against the cover on the right.
                  Padding 24: that card puts its title and its cover about 24 to
                  25 effective pixels inside its edges, and the same 24 goes
                  above and below here, where its other rows were. No theme
@@ -75,42 +75,42 @@
                     <!-- Cover, or a placeholder when there is none. An
                          ImageBrush rather than an Image so the corners clip.
 
-                         The hairline is the owner's policy for pictures (13 Nov
+                         The hairline is the owner's policy for pictures (Nov 13,
                          2026), not Windows'. Quick Settings' media card draws
                          none. Width: one physical pixel at any scale, as Apple
                          Music for Windows draws its covers' (measured at 150%,
                          where 1 epx would be 1.5 px and WinUI drew 2).
-                         Colour: the theme's ControlStrokeColorDefault, the
+                         Color: the theme's ControlStrokeColorDefault, the
                          stroke an unfocused combo box and a pressed button
                          use. Corners:
                          ControlCornerRadius, 4, which Microsoft Learn's
                          "Geometry" page gives to in-page elements. It is drawn
                          over the art, as Apple Music draws its own, so a cover
-                         the same colour as the card still has an edge.
+                         the same color as the card still has an edge.
 
                          58 by 58: Windows' own media card in Quick Settings,
-                         measured 12 Nov 2026 on 26H2 build 26300.9457 at 150%,
+                         measured Nov 12, 2026, on 26H2 build 26300.9457 at 150%,
                          draws its cover 87 px square, 58 effective pixels. No
                          theme resource gives that size, so it is typed here
                          (design-research\microsoft\windows11-media-controls). -->
                     <Grid Grid.Column="1" Width="58" Height="58" VerticalAlignment="Center">
                         <!-- No cover: an empty square, as Ammy's (and Control Center's)
-                             is, no symbol (the owner, 13 Nov 2026). Its fill is the one
+                             is, no symbol (the owner, Nov 13, 2026). Its fill is the one
                              WinUI gives its own empty picture, PersonPicture's
                              ControlAltFillColorQuarternary (generic.xaml, WinAppSDK
                              2.6.5), which shows on the card in both themes: #18000000 in
                              light and #12FFFFFF in dark, on the card's #B3FFFFFF and
                              #0DFFFFFF. It was SubtleFillColorSecondary, a hover fill, and
-                             ControlFillColorDefault is the card's own colour in light.
+                             ControlFillColorDefault is the card's own color in light.
                              No hairline on it. PersonPicture has one, but the owner
-                             asked for none (13 Nov 2026), as Ammy's square has none;
+                             asked for none (Nov 13, 2026), as Ammy's square has none;
                              the hairline below edges covers only. -->
                         <Border CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource ControlAltFillColorQuarternaryBrush}"
                                 Visibility="{x:Bind v:Bind.Hidden(ViewModel.HasCover)}" />
                         <!-- The cover, fitted, not cropped: one that isn't square
-                             shows all of itself, centred in the square, rounded and
+                             shows all of itself, centered in the square, rounded and
                              stroked at its own edges, with nothing behind it, as
-                             Ammy and the iOS Lock Screen draw it (the owner, 14 Nov
+                             Ammy and the iOS Lock Screen draw it (the owner, Nov 14,
                              2026: "i will not publish something that crops album
                              art"). Windows' Quick Settings crops; this departs from
                              it on purpose. Its size is its decoded pixels at the
@@ -135,7 +135,7 @@
 
                     <!-- The media card's two text styles: the title in Body
                          Strong (14 semibold) over the artist in Caption (12),
-                         both in the primary text colour, with nothing between
+                         both in the primary text color, with nothing between
                          them. Its title measured 10 effective pixels to the
                          cap, its artist 8.7. The 16 before the cover isn't
                          from it. Its title was too short to show the gap. -->
@@ -144,7 +144,7 @@
                         <!-- A track -->
                         <StackPanel Visibility="{x:Bind v:Bind.Visible(ViewModel.HasTrack)}">
                             <!-- One line, cut short with an ellipsis, never a second line
-                                 (the owner, 14 Nov 2026: "truncate text instead of adding
+                                 (the owner, Nov 14, 2026: "truncate text instead of adding
                                  more lines"; it was two lines at most). The full title is
                                  the tooltip. The explicit badge is beside the title
                                  rather than in it, so a long title's ellipsis comes before
@@ -158,7 +158,7 @@
                                  The badge is Apple's: SF Pro's 🅴 (U+1F174), which is
                                  the SF Symbol e.square.fill at small scale. SF Pro
                                  can't ship here, and Segoe UI Symbol's 🅴, typed until
-                                 13 Nov 2026, is a different design the owner turned
+                                 Nov 13, 2026, is a different design the owner turned
                                  down ("this explicit symbol looks like shit"), so it
                                  is drawn from SF Pro's proportions, measured from the
                                  rasterised glyph (design-research\apple\
@@ -171,7 +171,7 @@
                                  Strong is Segoe UI Variable at 14, whose cap height is
                                  1434/2048 of that. No theme resource gives a cap
                                  height. Preceded by a space, as the Lock Screen
-                                 appends " %@"; in the title's colour, as there. -->
+                                 appends " %@"; in the title's color, as there. -->
                             <Grid HorizontalAlignment="Left" ToolTipService.ToolTip="{x:Bind ViewModel.Title}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -213,10 +213,10 @@
             <!-- ───────────── Status ───────────── -->
             <TextBlock Text="Status" Style="{StaticResource SectionHeader}" />
 
-            <!-- No coloured dot beside the status rows since 16 Nov 2026 (the
+            <!-- No colored dot beside the status rows since Nov 16, 2026 (the
                  owner: "remove the colored dots gimmick from everywhere in the
                  app"): each row is its name and what's true now, in words,
-                 a SettingsCard's header and description since 28 Nov 2026. -->
+                 a SettingsCard's header and description since Nov 28, 2026. -->
             <tk:SettingsCard Header="Source" Description="{x:Bind ViewModel.PhoneStatus.Text}" Style="{StaticResource Row}" />
             <tk:SettingsCard Header="Discord" Description="{x:Bind ViewModel.DiscordStatus.Text}" Style="{StaticResource Row}" />
             <tk:SettingsCard Header="Receiver" Description="{x:Bind ViewModel.ReceiverStatus.Text}" Style="{StaticResource Row}" />
@@ -226,7 +226,7 @@
                  can run to a whole command line, and the buttons sit under
                  them at the card's right, where Issun's other cards, Windows
                  Settings and PowerToys have theirs. They were at the left
-                 under the words (the look audit's M4, 27 Nov 2026). Working…
+                 under the words (the look audit's M4, Nov 27, 2026). Working…
                  goes before them, as PowerToys puts a status before its
                  button. -->
             <tk:SettingsCard Header="Tailscale" Style="{StaticResource Row}" ContentAlignment="Vertical">
@@ -268,7 +268,7 @@
             <TextBlock Text="Settings" Style="{StaticResource SectionHeader}" />
 
             <!-- The whole card is the button, as Windows 11 Settings' cards
-                 that open a page are. The owner's words and layout, 12 Nov 2026.
+                 that open a page are. The owner's words and layout, Nov 12, 2026.
                  Setup opens in a window of its own, so not the chevron (Settings'
                  sign for a page in the same window) but the sign Settings puts on
                  a card that opens another window, as on Sound's "More sound
@@ -281,15 +281,15 @@
             </tk:SettingsCard>
 
             <!-- Check boxes, not Windows' toggle switch, because these two
-                 wait for Apply (the owner, 12 Nov 2026), and Microsoft keeps
+                 wait for Apply (the owner, Nov 12, 2026), and Microsoft keeps
                  check boxes for settings that take an extra step to apply
                  (Toggle switches, Microsoft Learn, ms.date 2025-02-26). So each
                  sits where the Community Toolkit puts a check box on a card,
                  at the card's left with the setting's name as its label, and
                  a description under the label in Caption and the secondary
-                 text colour, as PowerToys' CheckBoxWithDescriptionControl
+                 text color, as PowerToys' CheckBoxWithDescriptionControl
                  draws one. They were bare boxes at the cards' right edge (the
-                 look audit's M3, 27 Nov 2026). -->
+                 look audit's M3, Nov 27, 2026). -->
             <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
                 <CheckBox IsChecked="{x:Bind ViewModel.PublicRead, Mode=TwoWay}" AutomationProperties.Name="Public now playing">
                     <StackPanel>
@@ -299,8 +299,8 @@
                              as Windows marks a warning: "an in-place warning icon
                              and explanatory text" (Microsoft's Win32 guide, Warning
                              messages, ms.date 2020-10-20). The line keeps the
-                             description's style; it turned the caution colour and
-                             semibold (the look audit's M9, 27 Nov 2026). 14 after
+                             description's style; it turned the caution color and
+                             semibold (the look audit's M9, Nov 27, 2026). 14 after
                              the icon, as an error line has. -->
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -327,16 +327,16 @@
             </tk:SettingsCard>
 
             <!-- Above Apply, and applied by it, as the settings above it are
-                 (the owner, 12 Nov 2026). -->
+                 (the owner, Nov 12, 2026). -->
             <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
                 <StackPanel>
                     <CheckBox Content="Start with Windows" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}" />
-                    <!-- No description (the owner, 12 Nov 2026); only an error, when
+                    <!-- No description (the owner, Nov 12, 2026); only an error, when
                          Windows didn't take the change, straight under the check
                          box, as Windows Terminal puts the line that says why its
                          "Launch at login" check box can't change
                          (TerminalSettingsEditor/Launch.xaml, microsoft/terminal
-                         9fd41b2, 16 Oct 2026). -->
+                         9fd41b2, Oct 16, 2026). -->
                     <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" />
                 </StackPanel>
             </tk:SettingsCard>
@@ -357,7 +357,7 @@
 
             <!-- ───────────── Diagnostics ───────────── -->
             <!-- SettingsExpander, as Windows 11 Settings' rows that open (the
-                 owner, 12 Nov 2026), the title alone (its description went the
+                 owner, Nov 12, 2026), the title alone (its description went the
                  same day). What it opens to is one card of free-form content,
                  left-aligned, the toolkit's way of showing it. 28 above, as a
                  section header has (App.xaml's SectionHeader).
@@ -366,10 +366,10 @@
                  Settings has, so the toolkit's item padding
                  (SettingsExpanderItemPadding, 58) puts what it opens to under
                  its title, where Settings has it. Without one the title was at
-                 17 epx and what it opened to at 59 (the look audit's M6, 27
-                 Nov 2026). E9D9, Diagnostic, is the icon Windows Settings gives
+                 17 epx and what it opened to at 59 (the look audit's M6, Nov 27,
+                 2026). E9D9, Diagnostic, is the icon Windows Settings gives
                  its Diagnostics & feedback page and that page's Diagnostic data
-                 expander (24H2 in Windows Sandbox, 28 Nov 2026), and PowerToys
+                 expander (24H2 in Windows Sandbox, Nov 28, 2026), and PowerToys
                  its own Diagnostic data expander (GeneralPage.xaml, main at
                  303f4dd). -->
             <tk:SettingsExpander Header="Diagnostics" IsExpanded="{x:Bind ViewModel.DiagnosticsExpanded, Mode=TwoWay}"
@@ -398,7 +398,7 @@
             <!-- ───────────── Log ───────────── -->
             <!-- E81C, History, the icon Windows Settings gives a record of what
                  happened, as on Troubleshoot's "Recommended troubleshooter
-                 history" card (24H2 in Windows Sandbox, 28 Nov 2026). -->
+                 history" card (24H2 in Windows Sandbox, Nov 28, 2026). -->
             <tk:SettingsExpander Header="Log" IsExpanded="{x:Bind ViewModel.LogExpanded, Mode=TwoWay}"
                                  Margin="0,0,0,4">
                 <tk:SettingsExpander.HeaderIcon>
@@ -428,12 +428,12 @@
                  for app settings recommend (Microsoft Learn, ms.date
                  2026-04-08): one row with the app's name, icon and version.
                  Built as the WinUI Gallery's About row (Pages/SettingsPage.xaml,
-                 microsoft/WinUI-Gallery d6719cc, 18 Feb 2026): the name as the
+                 microsoft/WinUI-Gallery d6719cc, Feb 18, 2026): the name as the
                  header, the app's icon as the header icon, and the version at
-                 the right in the secondary text colour, selectable. A card,
+                 the right in the secondary text color, selectable. A card,
                  not the Gallery's expander, as Issun has nothing to put in one.
-                 It was a centred grey line under Log (the look audit's M7, 27
-                 Nov 2026). -->
+                 It was a centered gray line under Log (the look audit's M7, Nov 27,
+                 2026). -->
             <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
             <tk:SettingsCard Header="Issun" Style="{StaticResource Row}">
                 <tk:SettingsCard.HeaderIcon>

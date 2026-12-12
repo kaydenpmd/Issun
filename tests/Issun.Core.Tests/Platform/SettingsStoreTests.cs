@@ -176,7 +176,7 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(["first bad", "second bad"], contents);
     }
 
-    // ─── A value of the wrong type (the 23 Sept 2026 review's "type slip") ───
+    // ─── A value of the wrong type (the Sept 23, 2026, review's "type slip") ───
 
     private const string PairedKey = "abcdefghijklmnopqrstuvwxyz012345";
 
@@ -244,7 +244,7 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(expected, store.Current);
         Assert.False(store.CreatedOnThisRun);
 
-        // Nothing moved aside or rewritten: the file is the person's to correct.
+        // Nothing moved aside or rewritten. The file is the person's to correct.
         Assert.Empty(Directory.GetFiles(_dir.Path, "settings.json.bad-*"));
         Assert.Equal(contents, File.ReadAllText(SettingsPath));
 

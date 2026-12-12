@@ -8,7 +8,7 @@ namespace Issun.Core.Tests.Presence;
 // Committed as data so the tests need no Python. To regenerate, run
 // generate_parity.py, beside this file, against the relay.py to match.
 //
-// Each build step carries the phone's JSON body (parsed here with
+// Each build step has the phone's JSON body (parsed here with
 // NowPlayingPush.Parse, exactly as a real push would be), the observed_at the
 // worker passed, the ArtworkResult and CatalogLinks Issun's resolver would hand
 // the builder for that relay.py artwork chain, the activity relay.py built, and

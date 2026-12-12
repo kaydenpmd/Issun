@@ -12,20 +12,20 @@ namespace Issun.Presentation;
 
 /// <summary>
 /// What every Issun window gets: the icon, Mica, a size in view pixels with a
-/// minimum, centred on its screen, and shrunk to fit a screen too small for it.
+/// minimum, centered on its screen, and shrunk to fit a screen too small for it.
 ///
 /// The sizes are the window's inside, the client area the content gets, and
 /// Windows adds its own title bar and borders around it at whatever size they
-/// have at that scale, read from the window. Until 27 Nov 2026 they were the
+/// have at that scale, read from the window. Until Nov 27, 2026, they were the
 /// outside, frame included, so each window's content got about 15 by 38 view
 /// pixels less than its numbers, and the renders (Screenshot) were 15 wider
 /// than the real window.
 ///
 /// The shrinking is from the WPF build. The main window asks for 820 tall,
 /// and on a screen with less room than that (a 1366 x 768 laptop has about
-/// 728 above the taskbar) it was centred anyway, so its title bar was above
+/// 728 above the taskbar) it was centered anyway, so its title bar was above
 /// the top edge where it couldn't be dragged. Seen in Windows Sandbox on
-/// 12 Nov 2026, 820 tall in a 775 work area, top at -23.
+/// Nov 12, 2026, 820 tall in a 775 work area, top at -23.
 /// </summary>
 public static class WindowFit
 {
@@ -81,16 +81,16 @@ public static class WindowFit
             presenter.PreferredMinimumHeight = (int)Math.Round(minHeight * scale) + frameHeight;
         }
         int w = (int)Math.Round(width * scale) + frameWidth, h = (int)Math.Round(height * scale) + frameHeight;
-        // Centred on the screen, as WPF's CenterScreen put it.
+        // Centered on the screen, as WPF's CenterScreen put it.
         appWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
         Log.Write($"[ui] {name} window: {width:0}x{height:0} epx inside, at least {minWidth:0}x{minHeight:0} epx, and {w}x{h} px with Windows' {frameWidth}x{frameHeight} px frame at {dpi} dpi");
     }
 
-    /// <summary>Visible and not minimised: when the clock-driven text is worth ticking.</summary>
+    /// <summary>Visible and not minimized: when the clock-driven text is worth ticking.</summary>
     public static bool IsShowing(Window window) =>
         window.AppWindow.IsVisible && window.AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
-    /// <summary>Brings a window forward, restoring it if minimised.</summary>
+    /// <summary>Brings a window forward, restoring it if minimized.</summary>
     public static void Bring(Window window)
     {
         if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)

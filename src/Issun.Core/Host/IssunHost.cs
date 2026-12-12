@@ -26,13 +26,13 @@ public sealed class IssunHost : IIssunHost
 
     /// <summary>
     /// How soon to look again while Tailscale is installed but not connected.
-    /// At sign-in Issun can start minutes before Tailscale does: on 24 Sept
-    /// 2026 it probed at 03:13:45 and saw NoState, Tailscale connected at
+    /// At sign-in Issun can start minutes before Tailscale does: on Sept 24,
+    /// 2026, it probed at 03:13:45 and saw NoState, Tailscale connected at
     /// 03:18:26, and the window went on saying it wasn't connected until the
     /// owner pressed Refresh, with the next scheduled look still three minutes
     /// off. A probe of a Tailscale that isn't running is one
     /// <c>tailscale status --json</c>, and TailscaleCli logs only what changed,
-    /// so looking often costs little and says nothing until there's news.
+    /// so looking often costs little and logs nothing until something changes.
     /// </summary>
     internal static readonly TimeSpan TailscaleWaitingInterval = TimeSpan.FromSeconds(15);
 
@@ -47,7 +47,7 @@ public sealed class IssunHost : IIssunHost
         status is { Installed: true, Running: false } ? TailscaleWaitingInterval : TailscaleInterval;
 
     /// <summary>
-    /// Nudges the window even when nothing arrives, so "quiet since" and the
+    /// Refreshes the window even when nothing arrives, so "quiet since" and the
     /// idle timeout show up without waiting for an event that a silent phone
     /// will never send.
     /// </summary>
@@ -148,7 +148,7 @@ public sealed class IssunHost : IIssunHost
         if (_cts is not null)
             throw new InvalidOperationException("Already started.");
 
-        // The equivalent of relay.py's "[init] relay <version>": the first line
+        // The equivalent of relay.py's "[init] relay <version>". The first line
         // of every run says which build wrote the lines after it.
         Log.Write($"[init] issun {IssunInfo.Display} ({IssunInfo.Commit})");
         Log.Write($"[init] data in {Paths.DataDir}, settings in {Paths.ConfigDir}");
@@ -371,8 +371,8 @@ public sealed class IssunHost : IIssunHost
 
     /// <summary>
     /// The check-in history used to be ammy-uptime.log. Move it to its new name
-    /// once, before anything appends, so the history carries on in one file.
-    /// Only when the new file doesn't exist yet: never overwrite history.
+    /// once, before anything appends, so the history continues in one file.
+    /// Only when the new file doesn't exist yet, so it never overwrites history.
     /// </summary>
     private static void MoveLegacyUptimeLog()
     {
@@ -393,9 +393,9 @@ public sealed class IssunHost : IIssunHost
 
     /// <summary>
     /// Settings the window no longer offers, pinned to the owner's choice
-    /// (23 Sept 2026): Discord's member list shows the artist, the card has no
+    /// (Sept 23, 2026): Discord's member list shows the artist, the card has no
     /// album line, and cover matching uses relay.py's default floor. Applied
-    /// wherever settings enter the running app — load and Apply — so a
+    /// wherever settings enter the running app, at load and at Apply, so a
     /// hand-edited or relay-era settings.json can't turn them back on where
     /// nobody can see it.
     /// </summary>
@@ -426,7 +426,7 @@ public sealed class IssunHost : IIssunHost
     }
 
     /// <summary>
-    /// Lets the window hear about a push the moment it lands, rather than on the
+    /// Tells the window about a push as soon as it arrives, rather than at the
     /// next heartbeat. The processor itself has no event; this wraps it.
     /// </summary>
     private sealed class NotifyingCheckins(ICheckinProcessor inner, Action changed) : ICheckinProcessor

@@ -30,7 +30,7 @@ public sealed partial class PairingCards : UserControl
         ViewModel = viewModel;
         InitializeComponent();
 
-        // The QR code, blurred on the compositor (the owner, 13 Nov 2026: "do
+        // The QR code, blurred on the compositor (the owner, Nov 13, 2026: "do
         // a fancy blur/unblur animation none of that fake cross fade shit
         // either"): Win2D's GaussianBlurEffect over the sharp code, its
         // BlurAmount (a standard deviation in DIPs, as CSS blur's length is)

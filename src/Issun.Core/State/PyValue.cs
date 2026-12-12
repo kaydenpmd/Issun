@@ -9,8 +9,8 @@ namespace Issun.Core.State;
 internal enum PyKind { None, Bool, Int, Float, Str, List, Dict }
 
 /// <summary>
-/// A JSON value as relay.py held it after <c>json.loads</c> — None, bool, int,
-/// float, str, list or dict — with Python's meaning for the few operations
+/// A JSON value as relay.py stored it after <c>json.loads</c>, one of None, bool, int,
+/// float, str, list or dict, with Python's meaning for the few operations
 /// relay.py applied to the phone's diag block: truthiness, <c>==</c>,
 /// <c>str()</c> and <c>repr()</c>.
 ///
@@ -18,7 +18,7 @@ internal enum PyKind { None, Bool, Int, Float, Str, List, Dict }
 /// <c>!r</c>, so relay.log says <c>thermal 'nominal' -&gt; 'fair'</c> and
 /// <c>low_power False -&gt; True</c>, and months of that history only stay
 /// greppable if Issun spells values the way Python did. It also keeps the type
-/// distinctions relay.py's checks rest on: JSON <c>3</c> is an int and
+/// distinctions relay.py's checks depend on: JSON <c>3</c> is an int and
 /// <c>3.0</c> is a float, and only the first is an uptime or a counter.
 ///
 /// Immutable, so a stored snapshot can be read from any thread.
@@ -113,7 +113,7 @@ internal sealed class PyValue
                 {
                     // A lone surrogate written as an escape ("\ud800"): legal
                     // JSON, kept by json.loads, but System.Text.Json refuses to
-                    // produce a string holding one. Decoding the literal by hand
+                    // produce a string containing one. Decoding the literal by hand
                     // keeps a malformed diag from throwing out of a check-in.
                     var raw = value.TryGetValue<JsonElement>(out var element) ? element.GetRawText() : value.ToJsonString();
                     return Str(UnescapeJsonString(raw));
@@ -167,7 +167,7 @@ internal sealed class PyValue
     {
         // A node parsed from text wraps a JsonElement, and the text is what
         // json.loads saw. A node built in code wraps the CLR value itself, and
-        // its type is the only honest answer: serialising a double 5.0 writes
+        // its type is the only reliable answer, because serializing a double 5.0 writes
         // "5", which would read back as an int.
         value.TryGetValue<object>(out var boxed);
         switch (boxed)
@@ -208,7 +208,7 @@ internal sealed class PyValue
 
     /// <summary>
     /// Python's <c>a == b</c>. Numbers compare by value across bool, int and
-    /// float — <c>True == 1 == 1.0</c> — which is why a flag moving from
+    /// float, so <c>True == 1 == 1.0</c>, which is why a flag moving from
     /// <c>True</c> to <c>1</c> was never logged as a change, and still isn't.
     /// </summary>
     public static bool Equal(PyValue a, PyValue b)
@@ -260,8 +260,8 @@ internal sealed class PyValue
     }
 
     /// <summary>
-    /// Python's <c>repr(float)</c>: the shortest digits that round-trip — the
-    /// same digits .NET's "R" picks — laid out Python's way. Fixed notation
+    /// Python's <c>repr(float)</c>: the shortest digits that round-trip, the
+    /// same digits .NET's "R" picks, laid out Python's way. Fixed notation
     /// from 1e-4 up to 1e16, exponent outside it with at least two exponent
     /// digits ("1e-05", "1e+16"), and ".0" on anything integral in fixed notation.
     /// </summary>
@@ -288,7 +288,7 @@ internal sealed class PyValue
             text = text[..e];
         }
 
-        // Normalise to digits "d1d2d3..." with the decimal point after `point` of them.
+        // Normalize to digits "d1d2d3..." with the decimal point after `point` of them.
         var dot = text.IndexOf('.');
         var digits = dot < 0 ? text : text.Remove(dot, 1);
         var point = (dot < 0 ? text.Length : dot) + exponent;
@@ -320,7 +320,7 @@ internal sealed class PyValue
     /// quote and no double one; backslash escapes for the quote, backslash,
     /// \t \n \r; \xhh for other control characters and for non-printable
     /// characters up to U+00FF; \uhhhh and \Uhhhhhhhh above that. Printable
-    /// non-ASCII text is left as it is. Lone surrogates, which JSON can carry
+    /// non-ASCII text is left as it is. Lone surrogates, which JSON can contain
     /// and Python keeps, are escaped rather than mangled.
     /// </summary>
     internal static string StrRepr(string s)
@@ -381,7 +381,7 @@ internal sealed class PyValue
 /// <summary>
 /// A JSON object as a Python dict: insertion-ordered, with <c>d.get()</c>
 /// semantics. <see cref="TryGet"/> distinguishes an absent key from one present
-/// with a JSON null, which relay.py's <c>d.get(key, '?')</c> did — absent reads
+/// with a JSON null, which relay.py's <c>d.get(key, '?')</c> did. Absent reads
 /// "?", null reads "None".
 /// </summary>
 internal sealed class PyDict

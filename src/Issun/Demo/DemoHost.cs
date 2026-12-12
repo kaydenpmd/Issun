@@ -20,7 +20,7 @@ namespace Issun.Demo;
 /// says it is a demo.
 ///
 /// Changed is raised from a timer thread, as the real host raises it from
-/// Kestrel's and the presence worker's, so the window's marshalling onto the
+/// Kestrel's and the presence worker's, so the window's marshaling onto the
 /// dispatcher is exercised by the demo too.
 /// </summary>
 public sealed class DemoHost : IIssunHost

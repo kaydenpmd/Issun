@@ -6,7 +6,7 @@ artwork tests, computed by relay.py itself.
 
 Run it from a scratch folder, not from here: importing relay.py creates
 ./art_cache in the current directory. relay.py is gone from the Ammy repo (the
-owner retired it on 25 Sept 2026), so with no path given this takes it from git
+owner retired it on Sept 25, 2026), so with no path given this takes it from git
 history, at the last commit that changed it (RELAY_COMMIT below). The test project does not depend on
 Python; this only exists so the committed numbers can be regenerated and checked.
 

@@ -39,7 +39,7 @@ namespace Issun.Core.Platform;
 /// Local builds (build 0, "dev") never point the entry at themselves, neither
 /// by <see cref="Enable"/> nor by <see cref="RepairIfMoved"/>. They run out of
 /// a bin folder, and the entry belongs to the installed copy. The same rule as
-/// the Start menu entry and the self-install. Until 16 Nov 2026 any local run
+/// the Start menu entry and the self-install. Until Nov 16, 2026, any local run
 /// outside the demo, with no Issun already running, repointed the owner's entry
 /// at the bin folder on start.
 /// </summary>

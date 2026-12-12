@@ -12,7 +12,7 @@ relay.py imports it.
 relay.py creates its art cache and uptime log relative to the working
 directory when imported, so this runs from a throwaway temp folder.
 
-relay.py is gone from the Ammy repo (the owner retired it on 25 Sept 2026), so
+relay.py is gone from the Ammy repo (the owner retired it on Sept 25, 2026), so
 with no path given this takes it from git history, at the last commit that
 changed it (RELAY_COMMIT below), and writes it into the temp folder.
 """
@@ -93,7 +93,7 @@ def run_scenario(name, steps, status_line="state", show_album=False):
     relay.playhead = relay.Playhead()
     relay._padded_seen.clear()
     relay._unresolved_seen.clear()
-    # relay.py normalised STATUS_LINE once, at import: .strip().lower().
+    # relay.py normalized STATUS_LINE once, at import: .strip().lower().
     relay.STATUS_LINE = status_line.strip().lower()
     relay.SHOW_ALBUM = show_album
 
@@ -182,7 +182,7 @@ scenarios = []
 
 # 1. The regression: thirty builds against one frozen reading, one padded line.
 steps = [{"track": KENDRICK, "observed_at": T0, "art": KENDRICK_ART, "links": KENDRICK_LINKS}] * 30
-# Next heartbeat: 30.2s of wall time, 30.0s of playback -> drift -0.2, ignored.
+# Next heartbeat: 30.2s of wall time and 30.0s of playback give a drift of -0.2, ignored.
 steps.append({"track": dict(KENDRICK, elapsed=42.0), "observed_at": T0 + 30.2,
               "art": KENDRICK_ART, "links": KENDRICK_LINKS})
 scenarios.append(run_scenario("kendrick_i_frozen_reading", steps))
@@ -218,7 +218,7 @@ scenarios.append(run_scenario("playhead_sequence", [
     {"track": pt("Song A", 5.9), "observed_at": B + 5.99},
     # Steady state: a stale read (song looks earlier) is ignored.
     {"track": pt("Song A", 30.0), "observed_at": B + 32.0},
-    # A fresher read, song 0.7s further along -> corrected forward.
+    # A fresher read, song 0.7s further along, gives a forward correction.
     {"track": pt("Song A", 63.11), "observed_at": B + 62.5},
     # About 0.5s forward: the threshold is strict.
     {"track": pt("Song A", 93.11 + 0.5), "observed_at": B + 92.5},
@@ -272,7 +272,7 @@ scenarios.append(run_scenario("art_and_links_show_album", [
      "art": {"via": "search", "url": "https://img/3.jpg", "matched": "Fuzzy Album"}},
     {"track": dict(base, title="No album", album=""), "observed_at": T0,
      "art": {"via": "search", "url": "https://img/4.jpg", "matched": ""}},
-    # Links without art: text links stay, the cover link has nothing to sit on.
+    # Links without art: text links stay, the cover link has no cover to open from.
     {"track": dict(base, store_id="222", title="Links no art"), "observed_at": T0, "links": KENDRICK_LINKS},
 ], show_album=True))
 
@@ -397,7 +397,7 @@ HEADER = '''namespace Issun.Core.Tests.Presence;
 // Committed as data so the tests need no Python. To regenerate, run
 // generate_parity.py, beside this file, against the relay.py to match.
 //
-// Each build step carries the phone's JSON body (parsed here with
+// Each build step has the phone's JSON body (parsed here with
 // NowPlayingPush.Parse, exactly as a real push would be), the observed_at the
 // worker passed, the ArtworkResult and CatalogLinks Issun's resolver would hand
 // the builder for that relay.py artwork chain, the activity relay.py built, and

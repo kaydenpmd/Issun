@@ -4,13 +4,13 @@ namespace Issun.Core.Presence;
 /// Makes a link fit Discord's 256-character limit without breaking it.
 ///
 /// relay.py clipped every link at 256 characters, and so did Issun until
-/// 23 Sept 2026. A clipped URL isn't a shorter link, it's a broken one. Real
+/// Sept 23, 2026. A clipped URL isn't a shorter link, it's a broken one. Real
 /// Apple Music links run past 256 when the album or song has a long name, and
 /// cutting them off leaves a path that 404s, worse than no link at all.
 ///
 /// Apple Music URLs include the name only as decoration. The one that matters is
 /// the numeric ID after it, and dropping the name segment opens the same page
-/// (checked 23 Sept 2026: /us/album/eat-you-up/6778183551?i=6778183557 and
+/// (checked Sept 23, 2026: /us/album/eat-you-up/6778183551?i=6778183557 and
 /// /us/album/6778183551?i=6778183557 are the same song page, while the clipped
 /// form 404s). So a link that's too long loses its name segment first, and is
 /// dropped only if it still doesn't fit.

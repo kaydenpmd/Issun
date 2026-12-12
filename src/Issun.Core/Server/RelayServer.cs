@@ -23,11 +23,11 @@ namespace Issun.Core.Server;
 /// <code>
 /// POST /now-playing   the phone writing            key
 /// GET  /now-playing   anything else reading        key, unless PublicRead
-/// GET  /health        exactly "ok"                 open — Shortcuts test for that string
+/// GET  /health        exactly "ok"                 open. Shortcuts test for that string
 /// GET  /version       IssunInfo.Wire               open
 /// GET  /diag          the phone's last self-report key
 /// GET  /status        alive / stale, for Shortcuts key
-/// GET  /art/&lt;hash&gt;.jpg  phone-uploaded covers        open — Discord's CDN can't send the key
+/// GET  /art/&lt;hash&gt;.jpg  phone-uploaded covers        open, because Discord's CDN can't send the key
 /// </code>
 /// Same path, opposite directions, for /now-playing.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class RelayServer : IRelayServer
     /// <summary>
     /// Stamped on every response so the phone can tell an answer from Issun
     /// apart from an answer from something in front of it. Status codes alone
-    /// can't: Tailscale Funnel returns its own 404 when the hostname resolves
+    /// can't. Tailscale Funnel returns its own 404 when the hostname resolves
     /// but nothing is served on the port, which is the same 404 Issun sends for
     /// a wrong path. Ammy's PushOutcome reads the header's presence to say
     /// "Wrong Path" rather than "Nothing at That Address".
@@ -56,7 +56,7 @@ public sealed class RelayServer : IRelayServer
     private readonly IClock _clock;
     private readonly RefusalLog _refusals;
 
-    // Start and stop are serialised; requests never take this.
+    // Start and stop are serialized; requests never take this.
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _app;
     private ServerStatus _status;
@@ -84,9 +84,9 @@ public sealed class RelayServer : IRelayServer
     /// <summary>
     /// Binds 127.0.0.1:<paramref name="port"/>. Already listening means stop
     /// first, so a port change is one call. Port 0 takes any free port, and
-    /// <see cref="Status"/> reports the one bound — tests use that.
+    /// <see cref="Status"/> reports the one bound. Tests use that.
     /// </summary>
-    /// <exception cref="PortInUseException">Something else holds the port — relay.py, for anyone still running it, or any other local server.</exception>
+    /// <exception cref="PortInUseException">Something else is using the port: relay.py, for anyone still running it, or any other local server.</exception>
     public async Task StartAsync(int port, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(port);
@@ -187,7 +187,7 @@ public sealed class RelayServer : IRelayServer
         // The empty builder rather than the slim one: no appsettings.json from
         // whatever the working directory happens to be, and no environment
         // variables. Either could otherwise add a "Kestrel:Endpoints" entry or
-        // ASPNETCORE_URLS and bind something other than loopback — and this
+        // ASPNETCORE_URLS and bind something other than loopback. This
         // must bind 127.0.0.1 and nothing else, whatever the machine has set.
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -269,7 +269,7 @@ public sealed class RelayServer : IRelayServer
 
     /// <summary>
     /// Outside the lock, so a listener that reacts by starting or stopping the
-    /// server can't deadlock against the start or stop that told it. A move
+    /// server can't deadlock against the start or stop that notified it. A move
     /// from one port to another raises it once, with the final state, rather
     /// than once for "stopped" and again for "listening".
     /// </summary>
@@ -294,11 +294,11 @@ public sealed class RelayServer : IRelayServer
         var request = context.Request;
         var method = request.Method;
 
-        // relay.py compared self.path.rstrip("/"): trailing slashes don't
+        // relay.py compared self.path.rstrip("/"), so trailing slashes don't
         // matter, and "/" itself becomes "" and matches nothing. Comparisons
-        // are ordinal, as Python's == was — "/Health" is a 404. Unlike
-        // self.path, Request.Path has no query string, so "/now-playing?t=1"
-        // — a web page's cache-buster — is still /now-playing.
+        // are ordinal, as Python's == was, so "/Health" is a 404. Unlike
+        // self.path, Request.Path has no query string, so "/now-playing?t=1",
+        // a web page's cache-buster, is still /now-playing.
         var path = (request.Path.Value ?? "").TrimEnd('/');
 
         context.Response.Headers[RelayHeader] = IssunInfo.Wire;
@@ -323,7 +323,7 @@ public sealed class RelayServer : IRelayServer
         {
             // Funnel (and cloudflared before it) severs its connection whenever
             // the tunnel restarts. That is not an error, and a stack trace at the
-            // bottom of the log reads exactly like a crash.
+            // bottom of the log reads like a crash.
             Log.Write("[http] client disconnected mid-request (normal on tunnel restart)");
         }
         catch (Exception ex)
@@ -345,7 +345,7 @@ public sealed class RelayServer : IRelayServer
     {
         if (path != "/now-playing")
         {
-            // Before the key check, as in relay.py: a wrong path is a 404 whoever asks.
+            // Before the key check, as in relay.py, so a wrong path is a 404 whoever asks.
             _refusals.Note("404 POST",
                 $"[http] 404 POST {RefusalLog.Printable(context.Request.Path.Value)}: not found — the address should end in /now-playing");
             await ReplyAsync(context, 404, "not found");
@@ -368,10 +368,10 @@ public sealed class RelayServer : IRelayServer
             // arriving too slowly to be worth waiting for (408), or framed
             // wrongly, like a malformed chunk (400). All of them are the
             // sender's request being bad, not something here breaking, so they
-            // get the status Kestrel chose and one line — not the catch-all's
+            // get the status Kestrel chose and one line, not the catch-all's
             // 500 and stack trace, which at the bottom of the log reads like a
-            // crash. relay.py never met these: it read exactly Content-Length
-            // bytes and ignored chunked bodies entirely.
+            // crash. relay.py never saw these, because it read exactly Content-Length
+            // bytes and ignored chunked bodies.
             var status = ex.StatusCode;
             _refusals.Note(Invariant($"{status} body"), Invariant($"[http] {status} POST /now-playing: {ex.Message}"));
             await ReplyAsync(context, status, status == StatusCodes.Status413PayloadTooLarge ? "too large" : "bad request");
@@ -390,7 +390,7 @@ public sealed class RelayServer : IRelayServer
             {
                 // A backstop: RequestJson has already decoded every string, and
                 // an oversized number converts to infinity as it did in Python.
-                // If Parse still meets a value it can't convert, that is the
+                // If Parse still finds a value it can't convert, that is the
                 // sender's malformed push, and it is answered as one.
                 problem = $"{ex.GetType().Name}: {ex.Message}";
             }
@@ -409,7 +409,7 @@ public sealed class RelayServer : IRelayServer
         _checkins.Accept(push);
 
         // Applied or dropped as out of order, the phone gets 204 either way,
-        // as it did from relay.py: a stale push is not the phone's error.
+        // as it did from relay.py, because a stale push is not the phone's error.
         context.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
@@ -418,7 +418,7 @@ public sealed class RelayServer : IRelayServer
         switch (path)
         {
             case "/health":
-                // Body stays exactly "ok" — Shortcuts and the earlier setup
+                // Body stays exactly "ok", because Shortcuts and the earlier setup
                 // notes test for that string. The version has its own route.
                 await ReplyAsync(context, 200, "ok");
                 return;
@@ -443,8 +443,8 @@ public sealed class RelayServer : IRelayServer
                 return;
 
             case "/now-playing":
-                // Reads what the phone last pushed: this is what lets anything
-                // that isn't Discord consume the feed — a web page, an overlay,
+                // Reads what the phone last pushed. This is what lets anything
+                // that isn't Discord consume the feed: a web page, an overlay,
                 // a bot. PublicRead drops the key and adds CORS; a key can't be
                 // the answer for a public page, which would have to embed it.
                 var publicRead = _config.Settings.PublicRead;
@@ -482,8 +482,8 @@ public sealed class RelayServer : IRelayServer
     /// </summary>
     private async Task ServeArtAsync(HttpContext context, string path)
     {
-        // os.path.basename, which on Windows splits on both separators: only
-        // the last segment is ever looked up. The resolver then insists on a
+        // os.path.basename, which on Windows splits on both separators, so only
+        // the last segment is ever looked up. The resolver then requires a
         // .jpg directly inside the cache that exists.
         var rest = path["/art/".Length..];
         var name = rest[(rest.LastIndexOfAny(['/', '\\']) + 1)..];
@@ -523,7 +523,7 @@ public sealed class RelayServer : IRelayServer
     /// <returns>True when the request may proceed; otherwise a 401 has been sent and logged.</returns>
     private async Task<bool> RefuseUnlessAuthorisedAsync(HttpContext context, string route)
     {
-        // Read per request, never cached: a regenerated key applies to the next one.
+        // Read per request, never cached, so a regenerated key applies to the next one.
         var verdict = KeyCheck.Check(context.Request.Headers, _config.Settings.Key);
         if (verdict == KeyVerdict.Accepted)
             return true;

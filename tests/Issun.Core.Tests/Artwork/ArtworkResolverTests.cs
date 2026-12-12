@@ -134,7 +134,7 @@ public class ArtworkResolverTests : IDisposable
     {
         // relay.py ran _album_url inside the lookup's try block, so this
         // response failed the whole lookup: no cover, no links, and the log
-        // blamed the lookup. Only the album link is actually unusable.
+        // blamed the lookup. Only the album link is unusable.
         using var resolver = Make(FakeItunes.Serving(Body("badurl")));
         using var capture = Log.Capture();
 
@@ -181,7 +181,7 @@ public class ArtworkResolverTests : IDisposable
         using var resolver = Make(itunes);
         using var capture = Log.Capture();
 
-        // Asking never looks anything up: GET /now-playing asks.
+        // Asking never looks anything up. GET /now-playing asks.
         Assert.Null(resolver.CachedExplicit(KendrickId));
         Assert.Equal(0, itunes.Count);
         await resolver.ArtworkByStoreIdAsync(KendrickId, CancellationToken.None);
@@ -403,8 +403,8 @@ public class ArtworkResolverTests : IDisposable
     {
         // Discord's CDN fetches the image itself and can't reach 127.0.0.1, so
         // with no public base there is no usable URL. relay.py discarded the
-        // upload; Issun learns its address from Tailscale, perhaps after the
-        // only push that carried the cover, so it keeps it.
+        // upload; Issun may learn its address from Tailscale after the
+        // only push that included the cover, so it keeps it.
         var itunes = FakeItunes.Serving(NoResults);
         using var resolver = Make(itunes);
         using var capture = Log.Capture();

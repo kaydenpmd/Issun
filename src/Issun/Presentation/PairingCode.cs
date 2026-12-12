@@ -15,7 +15,7 @@ namespace Issun.Presentation;
 public static class PairingCode
 {
     /// <summary>
-    /// Either value may be left out (the owner, 12 Nov 2026). A code with only
+    /// Either value may be left out (the owner, Nov 12, 2026). A code with only
     /// the key, or only the endpoint, fills in just that field and leaves the
     /// source's other one as it was.
     /// </summary>
@@ -30,7 +30,7 @@ public static class PairingCode
 
     /// <summary>
     /// Black on white in the light theme, and white on black in the dark one
-    /// (the owner, 12 Nov 2026), with the standard four-module quiet zone.
+    /// (the owner, Nov 12, 2026), with the standard four-module quiet zone.
     /// Error correction M, the common default. Light-on-dark codes are the
     /// "inverted" kind the QR standard allows; whether Ammy's scanner reads
     /// them is for the phone to show.

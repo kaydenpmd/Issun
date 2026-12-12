@@ -4,7 +4,7 @@ using System.Text;
 namespace Issun.Core.Presence;
 
 /// <summary>
-/// The handful of Python string behaviours relay.py's activity code relied on
+/// The handful of Python string behaviors relay.py's activity code relied on
 /// without saying so. Each one decides either what Discord is sent or the
 /// exact text of a log line, and relay.log history has to stay greppable
 /// across the switch to Issun, so "close enough" .NET equivalents are not.

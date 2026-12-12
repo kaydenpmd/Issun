@@ -190,7 +190,7 @@ public sealed class ActivityBuilder : IActivityBuilder
     /// NAME (0) is the application name, "Apple Music"; STATE (1) the artist;
     /// DETAILS (2) the title. Anything else is omitted.
     ///
-    /// Normalised the way relay.py normalised the environment variable,
+    /// Normalized the way relay.py normalized the environment variable,
     /// <c>.strip().lower()</c>, but read on every build rather than once at
     /// startup so a changed setting applies to the next build. Lower-casing is
     /// ASCII-only on purpose. In Python no non-ASCII character lower-cases to a

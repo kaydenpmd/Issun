@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace Issun.Core.Tests.Discord;
 
 /// <summary>
-/// Stands in for Discord across every connection the worker makes: it is the
+/// Stands in for Discord across every connection the worker makes. It is the
 /// client factory, and it records what each client was asked to do.
 /// </summary>
 internal sealed class FakeDiscord
@@ -38,7 +38,7 @@ internal sealed class FakeDiscord
 
         public bool Disposed { get; private set; }
 
-        /// <summary>Lets a test pull the plug without an exception, as a pipe that closes quietly would.</summary>
+        /// <summary>Lets a test end the connection without an exception, as a pipe that closes quietly would.</summary>
         public void Sever() => _connected = false;
 
         public bool IsConnected => _connected && !Disposed;
@@ -106,7 +106,7 @@ internal sealed class FakePhoneState : IPhoneState
 }
 
 /// <summary>
-/// A builder with just enough of the real one's behaviour to exercise the
+/// A builder with just enough of the real one's behavior to exercise the
 /// worker: activity from title/artist/art/links, a playhead anchored to
 /// observedAt, and relay.py's 2-second tolerance on start/end.
 /// </summary>
@@ -118,7 +118,7 @@ internal sealed class FakeBuilder : IActivityBuilder
     public int Resets => Volatile.Read(ref _resets);
     public int Builds => Volatile.Read(ref _builds);
 
-    /// <summary>What the member list shows; null builds an activity with nothing for the fallback to shed.</summary>
+    /// <summary>What the member list shows; null builds an activity with nothing for the fallback to drop.</summary>
     public int? DisplayType { get; set; } = 1;
 
     /// <summary>Thrown from the next Build, once.</summary>
@@ -199,7 +199,7 @@ internal sealed class FakeUptimeLog : IUptimeLog
 {
     private int _silenceChecks;
 
-    /// <summary>One per worker tick — the tests' metronome.</summary>
+    /// <summary>One per worker tick, the tests' tick counter.</summary>
     public int SilenceChecks => Volatile.Read(ref _silenceChecks);
 
     public ConcurrentQueue<double> LastSeen { get; } = new();

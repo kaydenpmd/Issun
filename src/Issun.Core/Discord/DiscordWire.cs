@@ -13,7 +13,7 @@ namespace Issun.Core.Discord;
 /// by driving its real Presence.update(), clear() and close() into a capturing
 /// writer and comparing what came out with what this class builds, key by key
 /// and in the same order. tests/Issun.Core.Tests/Discord/DiscordWireTests.cs
-/// holds those captures. Anything Discord accepted from relay.py it should
+/// has those captures. Anything Discord accepted from relay.py it should
 /// accept from Issun: same fields, same nesting, same omissions.
 ///
 /// What differs is lexical, and invisible to any JSON parser: json.dumps puts a
@@ -36,7 +36,7 @@ internal static class DiscordWire
     // escapes everything outside ASCII (and a few HTML-sensitive characters
     // such as < and & that json.dumps leaves alone, which parses the same), so
     // U+2060, the invisible padding that keeps a one-character title like "i"
-    // legal, travels escaped either way. It never throws on text, either: a
+    // legal, is sent escaped either way. It never throws on text, either: a
     // lone surrogate is written as U+FFFD instead of failing the push.
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
@@ -46,7 +46,7 @@ internal static class DiscordWire
     /// <summary>
     /// pypresence's Payload.set_activity(). A null activity is clear(), which
     /// builds <c>"activity": None</c> and then remove_none() deletes the key,
-    /// so a clear is <c>{"pid": ...}</c> with no activity at all — not
+    /// so a clear is <c>{"pid": ...}</c> with no activity at all, not
     /// <c>"activity": null</c>. Discord treats the missing key as "clear".
     /// </summary>
     public static JsonObject SetActivity(DiscordActivity? activity, int pid, string nonce)
@@ -61,7 +61,7 @@ internal static class DiscordWire
             ["args"] = args,
             // pypresence used "{:.20f}".format(time.time()). Discord only echoes
             // the nonce back; uniqueness is all that matters, and a timestamp is
-            // not unique when two requests land in the same clock tick.
+            // not unique when two requests are made in the same clock tick.
             ["nonce"] = nonce,
         };
     }
@@ -77,9 +77,9 @@ internal static class DiscordWire
         {
             // pypresence always sends both, defaulting to PLAYING (0) and NAME (0)
             // when the caller passed nothing. A null here therefore means "0 on
-            // the wire", exactly as an omitted keyword did in relay.py — which is
+            // the wire", exactly as an omitted keyword did in relay.py, which is
             // what makes stripping StatusDisplayType in the fallback the same
-            // thing push_with_fallback shedding status_display_type was.
+            // thing push_with_fallback dropping status_display_type was.
             ["type"] = a.Type ?? 0,
             ["status_display_type"] = a.StatusDisplayType ?? 0,
         };

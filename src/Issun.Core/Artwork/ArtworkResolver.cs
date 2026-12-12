@@ -165,7 +165,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// <summary>
     /// relay.py's <c>artwork_by_store_id</c>: (cover, album it came from), or
     /// (null, ""). Cached, negative answers included. Throws only
-    /// OperationCanceledException, when <paramref name="ct"/> is cancelled.
+    /// OperationCanceledException, when <paramref name="ct"/> is canceled.
     /// </summary>
     internal async Task<(string? Url, string MatchedAlbum)> ArtworkByStoreIdAsync(string storeId, CancellationToken ct)
     {
@@ -177,7 +177,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// <summary>
     /// relay.py's <c>artwork_url</c>: fuzzy iTunes Search, judged against
     /// ART_MIN_SCORE as it is now. (null, "") when nothing passes. Throws
-    /// only OperationCanceledException, when <paramref name="ct"/> is cancelled.
+    /// only OperationCanceledException, when <paramref name="ct"/> is canceled.
     /// </summary>
     internal async Task<(string? Url, string MatchedAlbum)> ArtworkBySearchAsync(
         string title, string artist, string album, CancellationToken ct)
@@ -218,7 +218,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     public void Dispose()
     {
         // _lifetime itself is left undisposed. A lookup finishing on another
-        // thread may still ask it whether it was cancelled, and a CTS with no
+        // thread may still ask it whether it was canceled, and a CTS with no
         // timer holds nothing that needs releasing.
         _lifetime.Cancel();
         _http.Dispose();
@@ -281,7 +281,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         }
 
         // The request belongs to the resolver, not to whichever caller happened
-        // to start it. One caller cancelling must not cancel it for the others,
+        // to start it. One caller canceling must not cancel it for the others,
         // and its answer is worth caching either way.
         if (owner is not null)
             _ = CompleteAsync(owner, cache, inFlight, key, fetch);

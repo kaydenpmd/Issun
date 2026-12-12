@@ -2,14 +2,14 @@
 Ammy's icon, where the same two waves leave an album cover: what's playing,
 sent, then said. (In Okami, Issun is the one who does the talking for Ammy.)
 
-Since 14 Nov 2026 it is drawn the way Discord draws its own icons on Windows,
+Since Nov 14, 2026, it is drawn the way Discord draws its own icons on Windows,
 because Issun is the Discord end of things (the owner: "issun is more of a
 discord-adjacent tool than it is an apple music-adjacent one"). Measured from
 Discord's desktop app, app-1.0.9268, on the owner's PC:
 - the app icon (`app.ico`: .exe, taskbar, Start, title bar) is a flat blurple
   disc filling the frame edge to edge, the logomark white on it, no gradient
   and no shadow, the logomark's farthest point 0.68 of the radius from the
-  centre (0.64 to 0.68 across its 16 to 256 px frames);
+  center (0.64 to 0.68 across its 16 to 256 px frames);
 - the tray icon (`systemtray/win32/tray*.png`) is the logomark alone in white,
   no disc, spanning the frame less 1 px each side, with a soft black halo
   around it (one pixel at 16 px, two at 20 to 32, three at 40), so it shows on
@@ -17,17 +17,17 @@ Discord's desktop app, app-1.0.9268, on the owner's PC:
 The design library has the captures and numbers
 (`design-research/discord/windows-icons/`).
 
-Until 14 Nov 2026 the icon was black and greys on a white squircle with a
+Until Nov 14, 2026, the icon was black and grays on a white squircle with a
 gradient and a drop shadow, in the style of the owner's iPhone apps. Discord's
 icons are one white on one blurple, so both waves are white now: the darker
-nearer wave ("the signal grows as it arrives") had no colour left to be.
+nearer wave ("the signal grows as it arrives") had no color left to be.
 
     python tools/make_icon.py src/Issun/Assets/issun.ico          the app icon
     python tools/make_icon.py src/Issun/Assets/tray.ico --tray    the tray's
     python tools/make_icon.py issun-1024.png --square             for Discord
 
 The last is a 1024 px PNG for the Discord application's icon in the Developer
-Portal: the disc's blurple to the corners (the owner, 14 Nov 2026: "no
+Portal: the disc's blurple to the corners (the owner, Nov 14, 2026: "no
 transparent corners"), since Discord rounds it itself. Needs Pillow and
 numpy."""
 import io
@@ -45,7 +45,7 @@ from PIL import Image, ImageDraw, ImageFilter
 BLURPLE = (86, 98, 246)
 WHITE = (255, 255, 255)
 
-# The logomark's farthest point from the disc's centre, as a fraction of the
+# The logomark's farthest point from the disc's center, as a fraction of the
 # radius: Clyde's in Discord's 256 px frame.
 REACH = 0.68
 
@@ -122,7 +122,7 @@ R1, R2, WAVE, GAP, SPREAD = 279, 403, 74, 50, 38
 BUBBLE_W, BUBBLE_H = 330, 268
 
 def picture(waves=2):
-    """The shapes as point lists, unscaled, with the waves' centre at x=0."""
+    """The shapes as point lists, unscaled, with the waves' center at x=0."""
     bx = R2 + WAVE / 2 + GAP
     body = (bx, -BUBBLE_H / 2, bx + BUBBLE_W, BUBBLE_H / 2, 0.34 * BUBBLE_H)
     tail = (0.30 * BUBBLE_W, 0.30 * BUBBLE_H, 0.05 * BUBBLE_W)
@@ -131,9 +131,9 @@ def picture(waves=2):
 
 def placed(shapes, px, fit):
     """The shapes scaled and moved into a px frame. "disc": the farthest point
-    REACH of the radius from the centre, as Clyde is. "tray": scaled up from
-    that as Clyde is in Discord's tray. Centred on the bounding box, then nudged left by 30/637 of the
-    picture's width: the solid bubble outweighs the open waves, and centred
+    REACH of the radius from the center, as Clyde is. "tray": scaled up from
+    that as Clyde is in Discord's tray. Centered on the bounding box, then nudged left by 30/637 of the
+    picture's width: the solid bubble outweighs the open waves, and centered
     on its box the picture looks pulled right (the old icon's own correction).
     In the tray the margin is Discord's (TRAY_MARGIN)."""
     pts = np.concatenate([np.asarray(s) for s in shapes])
@@ -187,7 +187,7 @@ def frame(px, kind="disc"):
     SS = 4 if px >= 512 else 16
     W = px * SS
     # Only the nearer wave below 20 px: two waves and a bubble in 10 px of disc
-    # is grey mush, and so is the tray's at 16 (which used to drop it too).
+    # is gray mush, and so is the tray's at 16 (which used to drop it too).
     shapes = placed(picture(waves=2 if px >= 20 else 1), px, "tray" if kind == "tray" else "disc")
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -242,7 +242,7 @@ elif "--tray" in sys.argv:
 else:
     # Every scaling step's size, not only 100%'s: at 150% the taskbar wants 36,
     # and with no 36 frame it drew the 32 one as it was, 4 px smaller each way
-    # than Apple Music's beside it (12 Nov 2026). 30, 36 and 42 are 20 at 150%,
+    # than Apple Music's beside it (Nov 12, 2026). 30, 36 and 42 are 20 at 150%,
     # 24 at 150% and 24 at 175%; 60, 72, 80 and 96 are the larger steps of 48.
     big = frame(1024)
     frames = [(px, frame(px)) for px in (16, 20, 24, 30, 32, 36, 40, 42, 48, 60, 64, 72, 80, 96)]

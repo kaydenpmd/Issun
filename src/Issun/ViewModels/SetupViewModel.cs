@@ -12,7 +12,7 @@ public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
 
 /// <summary>
 /// The setup window: three pages, each one live. Connect your relay comes
-/// straight after Tailscale (the owner, 12 Nov 2026), and its endpoint is a
+/// straight after Tailscale (the owner, Nov 12, 2026), and its endpoint is a
 /// field: filled from Tailscale when it has an address, editable either way,
 /// and applied by the QR code's reload button or on leaving the page.
 /// The Tailscale buttons act when clicked, Start with Windows applies when
@@ -20,10 +20,10 @@ public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
 /// shows the real state of what it set up. Next moves on, except that on the
 /// Tailscale page it first checks Tailscale has an address for this PC with
 /// Funnel on; Skip moves on without that check. The Discord page that came
-/// first went on 16 Nov 2026 (the owner: "remove the first page (discord)
+/// first went on Nov 16, 2026 (the owner: "remove the first page (discord)
 /// from setup").
 ///
-/// The structure is Microsoft's wizard guidance, read 11 Nov 2026 and saved in
+/// The structure is Microsoft's wizard guidance, read Nov 11, 2026, and saved in
 /// the design-research library (microsoft/windows-setup-wizards): no welcome
 /// page, a main instruction on every page, Back and Next, Cancel that becomes
 /// Close on the last page. Everything else is the main window's own cards and
@@ -164,14 +164,14 @@ public sealed class SetupViewModel : Observable, IDisposable
     /// <summary>"Cancel" until the last page, then "Close": Microsoft's wizard rule once the task is done.</summary>
     /// <summary>
     /// "Cancel" on every page. Next finishes setup on the last one (the owner,
-    /// 12 Nov 2026: "make sure Next is still there"), so no page is a finished
+    /// Nov 12, 2026: "make sure Next is still there"), so no page is a finished
     /// one, which is when Microsoft's guidance renames Cancel to Close.
     /// </summary>
     public string CloseLabel => "Cancel";
 
     public bool ShowNext => true;
 
-    /// <summary>Finish on the last page, where it ends setup (the owner's yes, 12 Nov 2026, after Microsoft's wizard guidance); Next elsewhere.</summary>
+    /// <summary>Finish on the last page, where it ends setup (the owner's yes, Nov 12, 2026, after Microsoft's wizard guidance); Next elsewhere.</summary>
     public string NextLabel => _page == SetupPage.StartWithWindows ? "Finish" : "Next";
 
     public Command BackCommand { get; }
@@ -238,7 +238,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         if (page == SetupPage.Tailscale)
             CheckTailscaleCommand.Execute(null);
         // Without this Next stayed disabled after Back from the last page
-        // (sandbox, 12 Nov 2026, in the WPF build).
+        // (sandbox, Nov 12, 2026, in the WPF build).
         NextCommand.RaiseCanExecuteChanged();
     }
 
@@ -290,7 +290,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     /// <summary>
     /// Run unattended, in words. Off, Tailscale waits for its tray app after a
     /// restart, which is what kept Funnel down for three hours after the
-    /// 23 Sept 2026 reboot (Issun's CLAUDE.md, the owner's live test).
+    /// Sept 23, 2026, reboot (Issun's CLAUDE.md, the owner's live test).
     /// </summary>
     internal static StatusLine Unattended(bool? on) => on switch
     {
@@ -324,7 +324,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     /// a choice and a reading of the registry alike. The reading once told
     /// only StartWithWindows, so one that came after the page's bindings left
     /// No showing while Windows had Issun on, and picking No then changed
-    /// nothing (code review, 27 Nov 2026). False when nothing changed.
+    /// nothing (code review, Nov 27, 2026). False when nothing changed.
     /// </summary>
     private bool SetStartWithWindows(bool on)
     {
@@ -345,7 +345,7 @@ public sealed class SetupViewModel : Observable, IDisposable
             // setup that opened by itself does this. The host's FirstRun stays
             // true for the whole first session, so Set up again later in it
             // turned the entry back on after the person had picked No (code
-            // review, 27 Nov 2026). Set up again shows what Windows has.
+            // review, Nov 27, 2026). Set up again shows what Windows has.
             if (!on && firstRun)
                 StartWithWindows = true;
             else
@@ -389,7 +389,7 @@ public sealed class SetupViewModel : Observable, IDisposable
 
     /// <summary>
     /// Next on Connect your relay follows whether a source is checking in
-    /// (the owner, 12 Nov 2026: the check runs by itself, so Next only follows
+    /// (the owner, Nov 12, 2026: the check runs by itself, so Next only follows
     /// it).
     /// </summary>
     private void SourceConnectedChanged()

@@ -6,14 +6,14 @@ namespace Issun.Core;
 /// </summary>
 public sealed record Settings
 {
-    // relay.py's DISCORD_CLIENT_ID was a setting until 14 Nov 2026. The
+    // relay.py's DISCORD_CLIENT_ID was a setting until Nov 14, 2026. The
     // application ID is built in since (Discord.DiscordApplication), with no
-    // field anywhere to change it, and a settings.json that still holds
+    // field anywhere to change it, and a settings.json that still has
     // discordClientId is read as if it didn't.
 
     /// <summary>
     /// RELAY_KEY: must match Ammy's Key field. Generated on first run. An empty
-    /// key refuses every authenticated request — a receiver with no key set
+    /// key refuses every authenticated request. A receiver with no key set
     /// should be unreachable, not reachable by anyone.
     /// </summary>
     public string Key { get; init; } = "";
@@ -21,10 +21,10 @@ public sealed record Settings
     /// <summary>RELAY_PORT. Tailscale Funnel proxies to localhost on this port.</summary>
     public int Port { get; init; } = 8787;
 
-    /// <summary>STATUS_LINE: "name", "state" or "details" — which line the compact member list shows.</summary>
+    /// <summary>STATUS_LINE. The line the compact member list shows: "name", "state" or "details".</summary>
     public string StatusLine { get; init; } = "state";
 
-    /// <summary>SHOW_ALBUM. Off by default: Discord renders large_text as both a tooltip and a visible third line.</summary>
+    /// <summary>SHOW_ALBUM. Off by default, because Discord renders large_text as both a tooltip and a visible third line.</summary>
     public bool ShowAlbum { get; init; }
 
     /// <summary>PUBLIC_READ: serve GET /now-playing with no key and with CORS. Publishes what you are listening to.</summary>
@@ -36,7 +36,7 @@ public sealed record Settings
 
 /// <summary>
 /// Live configuration for components that run continuously. Read per use,
-/// never cached: a regenerated key or a changed setting must apply to the next
+/// never cached, because a regenerated key or a changed setting must apply to the next
 /// request without a restart.
 /// </summary>
 public interface IConfig
@@ -48,8 +48,8 @@ public interface IConfig
     /// Tailscale reports one. Never has a trailing slash. Needed for
     /// phone-uploaded artwork, since Discord's CDN fetches the image itself and
     /// can't reach 127.0.0.1. There was a Settings override (relay.py's
-    /// PUBLIC_BASE) until 13 Nov 2026; the owner had it removed, and a
-    /// settings.json that still holds publicBase is read as if it didn't.
+    /// PUBLIC_BASE) until Nov 13, 2026; the owner had it removed, and a
+    /// settings.json that still has publicBase is read as if it didn't.
     /// </summary>
     string PublicBase { get; }
 }

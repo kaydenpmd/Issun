@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Issun.Core.Discord;
 
 /// <summary>
-/// Discord's local IPC channel — the sanctioned Rich Presence path, and the
+/// Discord's local IPC channel. It is the sanctioned Rich Presence path, and the
 /// reason Issun exists as a desktop program at all. The phone never talks to
 /// Discord; setting presence from the phone would mean a Gateway connection
 /// with a user token, which is self-botting and gets accounts terminated.
@@ -27,9 +27,9 @@ public sealed class DiscordIpcClient : IDiscordClient
     public const string DefaultPipePrefix = "discord-ipc-";
 
     // pypresence's own exception texts. relay.log has "[rpc] Discord not
-    // reachable (...)" and "[rpc] lost connection (...)" lines carrying them,
+    // reachable (...)" and "[rpc] lost connection (...)" lines containing them,
     // and a grep for any of these should find the Issun-era lines too. PipeClosed
-    // is cut after its first sentence: the rest ("Catch this exception and
+    // is cut after its first sentence. The rest ("Catch this exception and
     // re-connect your instance.") was advice to the programmer, not news, and
     // "The pipe was closed" still matches both eras.
     internal const string NotFoundMessage = "Could not find Discord installed and running on this machine.";
@@ -56,7 +56,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     private readonly TimeSpan _responseTimeout;
     private readonly SemaphoreSlim _io = new(1, 1);
 
-    // Cancelled by DisposeAsync so a request in flight on another thread
+    // Canceled by DisposeAsync so a request in flight on another thread
     // unblocks instead of holding the pipe open.
     private readonly CancellationTokenSource _lifetime = new();
 
@@ -65,8 +65,8 @@ public sealed class DiscordIpcClient : IDiscordClient
     private volatile bool _connected;
     private int _disposed;
 
-    /// <param name="pipePrefix">Pipes \\.\pipe\{prefix}0..9 are tried in order. Tests pass their own prefix — never the real one.</param>
-    /// <param name="connectTimeout">Per pipe. Default 1 s: a pipe that exists but will not accept is not worth waiting on.</param>
+    /// <param name="pipePrefix">Pipes \\.\pipe\{prefix}0..9 are tried in order. Tests pass their own prefix, never the real one.</param>
+    /// <param name="connectTimeout">Per pipe. Default 1 s, because a pipe that exists but will not accept is not worth waiting on.</param>
     /// <param name="responseTimeout">
     /// Per request, handshake included. Default 10 s, pypresence's
     /// response_timeout. pypresence applied none to the handshake, so a Discord
@@ -84,7 +84,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     ///
     /// pypresence only ever found out Discord had quit by failing the next
     /// write, so relay.py believed it was connected for as long as the phone
-    /// had nothing new to send — a paused phone and a closed Discord could sit
+    /// had nothing new to send. A paused phone and a closed Discord could stay
     /// like that for hours. This asks the pipe itself, which costs one system
     /// call and no traffic, so the worker notices within a tick and the window
     /// stops saying "Connected" to a Discord that isn't there.
@@ -140,8 +140,8 @@ public sealed class DiscordIpcClient : IDiscordClient
             {
                 // The pipe opened and then closed or went quiet before READY.
                 // pypresence called the first of those InvalidPipe ("Pipe Not
-                // Found - Is Discord Running?") — it happens while Discord is
-                // still starting up — so to the caller it is the same thing as
+                // Found - Is Discord Running?"). It happens while Discord is
+                // still starting up, so to the caller it is the same thing as
                 // no pipe at all: not reachable yet, try again later.
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 throw new DiscordUnavailableException($"Discord opened the pipe but didn't finish the handshake: {ex.Message}");
@@ -159,11 +159,11 @@ public sealed class DiscordIpcClient : IDiscordClient
     }
 
     /// <summary>
-    /// SET_ACTIVITY, then reads until the reply carrying this request's nonce.
+    /// SET_ACTIVITY, then reads until the reply containing this request's nonce.
     /// PINGs are answered along the way and unrelated frames skipped.
     ///
     /// A refusal (<c>evt: "ERROR"</c>) throws <see cref="DiscordRejectedException"/>
-    /// and leaves the connection up — it is a verdict on this payload, not on
+    /// and leaves the connection up. It is a verdict on this payload, not on
     /// the pipe. Everything else that goes wrong on the pipe throws
     /// <see cref="DiscordConnectionLostException"/> and closes it, because
     /// after a failed read nothing guarantees the next byte is a frame header.
@@ -173,8 +173,8 @@ public sealed class DiscordIpcClient : IDiscordClient
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
         // Built before the pipe is touched, so that a problem with the payload
-        // can never be mistaken for a problem with the connection — that
-        // confusion, the other way round, is what the 1.3.0 fix was about.
+        // can never be mistaken for a problem with the connection. That
+        // confusion, the other way around, is what the 1.3.0 fix was about.
         var nonce = Guid.NewGuid().ToString("N");
         var frame = DiscordWire.Encode(DiscordWire.OpFrame, DiscordWire.SetActivity(activity, Environment.ProcessId, nonce));
 
@@ -196,7 +196,7 @@ public sealed class DiscordIpcClient : IDiscordClient
             }
             catch (DiscordRejectedException)
             {
-                // The one failure that leaves the stream in step: the whole
+                // The one failure that leaves the stream in step, because the whole
                 // ERROR frame was read. Keep the connection.
                 throw;
             }
@@ -213,7 +213,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     }
 
     /// <summary>
-    /// Sends CLOSE (opcode 2, the same body as the handshake — what pypresence's
+    /// Sends CLOSE (opcode 2, the same body as the handshake, which is what pypresence's
     /// close() sent) and closes the pipe. Discord clears the activity when the
     /// connection goes, so this is also how presence is cleared on exit.
     /// </summary>
@@ -271,8 +271,8 @@ public sealed class DiscordIpcClient : IDiscordClient
             }
             catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
             {
-                // A pipe that exists but will not take a connection — every
-                // instance busy, or a Discord that is still starting. Try the
+                // A pipe that exists but will not take a connection, because every
+                // instance is busy, or Discord is still starting. Try the
                 // next, and say which one refused if none work.
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 refusal ??= $"{name} did not accept a connection: {ex.Message}";
@@ -285,8 +285,8 @@ public sealed class DiscordIpcClient : IDiscordClient
     /// <summary>
     /// The pipe names worth trying, in order. pypresence listed \\?\pipe\ too
     /// and only tried names that were there. Asking for a pipe that does not
-    /// exist costs the full connect timeout in .NET — it keeps retrying in case
-    /// the pipe appears — which with Discord closed would be ten seconds a
+    /// exist costs the full connect timeout in .NET, which keeps retrying in case
+    /// the pipe appears. With Discord closed that would be ten seconds a
     /// retry, so absent names are skipped. If the listing itself fails, every
     /// name is tried rather than none.
     /// </summary>
@@ -319,7 +319,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     }
 
     /// <summary>
-    /// Waits for READY. A CLOSE here is Discord refusing the client ID — 4000
+    /// Waits for READY. A CLOSE here is Discord refusing the client ID with 4000
     /// "Invalid Client ID", which reads like a deleted application but has been
     /// a misread digit (Ammy's CLAUDE.md, "Don't transcribe config from
     /// screenshots"). pypresence turned that message into InvalidID with its own
@@ -340,7 +340,7 @@ public sealed class DiscordIpcClient : IDiscordClient
                     throw HandshakeRefused(json);
 
                 case DiscordWire.OpFrame when json is not null:
-                    // pypresence treated any reply carrying "code" as a refusal.
+                    // pypresence treated any reply containing "code" as a refusal.
                     if (DiscordWire.Get(json, "code") is not null)
                         throw HandshakeRefused(json);
                     if (DiscordWire.Text(DiscordWire.Get(json, "evt")) == "ERROR")
@@ -400,14 +400,14 @@ public sealed class DiscordIpcClient : IDiscordClient
                     var isError = DiscordWire.Text(DiscordWire.Get(json, "evt")) == "ERROR";
 
                     // An ERROR without a nonce can only be about the one request
-                    // outstanding — there is never more than one.
+                    // outstanding, because there is never more than one.
                     if (replyNonce != nonce && !(isError && replyNonce is null))
                         continue;
 
                     if (isError)
                     {
                         // data.message verbatim. pypresence's ServerError stripped
-                        // the brackets and capitalised it, which is why older
+                        // the brackets and capitalized it, which is why older
                         // relay.log lines read 'Child "activity" fails because
                         // child "details" fails ...'.
                         var data = DiscordWire.Get(json, "data");
@@ -447,7 +447,7 @@ public sealed class DiscordIpcClient : IDiscordClient
         catch (JsonException ex)
         {
             // The frame was read whole, so the stream is still in step; only
-            // this frame is lost. Skipping it beats dropping the connection.
+            // this frame is lost. Skipping it is better than dropping the connection.
             Log.Write(string.Create(CultureInfo.InvariantCulture, $"[rpc] ignored an unreadable frame from Discord (opcode {op}: {ex.Message})"));
             return (op, null);
         }
@@ -462,7 +462,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     /// <summary>
     /// Runs one request under the response timeout and turns every way a pipe
     /// can fail into <see cref="DiscordConnectionLostException"/>. The caller's
-    /// own cancellation passes through untouched: that is shutdown, not a fault.
+    /// own cancellation passes through untouched, because that is shutdown, not a fault.
     /// </summary>
     private async Task<T> GuardAsync<T>(Func<CancellationToken, Task<T>> request, CancellationToken ct)
     {

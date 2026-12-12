@@ -4,8 +4,8 @@ using Issun.Core;
 namespace Issun.Presentation;
 
 /// <summary>
-/// One status row's words. It had a level for a coloured dot beside the
-/// row until 16 Nov 2026, when the owner had the dots removed ("remove the
+/// One status row's words. It had a level for a colored dot beside the
+/// row until Nov 16, 2026, when the owner had the dots removed ("remove the
 /// colored dots gimmick from everywhere in the app"); the words are enough.
 /// </summary>
 public sealed record StatusLine(string Text);
@@ -58,7 +58,7 @@ public static class StatusText
             // caveat, since that is the thing to act on.
             return Present(t.Detail) is { } caveat
                 ? new(caveat)
-                : new(string.Format(Inv, "Funnel on → port {0}", port));
+                : new(string.Format(Inv, "Funnel is on for port {0}", port));
         }
 
         // The probe's own Detail says what to do next; these are only for a

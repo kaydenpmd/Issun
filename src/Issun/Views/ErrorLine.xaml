@@ -8,17 +8,18 @@
     <!-- An error, in place beside what it's about: "normal text and a 16x16
          pixel error icon" (Microsoft's Win32 guide, Error messages, ms.date
          2022-01-11, for errors found when a button is clicked), drawn as
-         WinUI's InfoBar draws its icon and message (the look audit's M8, 27
-         Nov 2026). The icon is InfoBar's error glyph pair (App.xaml's
-         SeverityGlyph). The text is Body in the primary text colour, as
+         WinUI's InfoBar draws its icon and message (the look audit's M8,
+         Nov 27, 2026). The icon is InfoBar's error glyph pair (App.xaml's
+         SeverityGlyph). The text is Body in the primary text color, as
          InfoBar's message is, and 14 after the icon, InfoBarIconMargin's right
-         edge. The icon sits 2 lower than the text's top, as InfoBar puts its
+         edge. The icon is 2 lower than the text's top, as InfoBar puts its
          icon at 16 and its message at 14 (InfoBarIconMargin and
          InfoBarMessageHorizontalOrientationMargin in generic.xaml, Windows App
          SDK 2.6.5; Settings' Colors page draws its InfoBar the same way, icon
          at 344,129 and message at 374,127, 24H2 in Windows Sandbox). Read out
          as it appears (Views/Announce.cs, Assertive, as an error). Collapsed
-         while there's no error. -->
+         while there's no error. The words can be selected and copied, as
+         Albums' errors can since Dec 7, 2026. -->
     <Grid ColumnSpacing="14">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -32,6 +33,7 @@
         </Grid>
         <TextBlock x:Name="Words" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}"
                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                   IsTextSelectionEnabled="True"
                    v:Announce.Changes="Assertive" />
     </Grid>
 </UserControl>

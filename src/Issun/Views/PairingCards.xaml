@@ -8,10 +8,10 @@
 
     <!-- Connect your relay's cards: the QR code, the endpoint, the key, and
          whether a source is checking in. The setup window's page and the main
-         window's section both show this one control (the owner, 12 Nov 2026:
-         parity between the two, favouring the setup page), so a change to one
+         window's section both show this one control (the owner, Nov 12, 2026:
+         parity between the two, favoring the setup page), so a change to one
          is a change to both. Every word is the setup page's, carried over,
-         except the last card's header, Source, added on 28 Nov 2026. -->
+         except the last card's header, Source, added on Nov 28, 2026. -->
     <StackPanel>
 
         <!-- The QR code first, the owner's order. It and the key are blurred
@@ -28,7 +28,7 @@
                          out of date (an edited endpoint, or a new key made
                          mid-edit): the code is blurred then, so Show's place
                          is where someone looks. Like Restart for an edited
-                         field in Ammy. The owner's layout and word, 12 Nov 2026. -->
+                         field in Ammy. The owner's layout and word, Nov 12, 2026. -->
                     <Button Grid.Column="1" Content="{x:Bind ViewModel.ToggleQrLabel}" Command="{x:Bind ViewModel.ToggleQrCommand}"
                             AutomationProperties.AutomationId="ToggleQr"
                             VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="64"
@@ -42,13 +42,14 @@
                      blur can be animated (PairingCards.xaml.cs). The Image
                      under it contains the sharp code at no opacity. Without a
                      picture of its own an Image is offscreen to UI Automation
-                     (sandbox, 13 Nov 2026), and screen readers would skip the
+                     (sandbox, Nov 13, 2026), and screen readers would skip the
                      code. Siblings, as an element's opacity would apply to a
                      visual attached under it. -->
                 <Grid Width="200" Height="200" Margin="0,12,0,0" HorizontalAlignment="Left"
                       Visibility="{x:Bind v:Bind.Visible(ViewModel.HasQr)}">
                     <Image Source="{x:Bind ViewModel.QrSource}" Stretch="Fill" Opacity="0"
-                           AutomationProperties.Name="QR code with the address and key" />
+                           AutomationProperties.AutomationId="QrImage"
+                           AutomationProperties.Name="QR code with the endpoint and key" />
                     <Border x:Name="QrHost" />
                 </Grid>
             </StackPanel>
@@ -74,7 +75,7 @@
 
         <!-- Vertical: the toolkit's own arrangement with the buttons under the
              header and key, so the key has the card's whole width and wraps
-             there if a key is ever too long for it (the owner, 13 Nov 2026).
+             there if a key is ever too long for it (the owner, Nov 13, 2026).
              Monospace, as the key was drawn before. -->
         <tk:SettingsCard Header="Key" Style="{StaticResource Row}" ContentAlignment="Vertical">
             <tk:SettingsCard.Description>
@@ -89,21 +90,21 @@
                         MinWidth="64" AutomationProperties.Name="Show or hide key" />
                 <Button Content="Copy" Command="{x:Bind ViewModel.CopyKeyCommand}" AutomationProperties.Name="Copy key" />
                 <!-- Makes a new key at once. "New key", the owner's words
-                     for the main window's button, 12 Nov 2026. -->
+                     for the main window's button, Nov 12, 2026. -->
                 <Button Content="New key" Command="{x:Bind ViewModel.NewKeyCommand}" Margin="8,0,0,0"
                         AutomationProperties.AutomationId="NewKey" />
             </StackPanel>
         </tk:SettingsCard>
 
-        <!-- Whether a source is connected (the owner, 12 Nov 2026): Windows
+        <!-- Whether a source is connected (the owner, Nov 12, 2026): Windows
              11's ProgressRing and "Waiting..." until one checks in, then the
              InfoBar's success mark (App.xaml's SeverityGlyph says how it's
              drawn) and "Connected". Laid out as PowerToys lays out its
              requirement rows (Command Not Found, 0.102.3101; design library
              microsoft/fluent-command-buttons): the thing's name as the card's
              header, and at its right the words in Body and the secondary text
-             colour, then the glyph, 8 apart. It was Caption text alone in an
-             untitled card (the look audit's M5, 27 Nov 2026). -->
+             color, then the glyph, 8 apart. It was Caption text alone in an
+             untitled card (the look audit's M5, Nov 27, 2026). -->
         <tk:SettingsCard Header="Source" Style="{StaticResource Row}">
             <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="8"

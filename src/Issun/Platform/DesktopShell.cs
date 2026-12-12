@@ -15,31 +15,40 @@ public static class DesktopShell
     /// desktop session) makes a single attempt fail with CLIPBRD_E_CANT_OPEN.
     /// Returns false, and logs why, when it still can't; the caller then
     /// says so instead of letting the person paste something stale into Ammy.
+    /// The text stays out of clipboard history and the cloud clipboard,
+    /// because the key is a secret and the endpoint and the log name the
+    /// tailnet. Tuner's MainView.CopyAsync does the same, kept in step by hand.
     /// Must be called on the UI thread.
     /// </summary>
     public static async Task<bool> CopyAsync(string text, string what)
     {
+        var options = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
         for (var attempt = 1; ; attempt++)
         {
+            string trouble;
             try
             {
                 var package = new DataPackage();
                 package.SetText(text);
-                Clipboard.SetContent(package);
-                // Flush leaves the text on the clipboard after Issun exits,
-                // rather than rendering it on demand from a process that's gone.
-                Clipboard.Flush();
-                return true;
-            }
-            catch (Exception ex) when (ex is COMException or ExternalException)
-            {
-                if (attempt == 5)
+                if (Clipboard.SetContentWithOptions(package, options))
                 {
-                    Log.Write($"[ui] couldn't copy the {what}: the clipboard is busy ({ex.Message})");
-                    return false;
+                    // Flush leaves the text on the clipboard after Issun exits,
+                    // rather than rendering it on demand from a process that's gone.
+                    Clipboard.Flush();
+                    return true;
                 }
-                await Task.Delay(60 * attempt);
+                trouble = "Windows didn't take it";
             }
+            catch (ExternalException ex)
+            {
+                trouble = $"the clipboard is busy ({ex.Message})";
+            }
+            if (attempt == 5)
+            {
+                Log.Write($"[ui] couldn't copy the {what}: {trouble}");
+                return false;
+            }
+            await Task.Delay(60 * attempt);
         }
     }
 

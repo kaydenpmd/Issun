@@ -5,7 +5,7 @@
     <!-- No main window here. App.OnLaunched decides whether there is a window
          at all (background starts in the tray, a screenshot never shows one).
 
-         The theme follows Windows' light or dark mode and accent colour unless
+         The theme follows Windows' light or dark mode and accent color unless
          the theme option forces one (App's constructor). Every brush below is a
          ThemeResource, so it follows a switch Windows makes while Issun runs.
          The type sizes are WinUI's own type ramp, which the WPF build copied
@@ -16,7 +16,7 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- The toolkit's SettingsCard resources, so the cards that
                      can't be SettingsCards (a picture or a field below the
-                     title) take its padding, height and colours by name. -->
+                     title) take its padding, height and colors by name. -->
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.SettingsControls/SettingsCard/SettingsCard.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -54,7 +54,7 @@
             <!-- 28 above, after a card's own 4: Windows Settings starts a
                  section header's text box 32 epx under the card above and
                  the next card 8 under it (24H2 build 26100.9457 in Windows
-                 Sandbox, 27 Nov 2026: About's Storage card ends at y 472,
+                 Sandbox, Nov 27, 2026: About's Storage card ends at y 472,
                  "Related support" starts at 504 and its card at 531; the
                  look audit's M2, design library audits/issun-2026-11-27).
                  No theme resource gives a section header's spacing. -->
@@ -79,7 +79,7 @@
                  skill's brushes reference (WinUI plugin 0.7.1) gives a nested
                  card. It was SubtleFillColorSecondary, the pointer-over fill of
                  subtle buttons and list rows, so it read as something under
-                 the pointer (the look audit's M10, 27 Nov 2026). -->
+                 the pointer (the look audit's M10, Nov 27, 2026). -->
             <Style x:Key="OutputBox" TargetType="Border">
                 <Setter Property="Margin" Value="0,8,0,0" />
                 <Setter Property="Padding" Value="10,8" />
@@ -94,7 +94,7 @@
                  severity's icon brush (InfoBarErrorSeverityIconBackground
                  and InfoBarErrorSeverityIconForeground for an error). In Light
                  and Dark those are the severity's fill and the inverse text
-                 colour, and in a Contrast theme Highlight and HighlightText,
+                 color, and in a Contrast theme Highlight and HighlightText,
                  so the glyph shows in every theme. Screen readers skip the
                  glyphs: the words beside the icon say what it means. The
                  style also keeps a card description's Caption style off them.
@@ -108,7 +108,7 @@
 
             <Style x:Key="MonoBlock" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontSize" Value="{StaticResource CaptionTextBlockFontSize}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="IsTextSelectionEnabled" Value="False" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />

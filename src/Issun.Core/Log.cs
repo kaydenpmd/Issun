@@ -4,36 +4,46 @@ public sealed record LogEntry(DateTime At, string Text);
 
 /// <summary>
 /// Issun's equivalent of relay.py's <c>print()</c>. Every module writes
-/// "[tag] message" lines through here — the same shape relay.log used, so a
+/// "[tag] message" lines through here, the same shape relay.log used, so a
 /// line reads the same whichever program wrote it.
 ///
-/// Silent failure is the Ammy project's recurring bug: three separate times a
+/// Silent failure is the Ammy project's recurring bug. Three separate times a
 /// failure path returned nothing and logged nothing, and the empty log read as
 /// "working". Every failure path in Issun writes a line.
+///
+/// A line goes to the window, to <see cref="Recent"/> and to a test's capture
+/// on the thread that writes it. The file gets it from a background thread
+/// (<see cref="LogFileWriter"/>), and <see cref="Flush"/> waits for that.
 /// </summary>
 public static class Log
 {
     private const int RecentCapacity = 500;
-    private const long MaxFileBytes = 5 * 1024 * 1024;
 
     private static readonly object Gate = new();
     private static readonly Queue<LogEntry> RecentEntries = new();
     private static readonly AsyncLocal<List<string>?> CaptureTarget = new();
-    private static string? _filePath;
+    private static LogFileWriter? _file;
 
     /// <summary>Raised on the writing thread. Handlers must not block.</summary>
     public static event Action<LogEntry>? Written;
 
     public static string? FilePath
     {
-        get { lock (Gate) return _filePath; }
+        get { lock (Gate) return _file?.FilePath; }
     }
 
-    /// <summary>Also append every line to <paramref name="path"/>, rotating to .old past 5 MB.</summary>
+    /// <summary>
+    /// Also add every line to <paramref name="path"/>, moving the file to .old
+    /// past 5 MB. Called once, as Issun starts.
+    /// </summary>
     public static void UseFile(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        lock (Gate) _filePath = path;
+        lock (Gate)
+            _file = new LogFileWriter(path);
+        // Every way Issun ends goes through Environment.Exit (App.Shutdown),
+        // which raises ProcessExit, so the lines still queued are written
+        // first. A fatal crash ends the process without it and calls Flush itself.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 
     public static void Write(string text)
@@ -45,22 +55,9 @@ public static class Log
             RecentEntries.Enqueue(entry);
             while (RecentEntries.Count > RecentCapacity)
                 RecentEntries.Dequeue();
-
-            if (_filePath is not null)
-            {
-                try
-                {
-                    var info = new FileInfo(_filePath);
-                    if (info.Exists && info.Length > MaxFileBytes)
-                        File.Move(_filePath, _filePath + ".old", overwrite: true);
-                    File.AppendAllText(_filePath, $"{entry.At:yyyy-MM-ddTHH:mm:ss}  {text}{Environment.NewLine}");
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Nowhere left to report a failure to write the report. The
-                    // in-memory buffer and the window still have the line.
-                }
-            }
+            // Queued inside the lock, so the file has the lines in the order
+            // Recent() has them.
+            _file?.Add(LogFileWriter.Stamp(entry.At, text));
         }
 
         if (CaptureTarget.Value is { } capture)
@@ -69,6 +66,14 @@ public static class Log
 
         try { Written?.Invoke(entry); }
         catch { /* a broken subscriber must not break logging */ }
+    }
+
+    /// <summary>Waits until the file has every line written before this call, two seconds at most.</summary>
+    public static void Flush()
+    {
+        LogFileWriter? file;
+        lock (Gate) file = _file;
+        file?.Flush(LogFileWriter.Patience);
     }
 
     /// <summary>The most recent lines, oldest first.</summary>
@@ -81,8 +86,8 @@ public static class Log
     /// For tests: collects lines written from the current async flow (and
     /// anything it starts with Task.Run) until disposed. Lines from other tests
     /// running in parallel are not included, so "nothing was logged" is
-    /// assertable. Lines written on threads the flow did not start — Kestrel's
-    /// request threads, for instance — are not captured; use Recent() there.
+    /// assertable. Lines written on threads the flow didn't start, such as
+    /// Kestrel's request threads, aren't captured. Use Recent() there.
     /// </summary>
     public static LogCapture Capture() => new();
 

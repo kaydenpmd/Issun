@@ -10,7 +10,7 @@ namespace Issun.ViewModels;
 /// <summary>
 /// Connect your relay: the QR code, the endpoint, the key and whether a
 /// source is checking in. The setup window's page and the main window's
-/// section are the same cards on this one view model (the owner, 12 Nov 2026:
+/// section are the same cards on this one view model (the owner, Nov 12, 2026:
 /// "i want parity between the connect your source screen on setup and on the
 /// main screen", "favor the setup screen"), so they can't differ.
 ///
@@ -36,8 +36,8 @@ public sealed class PairingViewModel : Observable
         CopyEndpointCommand = new AsyncCommand($"{tag}: copy endpoint", async () =>
         {
             if (_endpointText.Trim() is { Length: > 0 } url)
-                EndpointCopied.Show(await DesktopShell.CopyAsync(url, "endpoint") ? "Copied" : "Couldn't copy — try again");
-        }, _ => EndpointCopied.Show("Couldn't copy — try again"), () => _endpointText.Trim().Length > 0);
+                EndpointCopied.ShowCopied(await DesktopShell.CopyAsync(url, "endpoint"));
+        }, _ => EndpointCopied.ShowCopied(false), () => _endpointText.Trim().Length > 0);
 
         ReloadQrCommand = new AsyncCommand($"{tag}: reload QR code", async () => { await ApplyEndpointAsync(); },
             ex => EndpointProblem = $"Couldn't regenerate the QR code: {ex.Message}");
@@ -62,8 +62,8 @@ public sealed class PairingViewModel : Observable
 
         CopyKeyCommand = new AsyncCommand($"{tag}: copy key", async () =>
         {
-            KeyCopied.Show(await DesktopShell.CopyAsync(_host.Settings.Key, "key") ? "Copied" : "Couldn't copy — try again");
-        }, _ => KeyCopied.Show("Couldn't copy — try again"));
+            KeyCopied.ShowCopied(await DesktopShell.CopyAsync(_host.Settings.Key, "key"));
+        }, _ => KeyCopied.ShowCopied(false));
 
         // Show and Hide, the owner's words; the same pair for the key and the code.
         ToggleKeyCommand = new Command(() => KeyShown = !KeyShown);
@@ -99,7 +99,7 @@ public sealed class PairingViewModel : Observable
     /// <summary>
     /// A source is checking in now. Until it is, the last card shows a
     /// ProgressRing and the owner's "Waiting..."; then Windows' success mark
-    /// and "Connected" (the owner, 12 Nov 2026).
+    /// and "Connected" (the owner, Nov 12, 2026).
     /// </summary>
     public bool SourceConnected { get => _sourceConnected; private set => Set(ref _sourceConnected, value); }
     private bool _sourceConnected;
@@ -114,7 +114,7 @@ public sealed class PairingViewModel : Observable
     /// <summary>
     /// The key the QR code encodes. Not read live from the settings, so a new key
     /// made while the endpoint is being edited waits for the reload button
-    /// (the owner, 12 Nov 2026).
+    /// (the owner, Nov 12, 2026).
     /// </summary>
     private string? _qrKey;
 
@@ -135,7 +135,7 @@ public sealed class PairingViewModel : Observable
     private bool _endpointTouched;
 
     /// <summary>
-    /// The endpoint field (the owner, 12 Nov 2026): Tailscale's endpoint when
+    /// The endpoint field (the owner, Nov 12, 2026): Tailscale's endpoint when
     /// it has one, editable whether or not it does. An edit shows the QR
     /// code's reload button, as an edited field in Ammy shows Restart.
     /// </summary>
@@ -209,7 +209,7 @@ public sealed class PairingViewModel : Observable
             return;
         }
         // Mid-edit, or after an edit that was undone while a new key waited:
-        // the button stays the only way to redraw (the owner, 12 Nov 2026).
+        // the button stays the only way to redraw (the owner, Nov 12, 2026).
         if (_endpointDirty || _qrKeyStale)
         {
             if (!_qrKeyStale)
@@ -308,14 +308,14 @@ public sealed class PairingViewModel : Observable
     /// <summary>
     /// The key as the card shows it: itself after Show, and until then one
     /// ● (U+25CF) per character, the character a Windows PasswordBox hides
-    /// its text with (the owner, 13 Nov 2026: "change the key blur to dots";
+    /// its text with (the owner, Nov 13, 2026: "change the key blur to dots";
     /// it was blurred). The QR code keeps its blur.
     /// </summary>
     public string KeyDisplay => _keyShown ? KeyText : new string('●', KeyText.Length);
     public string ToggleKeyLabel => _keyShown ? "Hide" : "Show";
 
     /// <summary>
-    /// MetaMask's blurs, the owner's choice of 13 Nov 2026 ("go metamask
+    /// MetaMask's blurs, the owner's choice of Nov 13, 2026 ("go metamask
     /// method"), measured in its code (design library,
     /// cross-platform/secret-blur-values): a secret hidden until it's revealed
     /// gets <c>filter: blur(8px)</c> (its recovery phrase and private keys), and
@@ -356,7 +356,7 @@ public sealed class PairingViewModel : Observable
     /// <summary>
     /// How blurred the code is drawn, as a Gaussian standard deviation in DIPs:
     /// MetaMask's 8 while hidden, its 4 for an expired code while the code
-    /// needs regenerating (the owner, 12 Nov 2026: a code that's out of date
+    /// needs regenerating (the owner, Nov 12, 2026: a code that's out of date
     /// shouldn't be scanned, and Regenerate is where Show was), else
     /// sharp. PairingCards animates between them.
     /// </summary>
@@ -392,7 +392,7 @@ public sealed class PairingViewModel : Observable
     private void UpdateQr()
     {
         // Either half may be missing; the source fills in only what the code
-        // encodes (the owner, 12 Nov 2026).
+        // encodes (the owner, Nov 12, 2026).
         _qrKey ??= _host.Settings.Key;
         var key = _qrKey is { Length: > 0 } k ? k : null;
         if (_qrEndpoint is null && key is null)
@@ -402,7 +402,7 @@ public sealed class PairingViewModel : Observable
             return;
         }
         var payload = PairingCode.Payload(_qrEndpoint, key);
-        // White on black in dark mode (the owner, 12 Nov 2026), so the drawn
+        // White on black in dark mode (the owner, Nov 12, 2026), so the drawn
         // code follows a theme switch too. Refresh runs on every change.
         var dark = AppTheme.IsDark;
         var drawn = (dark ? "dark:" : "light:") + payload;

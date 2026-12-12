@@ -6,7 +6,7 @@ namespace Issun.ViewModels;
 
 // The Settings section. The form holds text as typed and is checked only on
 // Apply (Presentation.SettingsForm), so a half-typed port never reaches the
-// host. Start with Windows waits for Apply too (the owner, 12 Nov 2026: "don't
+// host. Start with Windows waits for Apply too (the owner, Nov 12, 2026: "don't
 // apply it straight away for the sake of consistency with the other
 // settings"), though it isn't a Setting but the Run key; the tray menu's item
 // still applies at once, having no Apply to wait for.
@@ -192,7 +192,7 @@ public sealed partial class MainViewModel
         if (await ReadStartWithWindowsAsync() is { } actual && actual != value && StartWithWindowsError is null)
         {
             Log.Write($"[ui] start with Windows is still {OnOff(actual)} after turning it {OnOff(value)}");
-            StartWithWindowsError = $"Windows still has this {OnOff(actual)}. The log may say why.";
+            StartWithWindowsError = $"Windows still has this {OnOff(actual)}. The log might say why.";
         }
     }
 
@@ -200,7 +200,7 @@ public sealed partial class MainViewModel
     /// Reads it again, because the setup window changes it through the host, and this
     /// view model, made before setup ran, would otherwise go on showing the
     /// first reading, in the checkbox and the tray menu's tick both. Seen on
-    /// 12 Nov 2026: setup's Yes, then an unticked Start with Windows in the
+    /// Nov 12, 2026: setup's Yes, then an unticked Start with Windows in the
     /// tray menu.
     /// </summary>
     public void RefreshStartWithWindows() => _ = ReadStartWithWindowsAsync();

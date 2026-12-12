@@ -26,7 +26,7 @@ namespace Issun;
 /// A release opened from anywhere but %LOCALAPPDATA%\Programs\Issun installs
 /// itself there first and hands over to the installed copy (SelfInstall).
 ///
-/// WinUI 3 since 12 Nov 2026; this is the WPF build's App, step for step.
+/// WinUI 3 since Nov 12, 2026; this is the WPF build's App, step for step.
 /// </summary>
 public partial class App : Application
 {
@@ -48,7 +48,7 @@ public partial class App : Application
     {
         _args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         _options = StartupOptions.Parse(_args);
-        // Follows Windows' light/dark mode and accent colour unless --theme
+        // Follows Windows' light/dark mode and accent color unless --theme
         // says otherwise. WinUI takes the theme only here, before anything
         // is drawn.
         switch (_options.Theme)
@@ -208,7 +208,7 @@ public partial class App : Application
         if (!SingleInstance.AskRunningToQuit("Issun", TimeSpan.FromSeconds(10)))
         {
             DesktopShell.Message(
-                "Issun is already running, so this copy can't replace it yet.\n\nQuit Issun from its icon in the notification area, then open this file again.",
+                "Issun is already running, so this copy can't replace it yet.\n\nQuit Issun from its icon in the system tray, and then open this file again.",
                 "Issun", DesktopShell.Icon.Information);
             return;
         }
@@ -241,7 +241,7 @@ public partial class App : Application
     /// <summary>
     /// Settings › Apps › Uninstall. No question of Issun's own. Windows 11's
     /// Settings asks first, in its own flyout, before it runs this, so asking
-    /// again was a second "are you sure" (the owner, 12 Nov 2026: "drop it").
+    /// again was a second "are you sure" (the owner, Nov 12, 2026: "drop it").
     /// The settings, key, logs and check-in history stay, so installing again
     /// picks up where this left off.
     /// </summary>
@@ -250,7 +250,7 @@ public partial class App : Application
         Log.Write($"[install] uninstall requested ({IssunInfo.Wire}, {install.ExePath})");
         if (!SingleInstance.AskRunningToQuit("Issun", TimeSpan.FromSeconds(10)))
         {
-            DesktopShell.Message("Issun is still running. Quit it from its icon in the notification area, then uninstall it again.",
+            DesktopShell.Message("Issun is still running. Quit it from its icon in the system tray, and then uninstall it again.",
                 "Uninstall Issun", DesktopShell.Icon.Information);
             return;
         }

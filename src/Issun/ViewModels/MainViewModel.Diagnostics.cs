@@ -45,8 +45,8 @@ public sealed partial class MainViewModel
             ex => UptimeSummary = $"Couldn't read the check-in history: {ex.Message}");
         OpenLogFolderCommand = new Command(() => DesktopShell.OpenFolder(_host.DataFolder));
         CopyLogCommand = new AsyncCommand("copy log", async () =>
-            LogCopied.Show(await DesktopShell.CopyAsync(_logTail.Text, "log") ? "Copied" : "Couldn't copy — try again"),
-            ex => LogCopied.Show("Couldn't copy — try again"));
+            LogCopied.ShowCopied(await DesktopShell.CopyAsync(_logTail.Text, "log")),
+            _ => LogCopied.ShowCopied(false));
     }
 
     private void RefreshDiagnostics(HostSnapshot s)

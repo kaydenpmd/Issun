@@ -49,6 +49,10 @@ public static class CrashHandlers
         Log.Write($"[ui] unhandled error {where}{(fatal ? ", Issun is closing" : "")}: {text}");
         if (ex?.StackTrace is { Length: > 0 } stack)
             Log.Write("[ui] " + stack.Trim().Replace(Environment.NewLine, Environment.NewLine + "[ui] "));
+        // The runtime ends the process without raising ProcessExit, where the
+        // log is otherwise written out, so the lines go to the file now.
+        if (fatal)
+            Log.Flush();
 
         if (_quiet)
             return;
@@ -63,7 +67,7 @@ public static class CrashHandlers
             var log = Log.FilePath is { } path ? $"\n\nThe details are in {path}." : "";
             var message = fatal
                 ? $"Issun hit an error it couldn't recover from and has to close.\n\n{ex?.Message}{log}"
-                : $"Issun hit an error it didn't expect. It's still running, but something may not have updated.\n\n{ex?.Message}{log}";
+                : $"Issun hit an error it didn't expect. It's still running, but something might not have updated.\n\n{ex?.Message}{log}";
             DesktopShell.Message(message, "Issun", fatal ? DesktopShell.Icon.Error : DesktopShell.Icon.Warning);
         }
         catch (Exception boxError)

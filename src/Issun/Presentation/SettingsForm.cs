@@ -8,7 +8,7 @@ namespace Issun.Presentation;
 /// these fields, because the key and the public address have their own controls in
 /// Connect your relay, and building a Settings from a stale copy of either
 /// would quietly undo a change made there since the form loaded. (The public
-/// address had a field here, under Advanced, until 12 Nov 2026. The owner had
+/// address had a field here, under Advanced, until Nov 12, 2026. The owner had
 /// it removed once the endpoint field did the same.)
 /// </summary>
 public sealed record SettingsFields
@@ -41,7 +41,7 @@ public static class SettingsForm
         var errors = new List<string>();
 
         if (!int.TryParse(f.Port.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
-            errors.Add("The port must be a whole number from 1 to 65535.");
+            errors.Add("The port must be a whole number from 1 through 65535.");
 
         if (errors.Count > 0)
             return new(null, errors);

@@ -37,6 +37,9 @@ public sealed class Flash : Observable
         _timer.Start();
     }
 
+    /// <summary>The words beside every Copy button, so they change in one place.</summary>
+    public void ShowCopied(bool copied) => Show(copied ? "Copied" : "Couldn't copy. Try again.");
+
     public void Clear()
     {
         _timer.Stop();

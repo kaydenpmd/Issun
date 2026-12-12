@@ -100,7 +100,7 @@ function Click($el, $name) {
 function ClickId($el, $id) {
     $b = $el.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)))
     if (-not $b) { Say "FAIL no element with id '$id'"; return $false }
-    # WinUI reports what's scrolled out of view as off screen: bring it in.
+    # WinUI reports what's scrolled out of view as off screen, so bring it in.
     if ($b.Current.IsOffscreen) {
         try { $b.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 500 }
         catch { Say "couldn't scroll '$id' into view: $($_.Exception.Message)" }
@@ -120,7 +120,7 @@ function OnPage($el, $title) {
 # A Windows message box: click its button by sending it BM_CLICK, which needs
 # no focus. Keystrokes did, and after the tray step's real mouse clicks
 # Windows stopped letting this script bring the box forward: "y" went
-# nowhere though AppActivate said yes (12 Nov 2026).
+# nowhere though AppActivate said yes (Nov 12, 2026).
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class Box {
@@ -163,7 +163,7 @@ function SaveLogs($tag) {
     $d = Join-Path $out "logs-$tag"; New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$env:LOCALAPPDATA\Issun\*.log" $d -ErrorAction SilentlyContinue
     Copy-Item "$env:LOCALAPPDATA\Issun\window.json" $d -ErrorAction SilentlyContinue
-    # settings.json holds the key: record only each field's length.
+    # settings.json holds the key, so record only each field's length.
     $sj = "$env:APPDATA\Issun\settings.json"
     if (Test-Path $sj) {
         try { $o = Get-Content $sj -Raw | ConvertFrom-Json; $o.PSObject.Properties | ForEach-Object { Add-Content (Join-Path $d "settings-shape.txt") "$($_.Name): length $("$($_.Value)".Length)" } }
@@ -171,14 +171,14 @@ function SaveLogs($tag) {
     }
 }
 
-# Screenshots shown to the owner are in dark mode (their rule, 12 Nov 2026), and
+# Screenshots shown to the owner are in dark mode (their rule, Nov 12, 2026), and
 # Issun follows Windows' setting.
 $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 if ((Get-ItemProperty $personalize -ErrorAction SilentlyContinue).AppsUseLightTheme -ne 0) {
-    # Created only when it's missing: New-Item -Force on the key deletes its
+    # Created only when it's missing, because New-Item -Force on the key deletes its
     # other values, EnableTransparency among them, and every window then drops
-    # Mica. Every sandbox picture from 13 to 27 Nov 2026 had a solid page for
-    # that reason (the look audit of 27 Nov 2026, in the design library's
+    # Mica. Every sandbox picture from Nov 13 to 27, 2026, had a solid page for
+    # that reason (the look audit of Nov 27, 2026, in the design library's
     # audits/issun-2026-11-27).
     if (-not (Test-Path $personalize)) { New-Item $personalize | Out-Null }
     Set-ItemProperty $personalize AppsUseLightTheme 0 -Type DWord
@@ -213,8 +213,8 @@ if ($Step -in @("all","first")) {
     Start-Sleep 2
     Dump $w "page 0"; Shot "setup-page-0" $w
     function SkipShown { $r = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "Skip"))); return [bool]($r -and $r.Current.Name -eq "Skip" -and -not $r.Current.IsOffscreen) }
-    # Setup opens on Tailscale: the Discord page that came first was removed
-    # on 16 Nov 2026.
+    # Setup opens on Tailscale, because the Discord page that came first was removed
+    # on Nov 16, 2026.
     Expect "setup opens on the Tailscale page" (OnPage $w "Make this PC reachable with a Tailscale Funnel")
     Expect "Skip on the Tailscale page" (SkipShown)
     $back = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
@@ -237,9 +237,10 @@ if ($Step -in @("all","first")) {
     Expect "a QR code with only the key can be shown" ($show -and $show.Current.IsEnabled)
     # The QR code's blur (MetaMask's: 8 hidden, 4 at 30% while out of date),
     # animated on Show and Hide: frames for the host to measure.
-    $qrImage = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "QR code with the address and key")))
+    $qrImage = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "QrImage")))
     if ($qrImage) {
-        Say "QR image: offscreen=$($qrImage.Current.IsOffscreen) rect=$($qrImage.Current.BoundingRectangle)"
+        Say "QR image: name='$($qrImage.Current.Name)' offscreen=$($qrImage.Current.IsOffscreen) rect=$($qrImage.Current.BoundingRectangle)"
+        Expect "the QR code has a name for screen readers" ([bool]$qrImage.Current.Name)
         Expect "the QR code is on screen to UI Automation" (-not $qrImage.Current.IsOffscreen)
         if ($qrImage.Current.IsOffscreen) { $qrImage = $w }
         Shot "qr-hidden" $qrImage
@@ -258,14 +259,30 @@ if ($Step -in @("all","first")) {
         Frames "qr-hide" $qrImage 700 { ClickId $w "ToggleQr" | Out-Null }
         Shot "qr-hidden-again" $qrImage
     } else { Say "FAIL no QR code image for the blur frames" }
+    # Copy puts the key on the clipboard, out of clipboard history and the
+    # cloud clipboard. Windows marks text kept out of each with a format
+    # holding a DWORD of 0. Only whether the key matches goes in the report,
+    # never the key.
+    if (Click $w "Copy key") {
+        Start-Sleep 1
+        $key = (Get-Content "$env:APPDATA\Issun\settings.json" -Raw | ConvertFrom-Json).key
+        Expect "Copy puts the key on the clipboard" ($key -and [System.Windows.Forms.Clipboard]::GetText() -ceq $key)
+        function ClipboardDword($format) {
+            $data = [System.Windows.Forms.Clipboard]::GetData($format)
+            if ($data -is [System.IO.MemoryStream]) { return [BitConverter]::ToInt32($data.ToArray(), 0) }
+            return $null
+        }
+        Expect "the copied key stays out of clipboard history" ((ClipboardDword "CanIncludeInClipboardHistory") -eq 0)
+        Expect "the copied key stays off the cloud clipboard" ((ClipboardDword "CanUploadToCloudClipboard") -eq 0)
+    }
     $next = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Next")),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))))
     Expect "Next is greyed out while no source is connected" ($next -and -not $next.Current.IsEnabled)
-    # The page fits the window since 27 Nov 2026, but scrolls where the work
+    # The page fits the window since Nov 27, 2026, but scrolls where the work
     # area is too short for the window, and WinUI (unlike WPF) reports what's
-    # scrolled out of view as off screen: scroll to the status card. Where the
-    # page fits, SetScrollPercent throws (seen on 28 Nov 2026, in a sandbox at
+    # scrolled out of view as off screen, so scroll to the status card. Where the
+    # page fits, SetScrollPercent throws (seen on Nov 28, 2026, in a sandbox at
     # 150% whose work area held the whole window), so only a page that scrolls
     # is scrolled.
     $scroller = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::IsScrollPatternAvailableProperty, $true)))
@@ -312,7 +329,7 @@ if ($Step -in @("all","again")) {
     $main = FindWindow "Issun" 5
     if ($main) { CheckFits $main "main" } else { Say "FAIL main window didn't show" }
     Shot "second-open" $null
-    # Start with Windows waits for Apply, like the settings above it (the owner, 12 Nov 2026).
+    # Start with Windows waits for Apply, like the settings above it (the owner, Nov 12, 2026).
     if ($main) {
         $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
         function RunEntry { [bool](Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Issun }
@@ -334,7 +351,7 @@ if ($Step -in @("all","again")) {
     }
 }
 
-# The notification-area icon, rewritten by hand for WinUI 3 (12 Nov 2026):
+# The notification-area icon, rewritten by hand for WinUI 3 (Nov 12, 2026):
 # it's there with the tooltip, a left click opens the window, a right click
 # opens the menu, closing the window leaves Issun running, and the menu's
 # Quit ends it. Starts the installed copy again afterwards, for the steps that
@@ -361,10 +378,11 @@ public static class TrayMouse {
         $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
         $taskbar = $AE::RootElement.FindFirst($Tree::Children, (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "Shell_TrayWnd")))
         if (-not $taskbar) { return $null }
-        # The icon's name is its tooltip, "Issun" and an en dash; the taskbar's
-        # button for the window is "Issun - 1 running window", with a hyphen.
-        $prefix = "Issun " + [char]0x2013
-        foreach ($b in $taskbar.FindAll($Tree::Descendants, $cond)) { if ($b.Current.Name.StartsWith($prefix)) { return $b } }
+        # The icon's name is its tooltip, "Issun" and a line break before the
+        # state. The taskbar's button for the window, "Issun - 1 running window",
+        # has a hyphen after the space, which keeps it out.
+        $tip = '^Issun\s(?!-)'
+        foreach ($b in $taskbar.FindAll($Tree::Descendants, $cond)) { if ($b.Current.Name -match $tip) { return $b } }
         return $null
     }
     $icon = $null; $deadline = (Get-Date).AddSeconds(20)
@@ -435,7 +453,7 @@ if ($Step -in @("all","uninstall")) {
     $un = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Issun" -ErrorAction SilentlyContinue
     if (-not $un) { Say "FAIL no Apps entry to uninstall from" } else {
         Start-Process cmd.exe -ArgumentList "/c", "`"$($un.UninstallString)`"" -WindowStyle Hidden
-        # No question of Issun's own since 12 Nov 2026 (Settings asks first,
+        # No question of Issun's own since Nov 12, 2026 (Settings asks first,
         # in its own flyout); any box here is the "still running" one.
         Start-Sleep 15
         $box = FindWindow "Uninstall Issun" 1
@@ -532,7 +550,7 @@ if ($Step -eq "address") {
     $r = $w.FindFirst($Tree::Descendants, $reload)
     Expect "the reload button goes once applied" (-not $r -or $r.Current.IsOffscreen)
     $sj = Get-Content "$env:APPDATA\Issun\settings.json" -Raw | ConvertFrom-Json
-    # Since 13 Nov 2026 a typed endpoint goes into the QR code only: the
+    # Since Nov 13, 2026, a typed endpoint goes into the QR code only, because the
     # Public address override it used to be saved as is gone.
     Expect "not saved to settings" (-not $sj.publicBase)
     Expect "the field keeps it" ($value.Current.Value -eq "https://issun-test.example.com/now-playing")
@@ -544,7 +562,7 @@ if ($Step -eq "address") {
     Dump $w "endpoint applied"; Shot "endpoint-applied" $w
     SaveLogs "address"
 }
-# The QR code's regenerate rules (the owner, 12 Nov 2026): an edit shows the
+# The QR code's regenerate rules (the owner, Nov 12, 2026): an edit shows the
 # button and undoing it hides it; a new key mid-edit waits for the button and
 # keeps it up even after the edit is undone; a new key with no edit redraws at once.
 if ($Step -eq "qrrules") {

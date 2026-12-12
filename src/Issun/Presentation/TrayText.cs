@@ -2,7 +2,10 @@ using Issun.Core;
 
 namespace Issun.Presentation;
 
-/// <summary>The tray icon's tooltip: the track when there is one, otherwise the thing most worth knowing.</summary>
+/// <summary>
+/// The tray icon's tooltip, on two lines: Issun, then the track when there is
+/// one, otherwise the thing most worth knowing.
+/// </summary>
 public static class TrayText
 {
     /// <summary>
@@ -14,20 +17,20 @@ public static class TrayText
 
     public static string Tooltip(HostSnapshot s, DateTime nowLocal)
     {
-        string text;
+        string state;
         if (s.Track is { } track)
-            text = $"Issun – {NowPlayingText.Title(track)} · {NowPlayingText.Artist(track)}";
+            state = $"{NowPlayingText.Title(track)} · {NowPlayingText.Artist(track)}";
         else if (!s.Server.Listening)
-            text = "Issun – not receiving: " + StatusText.Receiver(s.Server).Text;
+            state = "Not receiving: " + StatusText.Receiver(s.Server).Text;
         else if (s.LastCheckinAt <= 0)
-            text = "Issun – waiting for the first push";
+            state = "Waiting for the first push";
         else if (s.PhoneSilent)
-            text = $"Issun – source quiet since {TimeText.Moment(s.LastCheckinAt, nowLocal)}";
+            state = $"Source quiet since {TimeText.Moment(s.LastCheckinAt, nowLocal)}";
         else if (s.Discord.State != DiscordLinkState.Connected)
-            text = "Issun – Discord: " + StatusText.Discord(s.Discord).Text;
+            state = "Discord: " + StatusText.Discord(s.Discord).Text;
         else
-            text = "Issun – not playing";
-        return Clip(text);
+            state = "Not playing";
+        return Clip("Issun\n" + state);
     }
 
     public static string Clip(string text)

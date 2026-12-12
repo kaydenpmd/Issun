@@ -3,7 +3,7 @@ name: Build and release Issun
 # Every push to main that can change the app is a release. This runs the
 # tests, publishes the single-file Issun.exe, uploads it, and publishes it as a
 # GitHub Release, with no tagging step. That is the rule Ammy has followed
-# since 18 Sept 2026 (see its publish-source.yml), for the same reason. The
+# since Sept 18, 2026 (see its publish-source.yml), for the same reason. The
 # point is to get a build by pushing, not by remembering a second step.
 #
 # <VersionPrefix> in Directory.Build.props is the only version number a human
@@ -56,7 +56,7 @@ jobs:
           fetch-depth: 0
 
       # Every action in this file runs on Node 24 natively: this one, checkout@v7
-      # above, upload-artifact@v7 and action-gh-release@v3 below. On 16 Nov 2026
+      # above, upload-artifact@v7 and action-gh-release@v3 below. On Nov 16, 2026
       # GitHub warned that checkout@v4 and action-gh-release@v2, both Node 20,
       # were being forced onto Node 24.
       - uses: actions/setup-dotnet@v5
@@ -67,7 +67,7 @@ jobs:
       # number. The count of commits reachable from HEAD increases on its own, and
       # the short SHA ties an installed .exe back to a commit.
       #
-      # Ammy used github.run_number for this until 18 Sept 2026, and it broke the
+      # Ammy used github.run_number for this until Sept 18, 2026, and it broke the
       # moment another workflow started calling the build. In a reusable
       # workflow the github context belongs to the caller, so run_number became
       # a different counter that started again at 1. A commit count doesn't depend on
@@ -96,10 +96,20 @@ jobs:
             exit 1
           fi
 
+          # The .exe takes its name from <AssemblyName>, so a rename changes
+          # only that, as in Tuner's build.
+          APP=$(dotnet msbuild src/Issun/Issun.csproj -getProperty:AssemblyName)
+          APP=${APP//$'\r'/}
+          if [ -z "$APP" ]; then
+            echo "::error::Could not read <AssemblyName> from src/Issun/Issun.csproj."
+            exit 1
+          fi
+
           BUILD=$(git rev-list --count HEAD)
           SHA=$(git rev-parse --short HEAD)
-          NAME="Issun-${VERSION}-b${BUILD}-${SHA}"
+          NAME="${APP}-${VERSION}-b${BUILD}-${SHA}"
           {
+            echo "app=${APP}"
             echo "version=${VERSION}"
             echo "build=${BUILD}"
             echo "sha=${SHA}"
@@ -113,7 +123,7 @@ jobs:
         run: dotnet test Issun.sln
 
       # --self-contained: nothing to install first; the .NET runtime and the
-      # Windows App SDK (WinUI 3, since 12 Nov 2026) are inside.
+      # Windows App SDK (WinUI 3, since Nov 12, 2026) are inside.
       # PublishSingleFile + IncludeNativeLibrariesForSelfExtract: one file. The
       # Windows App SDK makes the single file unpack everything under
       # %TEMP%\.net on first launch (Issun.csproj says why), about 180 MB.
@@ -124,7 +134,7 @@ jobs:
       # IssunBuild and IssunCommit feed Directory.Build.props, which stamps them
       # into assembly metadata for IssunInfo to read back. They are global
       # properties, so they reach Issun.Core through the project reference, and
-      # Issun.Core is where IssunInfo is defined. Checked locally on 21 Sept 2026: the
+      # Issun.Core is where IssunInfo is defined. Checked locally on Sept 21, 2026: the
       # .exe reported FileVersion 0.1.0.2 and Issun.Core contained the SHA.
       #
       # -o publish gives the next line a fixed path instead of one built from
@@ -140,7 +150,7 @@ jobs:
             -p:IssunBuild=${{ steps.ver.outputs.build }} \
             -p:IssunCommit=${{ steps.ver.outputs.sha }} \
             -o publish
-          mv publish/Issun.exe "${{ steps.ver.outputs.name }}.exe"
+          mv "publish/${{ steps.ver.outputs.app }}.exe" "${{ steps.ver.outputs.name }}.exe"
           echo "${{ steps.ver.outputs.name }}.exe: $(stat -c%s "${{ steps.ver.outputs.name }}.exe") bytes"
 
       # archive: false requires upload-artifact v7+. Without it GitHub zips the
@@ -184,7 +194,7 @@ jobs:
             echo
             echo "SHA-256 of \`${EXE}\`: \`${HASH}\`"
             echo
-            echo "Issun is not code-signed, so Windows SmartScreen will warn on first run: choose **More info**, then **Run anyway**."
+            echo "Issun isn't code-signed, so Windows SmartScreen warns the first time it runs. Select **More info**, and then select **Run anyway**."
           } > notes.md
           echo "--- release notes ---"
           cat notes.md

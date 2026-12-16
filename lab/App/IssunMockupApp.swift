@@ -89,7 +89,11 @@ struct SettingsView: View {
                 DiagnosticsPane()
             }
         }
-        .scenePadding()
+        .scenePadding(.vertical)
+        // Calendar 27.0 keeps a pane's content and its separators 36 points from
+        // each side of the window, and only its Help button 19 (run 49780658215).
+        // No system value gives the 36.
+        .padding(.horizontal, 36)
         // No system value gives a settings pane's width. 500 is a judgment.
         // Calendar's settings window on macOS 27 is 629 points wide, and its
         // labels are longer than Issun's (run 49772134193).
@@ -107,20 +111,17 @@ struct GeneralPane: View {
     @State private var port = Demo.port
 
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline) {
-            GridRow {
-                emptyLabel
+        Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: settingsRowSpacing) {
+            settingsRow {
                 Toggle("Open at login", isOn: $openAtLogin)
             }
-            GridRow {
-                emptyLabel
+            settingsRow {
                 // People decide whether the menu bar extra shows, in the app's
                 // settings (HIG, "Menu bar extras").
                 Toggle("Show in menu bar", isOn: $showInMenuBar)
             }
             GroupSeparator()
-            GridRow {
-                emptyLabel
+            settingsRow {
                 Toggle(isOn: $publicRead) {
                     VStack(alignment: .leading) {
                         Text("Public now playing")
@@ -129,21 +130,17 @@ struct GeneralPane: View {
                     }
                 }
             }
-            GridRow {
-                Text("Port:")
-                    .gridColumnAlignment(.trailing)
+            settingsRow("Port:") {
                 VStack(alignment: .leading) {
                     // Room for five digits. No system value gives a number field's width.
                     TextField("Port", text: $port)
-                        .labelsHidden()
                         .frame(width: 60)
                     Text("Where Issun listens on this Mac. Tailscale Funnel has to point at the same port.")
                         .noteStyle()
                 }
             }
             GroupSeparator()
-            GridRow {
-                emptyLabel
+            settingsRow {
                 // The owner's words on Windows in Apple's capitals, which the owner
                 // asked for on Dec 16, 2026, with an ellipsis because it opens
                 // Issun's setup window (HIG, Buttons).
@@ -151,26 +148,59 @@ struct GeneralPane: View {
             }
         }
     }
+}
 
-    /// A row's empty cell in the label column, as small as the column lets it be
-    /// (Grid's documentation).
-    private var emptyLabel: some View {
-        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+/// The space between a settings grid's rows. Checkboxes in Calendar 27.0's
+/// settings window and radio buttons in Terminal's sit 22 points apart, top to
+/// top, as the checkboxes did in the columns-style form these panes were (runs
+/// 49780658215 and 49781292508). A grid's own spacing put them 24 apart (run
+/// 49786833696). A checkbox here is 16 points tall, so 6 between rows makes 22.
+/// No system value gives a form's row spacing outside a form.
+private let settingsRowSpacing: CGFloat = 6
+
+/// A row of a settings grid: its label, lined up on the right of the label
+/// column, and its controls. The controls column takes the rest of the pane's
+/// width, as a columns-style form's does, so a GroupSeparator spans the pane.
+@MainActor
+private func settingsRow(_ label: LocalizedStringKey, @ViewBuilder controls: () -> some View) -> some View {
+    GridRow {
+        Text(label)
+            .gridColumnAlignment(.trailing)
+        controls()
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A row of a settings grid with nothing in the label column. Its empty cell is
+/// as small as the column lets it be (Grid's documentation). The row lines up its
+/// cells' tops, because on the first text baseline, the Public now playing box sat
+/// 33 points under the separator, where Calendar's checkbox sits 18 under its own
+/// (run 49786833696).
+@MainActor
+private func settingsRow(@ViewBuilder controls: () -> some View) -> some View {
+    GridRow(alignment: .top) {
+        Color.clear
+            .gridCellUnsizedAxes([.horizontal, .vertical])
+        controls()
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 /// The separator between groups of settings in Calendar 27.0's settings window
-/// (run 49780658215): a line across the label and control columns both, 36
-/// points from each side of the window, with 18 to 20 points between it and the
-/// pop-up buttons around it. A columns-style form has no such line, so the panes
-/// with one are grids, where a view outside a GridRow spans every column. The
-/// pane's content starts 20 points in, and the grid adds its own spacing above
-/// and below. No system value gives either distance.
+/// (run 49780658215): a line across the label and control columns both, as wide
+/// as the pane's content (SettingsView). A columns-style form has no such line,
+/// so the panes with one are grids, where a view outside a GridRow spans every
+/// column. The line takes the rows' width, because sized by its own width it made
+/// the label column 100 points wider (run 49786833696). With the grid's row
+/// spacing, the padding leaves 15 points between a checkbox and the line under
+/// it, and 17 between the line and a checkbox under it, as Calendar does. No
+/// system value gives either.
 private struct GroupSeparator: View {
     var body: some View {
         Divider()
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.top, 9)
+            .padding(.bottom, 11)
+            .gridCellUnsizedAxes(.horizontal)
     }
 }
 
@@ -237,23 +267,19 @@ struct SourcePane: View {
 /// so the log has a button where Windows has a box.
 struct DiagnosticsPane: View {
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline) {
-            GridRow {
-                Text("The source’s last report:")
-                    .gridColumnAlignment(.trailing)
+        Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: settingsRowSpacing) {
+            settingsRow("The source’s last report:") {
                 Text(Demo.diag).reportStyle()
             }
             GroupSeparator()
-            GridRow {
-                Text("Check-in history:")
+            settingsRow("Check-in history:") {
                 VStack(alignment: .leading) {
                     Text(Demo.uptime).reportStyle()
                     Button("Refresh History") {}
                 }
             }
             GroupSeparator()
-            GridRow {
-                Text("Log:")
+            settingsRow("Log:") {
                 HStack {
                     Button("Open Log…") {}
                     Button("Show in Finder…") {}

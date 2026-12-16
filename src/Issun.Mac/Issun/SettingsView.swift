@@ -6,7 +6,8 @@ import SwiftUI
 /// Mac's columns: labels ending in a colon, lined up on the right of a column,
 /// with their controls after them. Source is a form in that style. The others are
 /// grids, because they have Calendar's separators (GroupSeparator). A setting takes
-/// effect when it's changed, so there's no Apply button.
+/// effect when it's changed, so there's no Apply button. Since Dec 16, 2026, there's
+/// no Status pane: what's wrong shows at the top of General, only while it's wrong.
 struct SettingsView: View {
     let receiver: Receiver
     let loginItem: LoginItem
@@ -19,9 +20,6 @@ struct SettingsView: View {
         TabView(selection: $pane) {
             Tab("General", systemImage: "gearshape", value: "general") {
                 GeneralPane(receiver: receiver, loginItem: loginItem, showInMenuBar: $showInMenuBar, openSetup: openSetup)
-            }
-            Tab("Status", systemImage: "network", value: "status") {
-                StatusPane(receiver: receiver)
             }
             Tab("Source", systemImage: "antenna.radiowaves.left.and.right", value: "source") {
                 Form {
@@ -50,18 +48,45 @@ struct SettingsView: View {
     }
 }
 
-/// Windows' Settings section, with Start with Windows as Open at login.
+/// Windows' Settings section, with Start with Windows as Open at login, under
+/// what's wrong.
 struct GeneralPane: View {
     let receiver: Receiver
     let loginItem: LoginItem
     @Binding var showInMenuBar: Bool
     let openSetup: @MainActor () -> Void
-    @State private var port = ""
-    @State private var portProblem: String?
-    @FocusState private var portFocused: Bool
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: settingsRowSpacing) {
+            // What's wrong, only while it's wrong, as Windows shows an InfoBar at
+            // the top of its window for each (the owner, Dec 16, 2026: "i only want
+            // these things to show up as a banner if there's an error"). The Mac
+            // has no InfoBar, and Apple's settings windows show a problem as words
+            // with the button that fixes it, as Privacy & Security shows a blocked
+            // app with Open Anyway (design library, apple/settings-action-rows). So
+            // each is a row of this pane, labeled as the Status pane labeled them,
+            // first, in the pane the window opens on until people choose another.
+            let problems = receiver.problems
+            if let discord = problems.discord {
+                settingsRow("Discord:") {
+                    Text(discord).problemStyle()
+                }
+            }
+            // A receiver that isn't running has no snapshot to say why, so the
+            // app's own reason comes first.
+            if let stopped = receiver.problem ?? problems.receiver {
+                settingsRow("Receiver:") {
+                    Text(stopped).problemStyle()
+                }
+            }
+            if problems.tailscale != nil, let snapshot = receiver.snapshot {
+                settingsRow("Tailscale:") {
+                    TailscaleControls(receiver: receiver, snapshot: snapshot)
+                }
+            }
+            if problems.any || receiver.problem != nil {
+                GroupSeparator()
+            }
             settingsRow {
                 OpenAtLoginToggle(receiver: receiver, loginItem: loginItem)
             }
@@ -80,17 +105,6 @@ struct GeneralPane: View {
                     }
                 }
             }
-            settingsRow("Port:") {
-                VStack(alignment: .leading) {
-                    // Room for five digits. No system value gives a number field's width.
-                    TextField("Port", text: $port)
-                        .frame(width: 60)
-                        .focused($portFocused)
-                        .onSubmit(applyPort)
-                    Text(portProblem ?? "Where Issun listens on this Mac. Tailscale Funnel has to point at the same port.")
-                        .noteStyle()
-                }
-            }
             GroupSeparator()
             settingsRow {
                 // The owner's words on Windows in Apple's capitals, which the owner
@@ -103,18 +117,6 @@ struct GeneralPane: View {
             }
         }
         .onChange(of: showInMenuBar) { receiver.log("[ui] settings: show in menu bar \(showInMenuBar ? "on" : "off")") }
-        // The field follows the setting, except while someone is typing in it.
-        .onChange(of: receiver.settings?.port, initial: true) { _, saved in
-            if !portFocused, let saved {
-                port = String(saved)
-            }
-        }
-        // Leaving the field applies it, as pressing Return does.
-        .onChange(of: portFocused) { _, focused in
-            if !focused {
-                applyPort()
-            }
-        }
     }
 
     private var publicRead: Binding<Bool> {
@@ -127,27 +129,6 @@ struct GeneralPane: View {
                 if !reply.ok {
                     receiver.log("[ui] settings: public now playing wasn't changed: \(reply.error ?? "no reason given")")
                 }
-            }
-        }
-    }
-
-    private func applyPort() {
-        guard let saved = receiver.settings?.port else { return }
-        let typed = port.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty, typed.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int(typed), (1...65535).contains(value) else {
-            // Windows' sentence (SettingsForm.cs).
-            portProblem = "The port must be a whole number from 1 through 65535."
-            receiver.log("[ui] settings: a port of \(typed.count) characters isn't a port, so it wasn't applied")
-            return
-        }
-        portProblem = nil
-        guard value != saved else { return }
-        receiver.log("[ui] settings: port \(saved) -> \(value)")
-        Task {
-            let reply = await receiver.request("settings", ["port": value])
-            if !reply.ok {
-                portProblem = reply.error
-                receiver.log("[ui] settings: the port wasn't changed: \(reply.error ?? "no reason given")")
             }
         }
     }
@@ -182,39 +163,10 @@ struct OpenAtLoginToggle: View {
     }
 }
 
-/// Windows' Status section as sentences, with what to do about Tailscale.
-struct StatusPane: View {
-    let receiver: Receiver
-
-    var body: some View {
-        if let snapshot = receiver.snapshot {
-            Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: settingsRowSpacing) {
-                settingsRow("Source:") {
-                    // "Last push 12 sec. ago" changes with the clock alone.
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(StatusText.source(snapshot, now: context.date))
-                    }
-                }
-                settingsRow("Discord:") {
-                    Text(StatusText.discord(snapshot.discord)).noteWraps()
-                }
-                settingsRow("Receiver:") {
-                    Text(StatusText.receiver(snapshot.server)).noteWraps()
-                }
-                GroupSeparator()
-                settingsRow("Tailscale:") {
-                    TailscaleControls(receiver: receiver, snapshot: snapshot)
-                }
-            }
-        } else {
-            Text(receiver.problem ?? "Starting…")
-        }
-    }
-}
-
 /// Tailscale's state as a sentence, and what to do about it: Download Tailscale
 /// when it isn't installed, Turn On Funnel whenever Funnel isn't reaching Issun,
 /// as Windows offers it, and Check Again. What Tailscale answers shows under them.
+/// In the General pane while Tailscale has a problem, and in the setup window.
 struct TailscaleControls: View {
     let receiver: Receiver
     let snapshot: Snapshot
@@ -224,7 +176,7 @@ struct TailscaleControls: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(StatusText.tailscale(snapshot.tailscale, port: snapshot.server.port)).noteWraps()
+            Text(StatusText.tailscale(snapshot.tailscale, port: snapshot.server.port)).problemStyle()
             HStack {
                 if snapshot.tailscale?.installed == false {
                     Button("Download Tailscale") {
@@ -277,9 +229,9 @@ struct TailscaleControls: View {
     }
 }
 
-/// Windows' "Connect your relay": the QR code, the endpoint, the key and whether
-/// a source is checking in. The Source pane and the setup window show the same
-/// rows, as Windows' setup page and main window do (the owner, Nov 12, 2026).
+/// Windows' "Connect your relay": whether a source is checking in, the QR code,
+/// the endpoint, the key and the port. The Source pane and the setup window show
+/// the same rows, as Windows' setup page and main window do (the owner, Nov 12, 2026).
 ///
 /// The endpoint field follows the endpoint Issun knows, Tailscale's, until it's
 /// edited, and the QR code follows what's typed. As on Windows, nothing typed is
@@ -303,6 +255,25 @@ struct SourceRows: View {
         let stale = address == nil
         let code = PairingCode.payload(endpoint: codeEndpoint(address), key: key)
 
+        // First since Dec 16, 2026, as on Windows (the owner: "move the "source"
+        // card to the top of the section, and rename said card to "status."").
+        LabeledContent("Status:") {
+            // Until a source checks in, Windows shows a progress ring and the
+            // owner's "Waiting...", then its success mark and "Connected" (Nov 12, 2026).
+            if let s = receiver.snapshot, s.lastCheckinAt > 0, !s.phoneSilent {
+                Label {
+                    Text("Connected")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            } else {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting…")
+                }
+            }
+        }
         // The label lines up with the first line of text beside it, so the
         // button comes first and the code goes on its own row under it.
         LabeledContent("QR code:") {
@@ -367,22 +338,13 @@ struct SourceRows: View {
                 }
             }
         }
-        LabeledContent("Status:") {
-            // Until a source checks in, Windows shows a progress ring and the
-            // owner's "Waiting...", then its success mark and "Connected" (Nov 12, 2026).
-            if let s = receiver.snapshot, s.lastCheckinAt > 0, !s.phoneSilent {
-                Label {
-                    Text("Connected")
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                }
-            } else {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("Waiting…")
-                }
-            }
+        // Where Issun listens on this Mac, chosen when its settings were made, and
+        // changed only in the settings file (the owner, Dec 16, 2026: "add a
+        // "port" card to this section under "key."", "make it editable in the
+        // settings file only").
+        LabeledContent("Port:") {
+            Text(receiver.settings.map { String($0.port) } ?? "")
+                .textSelection(.enabled)
         }
     }
 
@@ -564,6 +526,13 @@ extension Text {
     func noteStyle() -> some View {
         font(.subheadline)
             .foregroundStyle(.secondary)
+            .noteWraps()
+    }
+
+    /// A problem's words, which people can select and copy, as Issun's error
+    /// lines on Windows can.
+    func problemStyle() -> some View {
+        textSelection(.enabled)
             .noteWraps()
     }
 

@@ -4,8 +4,8 @@ import SwiftUI
 /// Issun for the Mac. It shows what a source sends, such as what's playing on a
 /// phone, as Discord Rich Presence, as Issun does on Windows, laid out the way Mac
 /// apps lay out the same things (the owner's rule of Dec 16, 2026). Windows' tray
-/// icon and the window's Status section are a menu bar extra here, and Windows'
-/// one long page is a settings window with a pane for each group of settings. The
+/// icon is a menu bar extra here, and Windows' one long page is a settings window
+/// with a pane for each group of settings, its InfoBars rows at the top of General. The
 /// receiver is the Windows app's own code, run as a program of its own (Receiver).
 @main
 struct IssunApp: App {

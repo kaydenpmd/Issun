@@ -3,8 +3,8 @@ import XCTest
 
 /// Runs Issun on its demo, the receiver's made-up data, and saves pictures of the
 /// setup window, the menu, each pane of the settings window and the About window.
-/// run-mode.sh runs it once in each appearance. The menu's status lines come from
-/// the receiver, so a menu without them means the receiver inside the app didn't run.
+/// run-mode.sh runs it once in each appearance. The menu's song comes from the
+/// receiver, so a menu without it means the receiver inside the app didn't run.
 final class IssunUITests: LabTestCase {
     /// The demo's songs, from the workflow, which passes them on as the app's.
     private var songs: String? {
@@ -67,6 +67,47 @@ final class IssunUITests: LabTestCase {
         XCTAssertNotEqual(app.state, .notRunning, "Issun quit when setup closed")
     }
 
+    /// With Funnel off, the menu's line for it and the General pane's row, with
+    /// Turn On Funnel, as on a Mac that has Tailscale but hasn't set up Funnel yet.
+    func testProblem() {
+        let app = launch(setupShown: true, tailscale: 2)
+        defer { app.terminate() }
+        let item = app.statusItems.firstMatch
+        guard appears(item) else {
+            XCTFail("no status item")
+            return
+        }
+        // The receiver needs a moment to start and send its first snapshot.
+        sleep(3)
+        item.click()
+        let menu = item.menus.firstMatch
+        guard appears(menu, timeout: 5) else {
+            XCTFail("no menu")
+            return
+        }
+        usleep(500_000)
+        let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
+        log("problem menu items: \(titles)")
+        save(XCUIScreen.main.screenshot(), "menu-problem-screen")
+        XCTAssertTrue(titles.contains("Tailscale: Funnel Is Off"), "the menu has no line for Funnel: \(titles)")
+
+        guard chooseSettings(in: menu, of: app, "issun") else {
+            XCTFail("no Settings… in the menu")
+            return
+        }
+        let window = app.windows.firstMatch
+        guard appears(window) else {
+            XCTFail("no settings window")
+            return
+        }
+        settle(window)
+        if choosePane(window, "General") {
+            XCTAssertTrue(window.buttons["Turn On Funnel"].exists, "General has no Turn On Funnel")
+            saveWindow(window, "settings-general-problem")
+        }
+        window.typeKey("w", modifierFlags: .command)
+    }
+
     /// The menu, then each pane of the settings window, then About Issun.
     func testMenuAndSettings() {
         let screen = NSScreen.main
@@ -94,8 +135,12 @@ final class IssunUITests: LabTestCase {
         log("menu items: \(titles)")
         save(XCUIScreen.main.screenshot(), "menu-screen")
         saveText(app.debugDescription, "menu-tree")
-        XCTAssertTrue(titles.contains { $0.hasPrefix("Receiver: Listening") },
-                      "the menu has no line from the receiver: \(titles)")
+        // The demo's first phase plays a song, "title · artist" in the menu.
+        XCTAssertTrue(titles.contains { $0.contains(" · ") },
+                      "the menu has no song from the receiver: \(titles)")
+        // With Tailscale's demo all on, nothing is wrong, so no problem shows.
+        XCTAssertFalse(titles.contains { $0.hasPrefix("Discord:") || $0.hasPrefix("Receiver:") || $0.hasPrefix("Tailscale:") },
+                       "the menu shows a problem with nothing wrong: \(titles)")
 
         guard chooseSettings(in: menu, of: app, "issun") else {
             XCTFail("no Settings… in the menu")
@@ -108,7 +153,7 @@ final class IssunUITests: LabTestCase {
             return
         }
         settle(window)
-        for pane in ["General", "Status", "Source", "Diagnostics"] where choosePane(window, pane) {
+        for pane in ["General", "Source", "Diagnostics"] where choosePane(window, pane) {
             saveWindow(window, "settings-" + pane.lowercased())
         }
         // The QR code without its blur. Its Show is the pane's first, above the key's.

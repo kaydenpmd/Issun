@@ -16,6 +16,8 @@ final class Receiver {
     private(set) var hello: Hello?
     private(set) var settings: ReceiverSettings?
     private(set) var snapshot: Snapshot?
+    /// What's wrong, from each snapshot (StatusText), for the General pane and the menu.
+    private(set) var problems = Problems()
     private(set) var running = false
     /// Why the receiver isn't running, when it should be.
     private(set) var problem: String?
@@ -188,6 +190,7 @@ final class Receiver {
             self.settings = settings
         case .snapshot(let snapshot):
             self.snapshot = snapshot
+            updateProblems(snapshot)
         case .reply(let reply):
             waiting.removeValue(forKey: reply.id)?.resume(returning: reply)
         case .alreadyRunning:
@@ -196,6 +199,20 @@ final class Receiver {
             // Never the line itself, which may hold the key.
             log("[ui] couldn't read a line from the receiver")
         }
+    }
+
+    /// Works out what's wrong now, and logs each problem as it appears, changes and goes.
+    private func updateProblems(_ s: Snapshot) {
+        let now = Problems(
+            discord: StatusText.discordProblem(s.discord, showing: problems.discord),
+            receiver: StatusText.receiverProblem(s.server),
+            tailscale: StatusText.tailscaleProblem(s.tailscale, port: s.server.port))
+        for (name, before, after) in [("Discord", problems.discord, now.discord),
+                                      ("receiver", problems.receiver, now.receiver),
+                                      ("Tailscale", problems.tailscale, now.tailscale)] where before != after {
+            log(after.map { "[ui] \(name) problem: \($0)" } ?? "[ui] \(name) problem gone")
+        }
+        problems = now
     }
 
     private func ended(status: Int32) {

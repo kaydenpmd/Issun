@@ -726,3 +726,50 @@ On Dec 11, 2026, the owner said "do it all" to the proposals above and to the wo
 **Build 225** (1735845, v0.1.0-b225). The owner answered "do all of it" in this session to three proposals: taking the page title out of Issun's and Nuzzle's windows, heading levels, and installing the build. The main window has no page title, and the page starts at Now playing, 13 epx under the title bar, where Windows Settings starts its page's title. What Windows puts at the top of a window with one page isn't measured. The section headers are headings at level 2, and each setup page's title is a heading at level 1, the levels Nuzzle's styles had. The sandbox test reads both through UI Automation's HeadingLevel, which Windows PowerShell 5.1 gives as Level1 and Level2. `dotnet build` had no warnings, `dotnet test` passed 1,203 of 1,203, and two Windows Sandbox runs had no failures, `20261212-092937` with every screen rendered dark and `20261212-093324` with the heading checks. This PC's own session was disconnected, so `--screenshot` refused to render here. CI run 48992368685 released it, and its .exe, `Issun-0.1.0-b225-1735845.exe`, has SHA-256 956c604a63fa48a7259745e4211ce33feb5d3d4972b9e5e7fb5b3ee45ee2b90a.
 
 **Build 225 went on the owner's PC** at 09:39 with `tools/install-local.ps1`, which built it from 1735845 (SHA-256 48BE4980…217316B, its own build, not CI's). The receiver was down 8.0 s, build 219 is kept as `Issun.exe.b219.bak`, and `/version` answered `issun 0.1.0 (225)`. The log has `[init] issun 0.1.0 (225) (1735845)` at 09:39:45, and Funnel ready and `[rpc] connected to Discord` at 09:39:46. The phone last checked in at 23:11:01 on Dec 11, 2026, so its first check-in with build 225 is still to come. Build 224 was never installed. Nuzzle's window lost its page title the same way, in Tuner's db2521d, which stays on this PC with Tuner's other unpushed commits.
+
+## Dec 16, 2026: build 227 shows problems as InfoBars and chooses the port at first run
+
+**What the owner asked.** "in the "connect your relay" section in issun, move the "source" card to the top of the section, and rename said card to "status." add a "port" card to this section under "key." and for now, let's pick a port to use in issun and lock it in. automatically and invisibly choose a free one at setup or something, and make it editable in the settings file only. so that means remove the "port" card from the "settings" section. / and with all that, remove the "source" section. i only want these things to show up as a banner if there's an error. like how ammy tells you if it doesn't have music access." Then: "these instructions are all with the windows app in mind. adapt as needed for the macos app". Claude read "the "source" section" as the main window's Status section, whose cards were Source, Discord, Receiver and Tailscale, and said so before building.
+
+**What build 227 changes.**
+
+- The main window has no Status section. Discord, the receiver and Tailscale each have an InfoBar at the top of the page, open only while that part is wrong, and "Couldn't start" is an InfoBar too. Their words are the ones the status rows had for the same states (`StatusText.DiscordProblem`, `ReceiverProblem` and `TailscaleProblem`).
+- Tailscale's InfoBar is a Warning while Funnel reaches Issun with a caveat, such as Funnel started in a terminal without `--bg`, and an Error otherwise. Turn on Funnel and Check again sit under its message.
+- Discord's InfoBar keeps its words while Discord reconnects, so it doesn't close and open again with each try. None of the InfoBars can be closed. Each message can be selected, as Issun's error lines can be since build 222.
+- The Status section's Source card, with "Checking in, last push 12s ago", went with the section. Connect your relay's own card, the one setup shows, is now titled Status and comes first, and a Port card follows Key. Setup's page changed the same way, because it's the same control.
+- Settings has no Port field. New settings take 8787 if nothing is using it, else the first free port from 8788 to 8886, and 8787 if none is. A file that exists keeps its port. The owner's PC stays on 8787. Only an edit to the file changes the port.
+- The port messages changed. Before, they were `Port 8787 is already in use — is relay.py still running?` and `Windows has reserved port 8787 (see: netsh interface ipv4 show excludedportrange protocol=tcp) — choose another port`. Now the log and the tray name only the cause, "Another program is using port 8787." or "Windows has reserved port 8787 for another use." The receiver's InfoBar adds "To use another port, quit Issun, change "port" in", the settings file's path, and "and open Issun again."
+- The Discord user's name, "Connected as" on the Status section's Discord card, is now shown nowhere.
+
+**Each InfoBar is a `Views/ProblemInfoBar`**, an InfoBar that opens while it has a message and is collapsed otherwise, because a closed InfoBar keeps its margin. They sit 4 epx apart above Now playing. InfoBar lays out a message with nothing beside it vertically, since its InfoBarPanel.cpp treats a panel with one item "as vertical" (microsoft-ui-xaml at 908a37d). So in Windows Sandbox at 96 dpi, an InfoBar with a two-line message is 72 epx tall: 14 above the message, 40 of message and 18 below. The Tailscale InfoBar with its buttons is 122. The buttons sit 16 epx from the InfoBar's right edge and 18 above its bottom, the space the template leaves around its own action button. InfoBar has no property that makes its message selectable, so ProblemInfoBar finds the TextBlock named Message in WinAppSDK 2.6.5's template and sets `IsTextSelectionEnabled`, and it logs a line if a later template renames the TextBlock.
+
+**`PortProbe` tests a port** by starting and stopping a TcpListener on 127.0.0.1, and logs why a port isn't free. `SettingsStore` asks it only when it makes a new file. Tests pass their own probe, so no test binds a port to choose one. The host still tries a taken port again every 15 s.
+
+**Checks.** `dotnet build Issun.sln` had no warnings, and `dotnet test` passed 1,209 of 1,209. In Windows Sandbox, run 20261216-164941 rendered every screen and run 20261216-165811 passed the first run, before the cleanup below. After it, run 20261216-172358 rendered every screen in dark mode and passed the first run. The Discord and Tailscale InfoBars showed in a real window, and UI Automation found both messages selectable, with selection Single, where Now playing's text has None.
+
+Run 20261216-172857 added the sandbox's new `port` step after the first run, and passed. With another program holding 8787, a new settings file chose 8788, and the log said "[config] port 8787 is in use, so the new settings use port 8788". With the file changed back to 8787, the main window showed the receiver's InfoBar, "Another program is using port 8787. To use another port, quit Issun, change "port" in C:\Users\WDAGUtilityAccount\AppData\Roaming\Issun\settings.json, and open Issun again.", and its message could be selected. The InfoBar closed 13 s after the port came free, when the host's retry took the port, and `/health` on 8787 answered `ok`.
+
+**/simplify.** Its reviewers read the change for reuse, simplification, efficiency and altitude. These were fixed:
+
+- ProblemInfoBar replaced an attached property, a `Bind.Has` function and two bindings on each InfoBar.
+- The advice on changing the port moved out of the receiver's code. `ServerStatus.PortUnavailable` marks a port that another program has or Windows has reserved. The InfoBar adds the advice when it's set, and the tray's tooltip keeps to the cause.
+- The main window no longer reads the host again whenever its visibility changes, and setup lost its one-second timer, since neither window counts seconds now. With them went `SetupViewModel.SourceStatus`, which no XAML bound, `StatusText.Phone`, `TimeText.Ago` and `WindowFit.IsShowing`.
+- The settings form loads its one field once, because only Apply changes it.
+- `StatusText.Discord` and `Receiver` return the tray's words alone, without the branches only the Status section used.
+- `TailscaleStatus.FunnelReachesIssun` names the check that four places spelled out.
+- The Port card reads the port once, and PortProbe disposes its listener.
+- The host's branch for a port changed from the window, which nothing can reach now, went with its lock.
+
+These were left, with the reason:
+
+- Moving Discord's reconnect handling into PresenceWorker, because it would change the Core's status sequence and the tray's words.
+- Removing `Validate`'s check of the port, because it guards `UpdateSettingsAsync` for every caller.
+- Dropping `DiscordStatus.User`, which nothing shows now, because it touches the Core, a test and the Mac app.
+- Replacing `StatusLine` with strings in setup, which is outside this change.
+- `tools/install-local.ps1` reading `/version` on 8787 only, because the owner's PC keeps 8787.
+
+The WinUI plugin's analyzer isn't installed in Issun. Its checks didn't run on this change.
+
+**The release.** Build 227 is 0c43501, and CI run 49932785420 released it as v0.1.0-b227, with `Issun-0.1.0-b227-0c43501.exe`. Build 225 stays installed on the owner's PC until the owner says yes to an update.
+
+**The Mac app.** The Mac app on the `mac-app` branch takes the same changes, laid out as a Mac app lays them out. It stays off `main` until the owner says to merge it.

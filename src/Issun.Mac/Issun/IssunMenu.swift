@@ -16,17 +16,11 @@ struct IssunMenu: View {
     var body: some View {
         if let snapshot = receiver.snapshot {
             Text(MenuText.nowPlaying(snapshot))
-            let problems = receiver.problems
-            if problems.any {
+            let lines = MenuText.problems(receiver.problems, snapshot)
+            if !lines.isEmpty {
                 Divider()
-                if problems.discord != nil {
-                    Text("Discord: \(MenuText.discord(snapshot.discord))")
-                }
-                if problems.receiver != nil {
-                    Text("Receiver: \(MenuText.receiver(snapshot.server))")
-                }
-                if problems.tailscale != nil {
-                    Text("Tailscale: \(MenuText.tailscale(snapshot.tailscale, port: snapshot.server.port))")
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
                 }
             }
         } else {

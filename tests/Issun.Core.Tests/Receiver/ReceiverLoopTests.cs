@@ -58,7 +58,6 @@ public class ReceiverLoopTests
         Assert.Equal(1_800_000_000.5, s.GetProperty("lastCheckinAt").GetDouble());
         Assert.Equal("Ammy", s.GetProperty("sourceName").GetString());
         Assert.Equal("connected", s.GetProperty("discord").GetProperty("state").GetString());
-        Assert.Equal("demo-user", s.GetProperty("discord").GetProperty("user").GetString());
         Assert.True(s.GetProperty("server").GetProperty("listening").GetBoolean());
         Assert.False(s.GetProperty("server").GetProperty("portUnavailable").GetBoolean());
         Assert.True(s.GetProperty("tailscale").GetProperty("funnelTargetsPort").GetBoolean());
@@ -327,18 +326,18 @@ public class ReceiverLoopTests
     [Fact]
     public void Fields_of_the_wrong_kind_are_left_out()
     {
-        var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","port":"9000","publicRead":"yes","line":3}""");
+        var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","publicRead":"yes","line":3}""");
 
         Assert.Equal(new ReceiverCommand("settings", null, null, null), command);
     }
 
     [Fact]
-    public void Numbers_that_dont_fit_are_left_out_and_a_port_is_ignored()
+    public void Numbers_that_dont_fit_are_left_out()
     {
         Assert.Equal(new ReceiverCommand("settings", null, null, null),
-            ReceiverCommand.Parse("""{"op":"settings","id":1.5,"port":1e12}"""));
+            ReceiverCommand.Parse("""{"op":"settings","id":1.5}"""));
         Assert.Equal(new ReceiverCommand("settings", 2, null, false),
-            ReceiverCommand.Parse("""{"op":"settings","id":2,"port":-1,"publicRead":false}"""));
+            ReceiverCommand.Parse("""{"op":"settings","id":2,"publicRead":false}"""));
     }
 
     /// <summary>The app's side: what it sends the receiver and what it hears back.</summary>

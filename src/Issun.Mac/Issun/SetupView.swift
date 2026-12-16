@@ -15,7 +15,7 @@ struct SetupView: View {
             // Windows' heading for its first page.
             Section("Make this Mac reachable with a Tailscale Funnel") {
                 if let snapshot = receiver.snapshot {
-                    TailscaleControls(receiver: receiver, snapshot: snapshot)
+                    TailscaleControls(receiver: receiver, tailscale: snapshot.tailscale, port: snapshot.server.port)
                 } else {
                     Text(receiver.problem ?? "Starting…")
                 }

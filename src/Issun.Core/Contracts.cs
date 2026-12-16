@@ -397,7 +397,7 @@ public interface IIssunHost : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct = default);
 
-    /// <summary>Saves, then applies.</summary>
+    /// <summary>Saves, then applies. The port stays the one Issun started with, because only the settings file changes it.</summary>
     Task UpdateSettingsAsync(Settings updated);
 
     /// <summary>Replaces the key and returns it. Ammy stops being accepted until its Key field is updated.</summary>

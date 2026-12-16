@@ -163,16 +163,8 @@ public sealed class ReceiverLoop
     {
         var current = _host.Settings;
         var updated = current with { PublicRead = command.PublicRead ?? current.PublicRead };
-        try
-        {
-            await _host.UpdateSettingsAsync(updated).ConfigureAwait(false);
-        }
-        catch (ArgumentException ex)
-        {
-            Log.Write($"[receiver] settings not changed: {ex.Message}");
-            Reply(command.Id, false, w => w.WriteString("error", ex.Message));
-            return;
-        }
+        // A host that refuses throws, and Start logs it and answers with its reason.
+        await _host.UpdateSettingsAsync(updated).ConfigureAwait(false);
         Send(SettingsEvent);
         Reply(command.Id, true);
     }

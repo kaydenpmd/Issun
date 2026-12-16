@@ -40,6 +40,49 @@ final class IssunUITests: LabTestCase {
         return true
     }
 
+    /// Opens the menu bar extra's menu and saves a picture of it. Nil, with the
+    /// test failed, when the status item or its menu doesn't appear.
+    private func openMenu(_ app: XCUIApplication, _ name: String) -> (item: XCUIElement, menu: XCUIElement, titles: [String])? {
+        let item = app.statusItems.firstMatch
+        guard appears(item) else {
+            save(XCUIScreen.main.screenshot(), "no-status-item-screen")
+            XCTFail("no status item")
+            return nil
+        }
+        // The receiver needs a moment to start and send its first snapshot,
+        // and the demo's phone checks in as it starts.
+        sleep(3)
+        item.click()
+        let menu = item.menus.firstMatch
+        guard appears(menu, timeout: 5) else {
+            XCTFail("no menu")
+            return nil
+        }
+        // A menu fades in, which changes no frame that settle() could wait on.
+        usleep(500_000)
+        let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
+        log("\(name) items: \(titles)")
+        save(XCUIScreen.main.screenshot(), name + "-screen")
+        return (item: item, menu: menu, titles: titles)
+    }
+
+    /// Chooses Settings… in the menu and waits for its window to settle. Nil,
+    /// with the test failed, when either is missing.
+    private func openSettings(from menu: XCUIElement, of app: XCUIApplication) -> XCUIElement? {
+        guard chooseSettings(in: menu, of: app, "issun") else {
+            XCTFail("no Settings… in the menu")
+            return nil
+        }
+        let window = app.windows.firstMatch
+        guard appears(window) else {
+            save(XCUIScreen.main.screenshot(), "no-window-screen")
+            XCTFail("no settings window")
+            return nil
+        }
+        settle(window)
+        return window
+    }
+
     /// The first run's setup window, with Tailscale's Funnel off, as on a Mac
     /// that has Tailscale but hasn't set up Funnel yet.
     func testSetup() {
@@ -72,35 +115,10 @@ final class IssunUITests: LabTestCase {
     func testProblem() {
         let app = launch(setupShown: true, tailscale: 2)
         defer { app.terminate() }
-        let item = app.statusItems.firstMatch
-        guard appears(item) else {
-            XCTFail("no status item")
-            return
-        }
-        // The receiver needs a moment to start and send its first snapshot.
-        sleep(3)
-        item.click()
-        let menu = item.menus.firstMatch
-        guard appears(menu, timeout: 5) else {
-            XCTFail("no menu")
-            return
-        }
-        usleep(500_000)
-        let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
-        log("problem menu items: \(titles)")
-        save(XCUIScreen.main.screenshot(), "menu-problem-screen")
-        XCTAssertTrue(titles.contains("Tailscale: Funnel Is Off"), "the menu has no line for Funnel: \(titles)")
+        guard let opened = openMenu(app, "menu-problem") else { return }
+        XCTAssertTrue(opened.titles.contains("Tailscale: Funnel Is Off"), "the menu has no line for Funnel: \(opened.titles)")
 
-        guard chooseSettings(in: menu, of: app, "issun") else {
-            XCTFail("no Settings… in the menu")
-            return
-        }
-        let window = app.windows.firstMatch
-        guard appears(window) else {
-            XCTFail("no settings window")
-            return
-        }
-        settle(window)
+        guard let window = openSettings(from: opened.menu, of: app) else { return }
         if choosePane(window, "General") {
             XCTAssertTrue(window.buttons["Turn On Funnel"].exists, "General has no Turn On Funnel")
             saveWindow(window, "settings-general-problem")
@@ -114,26 +132,8 @@ final class IssunUITests: LabTestCase {
         log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), songs \(songs ?? "none")")
         let app = launch(setupShown: true, tailscale: 3)
         defer { app.terminate() }
-        let item = app.statusItems.firstMatch
-        guard appears(item) else {
-            save(XCUIScreen.main.screenshot(), "no-status-item-screen")
-            XCTFail("no status item")
-            return
-        }
-        // The receiver needs a moment to start and send its first snapshot,
-        // and the demo's phone checks in as it starts.
-        sleep(3)
-        item.click()
-        let menu = item.menus.firstMatch
-        guard appears(menu, timeout: 5) else {
-            XCTFail("no menu")
-            return
-        }
-        // A menu fades in, which changes no frame that settle() could wait on.
-        usleep(500_000)
-        let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
-        log("menu items: \(titles)")
-        save(XCUIScreen.main.screenshot(), "menu-screen")
+        guard let opened = openMenu(app, "menu") else { return }
+        let titles = opened.titles
         saveText(app.debugDescription, "menu-tree")
         // The demo's first phase plays a song, "title · artist" in the menu.
         XCTAssertTrue(titles.contains { $0.contains(" · ") },
@@ -142,17 +142,7 @@ final class IssunUITests: LabTestCase {
         XCTAssertFalse(titles.contains { $0.hasPrefix("Discord:") || $0.hasPrefix("Receiver:") || $0.hasPrefix("Tailscale:") },
                        "the menu shows a problem with nothing wrong: \(titles)")
 
-        guard chooseSettings(in: menu, of: app, "issun") else {
-            XCTFail("no Settings… in the menu")
-            return
-        }
-        let window = app.windows.firstMatch
-        guard appears(window) else {
-            save(XCUIScreen.main.screenshot(), "no-window-screen")
-            XCTFail("no settings window")
-            return
-        }
-        settle(window)
+        guard let window = openSettings(from: opened.menu, of: app) else { return }
         for pane in ["General", "Source", "Diagnostics"] where choosePane(window, pane) {
             saveWindow(window, "settings-" + pane.lowercased())
         }
@@ -178,8 +168,8 @@ final class IssunUITests: LabTestCase {
         }
 
         // About Issun shows the app icon as macOS draws it.
-        item.click()
-        let about = menu.menuItems["About Issun"]
+        opened.item.click()
+        let about = opened.menu.menuItems["About Issun"]
         guard appears(about, timeout: 5) else {
             XCTFail("no About Issun in the menu")
             return

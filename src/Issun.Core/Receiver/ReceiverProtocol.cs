@@ -98,7 +98,6 @@ public static class ReceiverEvents
             DiscordLinkState.Connecting => "connecting",
             _ => "disconnected",
         });
-        w.WriteString("user", s.Discord.User);
         w.WriteString("detail", s.Discord.Detail);
         w.WriteEndObject();
 

@@ -72,19 +72,17 @@ struct GeneralPane: View {
                     Text(discord).problemStyle()
                 }
             }
-            // A receiver that isn't running has no snapshot to say why, so the
-            // app's own reason comes first.
-            if let stopped = receiver.problem ?? problems.receiver {
+            if let reason = problems.receiver {
                 settingsRow("Receiver:") {
-                    Text(stopped).problemStyle()
+                    Text(reason).problemStyle()
                 }
             }
             if problems.tailscale != nil, let snapshot = receiver.snapshot {
                 settingsRow("Tailscale:") {
-                    TailscaleControls(receiver: receiver, snapshot: snapshot)
+                    TailscaleControls(receiver: receiver, tailscale: snapshot.tailscale, port: snapshot.server.port)
                 }
             }
-            if problems.any || receiver.problem != nil {
+            if problems.any {
                 GroupSeparator()
             }
             settingsRow {
@@ -169,23 +167,26 @@ struct OpenAtLoginToggle: View {
 /// In the General pane while Tailscale has a problem, and in the setup window.
 struct TailscaleControls: View {
     let receiver: Receiver
-    let snapshot: Snapshot
+    // Only what the row shows, so a check-in that changes neither leaves the
+    // row as it was.
+    let tailscale: Snapshot.Tailscale?
+    let port: Int
     @Environment(\.openURL) private var openURL
     @State private var output: String?
     @State private var busy = false
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(StatusText.tailscale(snapshot.tailscale, port: snapshot.server.port)).problemStyle()
+            Text(StatusText.tailscale(tailscale, port: port)).problemStyle()
             HStack {
-                if snapshot.tailscale?.installed == false {
+                if tailscale?.installed == false {
                     Button("Download Tailscale") {
                         receiver.log("[ui] Download Tailscale")
                         // Tailscale's page for the Mac, which has both its versions.
                         openURL(URL(string: "https://tailscale.com/download/mac")!)
                     }
                 }
-                if StatusText.offerFunnel(snapshot.tailscale) {
+                if StatusText.offerFunnel(tailscale) {
                     Button("Turn On Funnel", action: turnOnFunnel)
                 }
                 Button("Check Again", action: checkAgain)

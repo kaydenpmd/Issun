@@ -181,7 +181,8 @@ public sealed class DemoHost : IIssunHost
     public async Task UpdateSettingsAsync(Settings updated)
     {
         await Task.Delay(250);
-        lock (_gate) _settings = updated;
+        // As IssunHost, a save keeps the port.
+        lock (_gate) _settings = updated with { Port = _settings.Port };
         Log.Write("[demo] settings saved (in memory only)");
         Tick();
     }

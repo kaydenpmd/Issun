@@ -180,7 +180,9 @@ public sealed class IssunHost : IIssunHost
 
     public async Task UpdateSettingsAsync(Settings updated)
     {
-        updated = Locked(updated);
+        // Only the settings file changes the port (Dec 16, 2026), so a save keeps
+        // the port Issun started with, which the server listens on.
+        updated = Locked(updated) with { Port = _config.Settings.Port };
         var problem = Validate(updated);
         if (problem is not null)
             throw new ArgumentException(problem);
@@ -405,8 +407,6 @@ public sealed class IssunHost : IIssunHost
 
     private static string? Validate(Settings s)
     {
-        if (s.Port is < 1 or > 65535)
-            return "Port must be between 1 and 65535.";
         if (s.Key.Length == 0)
             return "The key can't be empty. Without one, nothing could authenticate.";
         if (s.StatusLine is not ("name" or "state" or "details"))

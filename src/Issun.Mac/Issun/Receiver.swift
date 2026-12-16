@@ -16,8 +16,16 @@ final class Receiver {
     private(set) var hello: Hello?
     private(set) var settings: ReceiverSettings?
     private(set) var snapshot: Snapshot?
-    /// What's wrong, from each snapshot (StatusText), for the General pane and the menu.
-    private(set) var problems = Problems()
+    /// What's wrong, for the General pane and the menu. While the receiver
+    /// isn't running, the app's own reason takes the receiver's place, because
+    /// a receiver that stopped sends no snapshot to say why.
+    var problems: Problems {
+        var shown = reported
+        shown.receiver = problem ?? shown.receiver
+        return shown
+    }
+    /// What's wrong, from each snapshot (StatusText).
+    private var reported = Problems()
     private(set) var running = false
     /// Why the receiver isn't running, when it should be.
     private(set) var problem: String?
@@ -204,15 +212,15 @@ final class Receiver {
     /// Works out what's wrong now, and logs each problem as it appears, changes and goes.
     private func updateProblems(_ s: Snapshot) {
         let now = Problems(
-            discord: StatusText.discordProblem(s.discord, showing: problems.discord),
+            discord: StatusText.discordProblem(s.discord, showing: reported.discord),
             receiver: StatusText.receiverProblem(s.server, settingsFile: hello?.settingsFile),
             tailscale: StatusText.tailscaleProblem(s.tailscale, port: s.server.port))
-        for (name, before, after) in [("Discord", problems.discord, now.discord),
-                                      ("receiver", problems.receiver, now.receiver),
-                                      ("Tailscale", problems.tailscale, now.tailscale)] where before != after {
+        for (name, before, after) in [("Discord", reported.discord, now.discord),
+                                      ("receiver", reported.receiver, now.receiver),
+                                      ("Tailscale", reported.tailscale, now.tailscale)] where before != after {
             log(after.map { "[ui] \(name) problem: \($0)" } ?? "[ui] \(name) problem gone")
         }
-        problems = now
+        reported = now
     }
 
     private func ended(status: Int32) {

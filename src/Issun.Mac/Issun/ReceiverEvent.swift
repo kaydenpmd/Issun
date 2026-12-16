@@ -35,7 +35,7 @@ struct Hello: Decodable {
     let commit: String
     let firstRun: Bool
     let logFile: String?
-    let settingsFile: String?
+    let settingsFile: String
 }
 
 /// The settings the app shows. The key is among them, so the app never logs them.
@@ -71,7 +71,6 @@ struct Snapshot: Decodable, Equatable {
     struct Discord: Decodable, Equatable {
         /// connected, connecting or disconnected.
         let state: String
-        let user: String?
         let detail: String?
     }
 
@@ -81,7 +80,7 @@ struct Snapshot: Decodable, Equatable {
         let error: String?
         /// The port is why the receiver isn't listening: another program has it.
         /// Another port fixes it.
-        let portUnavailable: Bool?
+        let portUnavailable: Bool
     }
 
     struct Tailscale: Decodable, Equatable {
@@ -91,6 +90,10 @@ struct Snapshot: Decodable, Equatable {
         let funnelOn: Bool
         let funnelTargetsPort: Bool
         let detail: String?
+
+        /// Funnel is on and sends the internet's requests to Issun's port, as
+        /// Core's TailscaleStatus.FunnelReachesIssun.
+        var funnelReachesIssun: Bool { funnelOn && funnelTargetsPort }
     }
 
     /// The source's current track. Nil when it isn't playing or has gone quiet.

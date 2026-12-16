@@ -20,8 +20,9 @@ TEST_RUNNER_LAB_MODE="$MODE" xcodebuild test-without-building \
 tail -25 "$OUT/xcodebuild-test.log"
 
 for d in "$HOME"/Library/Containers/*"$CONTAINER"*/Data/tmp "${TMPDIR:-/tmp}"; do
-  echo "copying this mode's files from $d"
-  find "$d" -maxdepth 1 -type f \( -name "$MODE-*" -o -name 'events.txt' \) -exec cp {} "$OUT/tests/" \; 2>/dev/null || true
+  # Moved, not copied, so the next mode's events.txt holds only its own lines (run 49780658215).
+  echo "moving this mode's files from $d"
+  find "$d" -maxdepth 1 -type f \( -name "$MODE-*" -o -name 'events.txt' \) -exec mv {} "$OUT/tests/" \; 2>/dev/null || true
 done
 if [ -n "$PROCESS" ]; then
   log show --start "$START" --style compact --predicate "process == \"$PROCESS\"" > "$OUT/app-log.txt" 2>&1 || true

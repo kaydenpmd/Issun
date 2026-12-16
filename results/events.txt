@@ -1,174 +1,174 @@
-1797416014.076 dark start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
-1797416033.560 dark status item found by query 2, frame {{748, 3}, {36, 24}}
-1797416036.352 dark menu exists true, frame {{744, 31}, {233, 152}}
-1797416036.599 dark saved dark-menu-screen.png
-1797416043.308 dark window window-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416043.379 dark saved dark-window-00-window.png
-1797416043.416 dark saved dark-window-00-screen.png
-1797416044.141 dark scroll view exists true, frame {{258, 98}, {508, 573}}
-1797416046.502 dark window window-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416046.591 dark saved dark-window-01-window.png
-1797416046.636 dark saved dark-window-01-screen.png
-1797416048.509 dark window window-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416048.563 dark saved dark-window-02-window.png
-1797416048.600 dark saved dark-window-02-screen.png
-1797416050.381 dark window window-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416050.422 dark saved dark-window-03-window.png
-1797416050.459 dark saved dark-window-03-screen.png
-1797416052.166 dark window window-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416052.217 dark saved dark-window-04-window.png
-1797416052.249 dark saved dark-window-04-screen.png
-1797416053.876 dark window window-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416053.922 dark saved dark-window-05-window.png
-1797416053.961 dark saved dark-window-05-screen.png
-1797416055.734 dark window window-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416055.786 dark saved dark-window-06-window.png
-1797416055.828 dark saved dark-window-06-screen.png
-1797416057.473 dark window window-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416057.507 dark saved dark-window-07-window.png
-1797416057.535 dark saved dark-window-07-screen.png
-1797416059.213 dark window window-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416059.268 dark saved dark-window-08-window.png
-1797416059.309 dark saved dark-window-08-screen.png
-1797416060.897 dark window window-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416060.954 dark saved dark-window-09-window.png
-1797416060.980 dark saved dark-window-09-screen.png
-1797416062.538 dark window window-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416062.593 dark saved dark-window-10-window.png
-1797416062.675 dark saved dark-window-10-screen.png
-1797416064.392 dark window window-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416064.436 dark saved dark-window-11-window.png
-1797416064.468 dark saved dark-window-11-screen.png
-1797416066.035 dark window window-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416066.071 dark saved dark-window-12-window.png
-1797416066.098 dark saved dark-window-12-screen.png
-1797416086.714 dark status item found by query 2, frame {{748, 3}, {36, 24}}
-1797416089.342 dark menu exists true, frame {{744, 31}, {233, 152}}
-1797416094.267 dark window expanded-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416094.328 dark saved dark-expanded-00-window.png
-1797416094.381 dark saved dark-expanded-00-screen.png
-1797416094.963 dark scroll view exists true, frame {{258, 98}, {508, 573}}
-1797416096.949 dark window expanded-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416096.995 dark saved dark-expanded-01-window.png
-1797416097.031 dark saved dark-expanded-01-screen.png
-1797416098.775 dark window expanded-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416098.815 dark saved dark-expanded-02-window.png
-1797416098.858 dark saved dark-expanded-02-screen.png
-1797416100.792 dark window expanded-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416100.832 dark saved dark-expanded-03-window.png
-1797416100.906 dark saved dark-expanded-03-screen.png
-1797416102.574 dark window expanded-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416102.623 dark saved dark-expanded-04-window.png
-1797416102.650 dark saved dark-expanded-04-screen.png
-1797416104.555 dark window expanded-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416104.596 dark saved dark-expanded-05-window.png
-1797416104.636 dark saved dark-expanded-05-screen.png
-1797416106.586 dark window expanded-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416106.645 dark saved dark-expanded-06-window.png
-1797416106.716 dark saved dark-expanded-06-screen.png
-1797416108.587 dark window expanded-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416108.637 dark saved dark-expanded-07-window.png
-1797416108.695 dark saved dark-expanded-07-screen.png
-1797416110.560 dark window expanded-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416110.597 dark saved dark-expanded-08-window.png
-1797416110.626 dark saved dark-expanded-08-screen.png
-1797416112.503 dark window expanded-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416112.546 dark saved dark-expanded-09-window.png
-1797416112.593 dark saved dark-expanded-09-screen.png
-1797416114.488 dark window expanded-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416114.528 dark saved dark-expanded-10-window.png
-1797416114.560 dark saved dark-expanded-10-screen.png
-1797416116.282 dark window expanded-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416116.328 dark saved dark-expanded-11-window.png
-1797416116.354 dark saved dark-expanded-11-screen.png
-1797416118.265 dark window expanded-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416118.317 dark saved dark-expanded-12-window.png
-1797416118.357 dark saved dark-expanded-12-screen.png
-1797416119.373 dark done
-1797416142.993 light start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
-1797416160.665 light status item found by query 2, frame {{748, 3}, {36, 24}}
-1797416163.360 light menu exists true, frame {{744, 31}, {233, 152}}
-1797416163.413 light saved light-menu-screen.png
-1797416168.578 light window window-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416168.643 light saved light-window-00-window.png
-1797416168.697 light saved light-window-00-screen.png
-1797416169.253 light scroll view exists true, frame {{258, 98}, {508, 573}}
-1797416171.380 light window window-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416171.433 light saved light-window-01-window.png
-1797416171.516 light saved light-window-01-screen.png
-1797416173.422 light window window-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416173.488 light saved light-window-02-window.png
-1797416173.536 light saved light-window-02-screen.png
-1797416175.340 light window window-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416175.396 light saved light-window-03-window.png
-1797416175.498 light saved light-window-03-screen.png
-1797416177.199 light window window-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416177.231 light saved light-window-04-window.png
-1797416177.266 light saved light-window-04-screen.png
-1797416179.001 light window window-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416179.051 light saved light-window-05-window.png
-1797416179.193 light saved light-window-05-screen.png
-1797416180.881 light window window-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416180.933 light saved light-window-06-window.png
-1797416181.066 light saved light-window-06-screen.png
-1797416182.817 light window window-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416182.897 light saved light-window-07-window.png
-1797416182.940 light saved light-window-07-screen.png
-1797416184.718 light window window-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416184.810 light saved light-window-08-window.png
-1797416184.841 light saved light-window-08-screen.png
-1797416186.563 light window window-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416186.616 light saved light-window-09-window.png
-1797416186.756 light saved light-window-09-screen.png
-1797416188.431 light window window-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416188.465 light saved light-window-10-window.png
-1797416188.505 light saved light-window-10-screen.png
-1797416190.278 light window window-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416190.454 light saved light-window-11-window.png
-1797416190.582 light saved light-window-11-screen.png
-1797416192.395 light window window-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416192.542 light saved light-window-12-window.png
-1797416192.576 light saved light-window-12-screen.png
-1797416213.716 light status item found by query 2, frame {{748, 3}, {36, 24}}
-1797416216.309 light menu exists true, frame {{744, 31}, {233, 152}}
-1797416221.167 light window expanded-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416221.230 light saved light-expanded-00-window.png
-1797416221.266 light saved light-expanded-00-screen.png
-1797416221.815 light scroll view exists true, frame {{258, 98}, {508, 573}}
-1797416223.741 light window expanded-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416223.781 light saved light-expanded-01-window.png
-1797416223.840 light saved light-expanded-01-screen.png
-1797416225.532 light window expanded-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416225.574 light saved light-expanded-02-window.png
-1797416225.616 light saved light-expanded-02-screen.png
-1797416227.339 light window expanded-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416227.374 light saved light-expanded-03-window.png
-1797416227.409 light saved light-expanded-03-screen.png
-1797416229.210 light window expanded-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416229.263 light saved light-expanded-04-window.png
-1797416229.306 light saved light-expanded-04-screen.png
-1797416231.144 light window expanded-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416231.188 light saved light-expanded-05-window.png
-1797416231.231 light saved light-expanded-05-screen.png
-1797416233.082 light window expanded-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416233.125 light saved light-expanded-06-window.png
-1797416233.153 light saved light-expanded-06-screen.png
-1797416234.991 light window expanded-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416235.100 light saved light-expanded-07-window.png
-1797416235.146 light saved light-expanded-07-screen.png
-1797416236.924 light window expanded-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416236.969 light saved light-expanded-08-window.png
-1797416237.005 light saved light-expanded-08-screen.png
-1797416238.754 light window expanded-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416238.788 light saved light-expanded-09-window.png
-1797416238.821 light saved light-expanded-09-screen.png
-1797416240.586 light window expanded-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416240.650 light saved light-expanded-10-window.png
-1797416240.692 light saved light-expanded-10-screen.png
-1797416242.469 light window expanded-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416242.524 light saved light-expanded-11-window.png
-1797416242.558 light saved light-expanded-11-screen.png
-1797416244.363 light window expanded-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
-1797416244.411 light saved light-expanded-12-window.png
-1797416244.444 light saved light-expanded-12-screen.png
-1797416245.518 light done
+1797421167.144 dark start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
+1797421191.548 dark status item found by query 2, frame {{748, 3}, {36, 24}}
+1797421194.216 dark menu exists true, frame {{590, 31}, {428, 152}}
+1797421194.365 dark saved dark-menu-screen.png
+1797421200.015 dark window window-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421200.085 dark saved dark-window-00-window.png
+1797421200.140 dark saved dark-window-00-screen.png
+1797421200.455 dark scroll view exists true, frame {{258, 98}, {508, 573}}
+1797421202.299 dark window window-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421202.326 dark saved dark-window-01-window.png
+1797421202.347 dark saved dark-window-01-screen.png
+1797421203.939 dark window window-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421203.977 dark saved dark-window-02-window.png
+1797421203.999 dark saved dark-window-02-screen.png
+1797421205.614 dark window window-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421205.653 dark saved dark-window-03-window.png
+1797421205.674 dark saved dark-window-03-screen.png
+1797421207.326 dark window window-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421207.373 dark saved dark-window-04-window.png
+1797421207.399 dark saved dark-window-04-screen.png
+1797421209.027 dark window window-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421209.072 dark saved dark-window-05-window.png
+1797421209.097 dark saved dark-window-05-screen.png
+1797421210.950 dark window window-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421211.006 dark saved dark-window-06-window.png
+1797421211.032 dark saved dark-window-06-screen.png
+1797421212.736 dark window window-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421212.777 dark saved dark-window-07-window.png
+1797421212.807 dark saved dark-window-07-screen.png
+1797421214.471 dark window window-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421214.521 dark saved dark-window-08-window.png
+1797421214.563 dark saved dark-window-08-screen.png
+1797421216.412 dark window window-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421216.477 dark saved dark-window-09-window.png
+1797421216.525 dark saved dark-window-09-screen.png
+1797421218.321 dark window window-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421218.374 dark saved dark-window-10-window.png
+1797421218.412 dark saved dark-window-10-screen.png
+1797421220.188 dark window window-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421220.263 dark saved dark-window-11-window.png
+1797421220.300 dark saved dark-window-11-screen.png
+1797421222.399 dark window window-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421222.462 dark saved dark-window-12-window.png
+1797421222.546 dark saved dark-window-12-screen.png
+1797421243.419 dark status item found by query 2, frame {{748, 3}, {36, 24}}
+1797421246.012 dark menu exists true, frame {{590, 31}, {428, 152}}
+1797421250.853 dark window expanded-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421250.897 dark saved dark-expanded-00-window.png
+1797421250.944 dark saved dark-expanded-00-screen.png
+1797421251.600 dark scroll view exists true, frame {{258, 98}, {508, 573}}
+1797421253.713 dark window expanded-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421253.757 dark saved dark-expanded-01-window.png
+1797421253.784 dark saved dark-expanded-01-screen.png
+1797421255.538 dark window expanded-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421255.584 dark saved dark-expanded-02-window.png
+1797421255.717 dark saved dark-expanded-02-screen.png
+1797421257.547 dark window expanded-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421257.589 dark saved dark-expanded-03-window.png
+1797421257.624 dark saved dark-expanded-03-screen.png
+1797421259.491 dark window expanded-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421259.555 dark saved dark-expanded-04-window.png
+1797421259.586 dark saved dark-expanded-04-screen.png
+1797421261.350 dark window expanded-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421261.374 dark saved dark-expanded-05-window.png
+1797421261.397 dark saved dark-expanded-05-screen.png
+1797421263.091 dark window expanded-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421263.125 dark saved dark-expanded-06-window.png
+1797421263.154 dark saved dark-expanded-06-screen.png
+1797421264.929 dark window expanded-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421264.967 dark saved dark-expanded-07-window.png
+1797421265.005 dark saved dark-expanded-07-screen.png
+1797421266.807 dark window expanded-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421266.841 dark saved dark-expanded-08-window.png
+1797421266.863 dark saved dark-expanded-08-screen.png
+1797421268.552 dark window expanded-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421268.605 dark saved dark-expanded-09-window.png
+1797421268.646 dark saved dark-expanded-09-screen.png
+1797421270.308 dark window expanded-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421270.336 dark saved dark-expanded-10-window.png
+1797421270.370 dark saved dark-expanded-10-screen.png
+1797421272.101 dark window expanded-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421272.132 dark saved dark-expanded-11-window.png
+1797421272.154 dark saved dark-expanded-11-screen.png
+1797421273.873 dark window expanded-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421273.915 dark saved dark-expanded-12-window.png
+1797421273.944 dark saved dark-expanded-12-screen.png
+1797421274.955 dark done
+1797421293.923 light start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
+1797421311.504 light status item found by query 2, frame {{748, 3}, {36, 24}}
+1797421314.249 light menu exists true, frame {{590, 31}, {428, 152}}
+1797421314.309 light saved light-menu-screen.png
+1797421319.362 light window window-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421319.442 light saved light-window-00-window.png
+1797421319.571 light saved light-window-00-screen.png
+1797421320.368 light scroll view exists true, frame {{258, 98}, {508, 573}}
+1797421322.460 light window window-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421322.513 light saved light-window-01-window.png
+1797421322.542 light saved light-window-01-screen.png
+1797421324.347 light window window-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421324.425 light saved light-window-02-window.png
+1797421324.500 light saved light-window-02-screen.png
+1797421326.330 light window window-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421326.453 light saved light-window-03-window.png
+1797421326.488 light saved light-window-03-screen.png
+1797421328.298 light window window-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421328.385 light saved light-window-04-window.png
+1797421328.415 light saved light-window-04-screen.png
+1797421330.223 light window window-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421330.265 light saved light-window-05-window.png
+1797421330.304 light saved light-window-05-screen.png
+1797421331.994 light window window-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421332.053 light saved light-window-06-window.png
+1797421332.083 light saved light-window-06-screen.png
+1797421333.760 light window window-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421333.812 light saved light-window-07-window.png
+1797421333.848 light saved light-window-07-screen.png
+1797421335.599 light window window-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421335.630 light saved light-window-08-window.png
+1797421335.665 light saved light-window-08-screen.png
+1797421337.367 light window window-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421337.421 light saved light-window-09-window.png
+1797421337.476 light saved light-window-09-screen.png
+1797421339.092 light window window-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421339.138 light saved light-window-10-window.png
+1797421339.171 light saved light-window-10-screen.png
+1797421340.874 light window window-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421340.907 light saved light-window-11-window.png
+1797421340.952 light saved light-window-11-screen.png
+1797421342.554 light window window-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421342.584 light saved light-window-12-window.png
+1797421342.606 light saved light-window-12-screen.png
+1797421363.092 light status item found by query 2, frame {{748, 3}, {36, 24}}
+1797421365.654 light menu exists true, frame {{590, 31}, {428, 152}}
+1797421370.687 light window expanded-00: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421370.762 light saved light-expanded-00-window.png
+1797421370.813 light saved light-expanded-00-screen.png
+1797421371.495 light scroll view exists true, frame {{258, 98}, {508, 573}}
+1797421373.547 light window expanded-01: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421373.583 light saved light-expanded-01-window.png
+1797421373.629 light saved light-expanded-01-screen.png
+1797421375.295 light window expanded-02: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421375.328 light saved light-expanded-02-window.png
+1797421375.355 light saved light-expanded-02-screen.png
+1797421377.008 light window expanded-03: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421377.042 light saved light-expanded-03-window.png
+1797421377.064 light saved light-expanded-03-screen.png
+1797421378.694 light window expanded-04: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421378.726 light saved light-expanded-04-window.png
+1797421378.753 light saved light-expanded-04-screen.png
+1797421380.842 light window expanded-05: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421380.933 light saved light-expanded-05-window.png
+1797421380.997 light saved light-expanded-05-screen.png
+1797421382.682 light window expanded-06: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421382.708 light saved light-expanded-06-window.png
+1797421382.728 light saved light-expanded-06-screen.png
+1797421384.378 light window expanded-07: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421384.408 light saved light-expanded-07-window.png
+1797421384.432 light saved light-expanded-07-screen.png
+1797421386.051 light window expanded-08: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421386.077 light saved light-expanded-08-window.png
+1797421386.102 light saved light-expanded-08-screen.png
+1797421387.770 light window expanded-09: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421387.793 light saved light-expanded-09-window.png
+1797421387.812 light saved light-expanded-09-screen.png
+1797421389.508 light window expanded-10: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421389.539 light saved light-expanded-10-window.png
+1797421389.560 light saved light-expanded-10-screen.png
+1797421391.292 light window expanded-11: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421391.325 light saved light-expanded-11-window.png
+1797421391.356 light saved light-expanded-11-screen.png
+1797421393.111 light window expanded-12: frame {{258, 66}, {508, 605}}, title "Issun Settings"
+1797421393.139 light saved light-expanded-12-window.png
+1797421393.162 light saved light-expanded-12-screen.png
+1797421394.197 light done

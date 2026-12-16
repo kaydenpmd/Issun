@@ -4,4 +4,4 @@ This branch keeps the first layout of a mockup of Issun on the Mac, to compare w
 
 The branch has its own history, apart from `main`'s, and nothing here is built into a release.
 
-`results/` has the pictures of run 49772173789 of Dec 16, 2026, on macOS 27.0.1 (26A434), in dark and light: the menu's screen, the settings window at three places in its scroll, and the window with Diagnostics and Log open. `events.txt` is the test's log for both appearances. They are kept here because the run's download expires on Dec 19, 2026.
+`results/` has the pictures of run 49786835682 of Dec 16, 2026, on macOS 27.0.1 (26A434), in dark and light: the menu's screen, the settings window at three places in its scroll, and the window with Diagnostics and Log open. `events.txt` is the test's log for both appearances. They are kept here because the run's download expires on Dec 19, 2026.

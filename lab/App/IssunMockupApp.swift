@@ -67,10 +67,11 @@ struct IssunMenu: View {
 }
 
 /// A pane for each group of Issun's settings, chosen from the window's toolbar,
-/// with the window titled by the pane shown (HIG, Settings). Each pane is a form
-/// in the Mac's default style: labels ending in a colon, lined up on the right of
-/// a column, with their controls after them. A setting takes effect when it's
-/// changed, so there's no Apply button.
+/// with the window titled by the pane shown (HIG, Settings). Each pane has the
+/// Mac's columns: labels ending in a colon, lined up on the right of a column,
+/// with their controls after them. Source is a form in that style. General and
+/// Diagnostics are grids, because they have Calendar's separators (GroupSeparator).
+/// A setting takes effect when it's changed, so there's no Apply button.
 struct SettingsView: View {
     @Binding var showInMenuBar: Bool
     // The HIG asks that the window open on the pane people used last.
@@ -105,40 +106,71 @@ struct GeneralPane: View {
     @State private var publicRead = false
     @State private var port = Demo.port
 
-    // Calendar's settings window on macOS 27 has a separator between groups of
-    // settings, and the columns form shows nothing between sections, so each group
-    // here and in DiagnosticsPane ends with a Divider (run 49772134193). The form
-    // puts a Divider in the controls column only, where Calendar's separators run
-    // the width of the window (run 49774634306).
     var body: some View {
-        Form {
-            Toggle("Open at login", isOn: $openAtLogin)
-            // People decide whether the menu bar extra shows, in the app's
-            // settings (HIG, "Menu bar extras").
-            Toggle("Show in menu bar", isOn: $showInMenuBar)
-            Divider()
-            Toggle(isOn: $publicRead) {
-                Text("Public now playing")
-                // Without this the description stops at one line, cut off.
-                Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
-                    .fixedSize(horizontal: false, vertical: true)
+        Grid(alignment: .leadingFirstTextBaseline) {
+            GridRow {
+                emptyLabel
+                Toggle("Open at login", isOn: $openAtLogin)
             }
-            LabeledContent("Port:") {
+            GridRow {
+                emptyLabel
+                // People decide whether the menu bar extra shows, in the app's
+                // settings (HIG, "Menu bar extras").
+                Toggle("Show in menu bar", isOn: $showInMenuBar)
+            }
+            GroupSeparator()
+            GridRow {
+                emptyLabel
+                Toggle(isOn: $publicRead) {
+                    VStack(alignment: .leading) {
+                        Text("Public now playing")
+                        Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
+                            .noteStyle()
+                    }
+                }
+            }
+            GridRow {
+                Text("Port:")
+                    .gridColumnAlignment(.trailing)
                 VStack(alignment: .leading) {
                     // Room for five digits. No system value gives a number field's width.
                     TextField("Port", text: $port)
                         .labelsHidden()
                         .frame(width: 60)
                     Text("Where Issun listens on this Mac. Tailscale Funnel has to point at the same port.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .noteStyle()
                 }
             }
-            Divider()
-            // The owner's words on Windows, kept. It opens Issun's setup again.
-            Button("Set up again") {}
+            GroupSeparator()
+            GridRow {
+                emptyLabel
+                // The owner's words on Windows in Apple's capitals, which the owner
+                // asked for on Dec 16, 2026, with an ellipsis because it opens
+                // Issun's setup window (HIG, Buttons).
+                Button("Set Up Again…") {}
+            }
         }
+    }
+
+    /// A row's empty cell in the label column, as small as the column lets it be
+    /// (Grid's documentation).
+    private var emptyLabel: some View {
+        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+    }
+}
+
+/// The separator between groups of settings in Calendar 27.0's settings window
+/// (run 49780658215): a line across the label and control columns both, 36
+/// points from each side of the window, with 18 to 20 points between it and the
+/// pop-up buttons around it. A columns-style form has no such line, so the panes
+/// with one are grids, where a view outside a GridRow spans every column. The
+/// pane's content starts 20 points in, and the grid adds its own spacing above
+/// and below. No system value gives either distance.
+private struct GroupSeparator: View {
+    var body: some View {
+        Divider()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
     }
 }
 
@@ -150,7 +182,8 @@ struct SourcePane: View {
 
     var body: some View {
         Form {
-            // The owner's heading on Windows, kept word for word.
+            // The owner's heading on Windows. Apple's settings windows have no
+            // heading inside a pane to copy, so it keeps sentence-style capitals.
             Section("Connect your relay") {
                 // The label lines up with the first line of text beside it, so the
                 // button comes first and the code goes on its own row under it.
@@ -180,8 +213,10 @@ struct SourcePane: View {
                         HStack {
                             Button(keyShown ? "Hide" : "Show") { keyShown.toggle() }
                             Button("Copy") {}
-                            // The owner's words on Windows, kept.
-                            Button("New key") {}
+                            // The owner's words on Windows in Apple's capitals.
+                            // It makes the key at once, as on Windows, so it has
+                            // no ellipsis (HIG, Buttons).
+                            Button("New Key") {}
                         }
                     }
                 }
@@ -202,19 +237,23 @@ struct SourcePane: View {
 /// so the log has a button where Windows has a box.
 struct DiagnosticsPane: View {
     var body: some View {
-        Form {
-            LabeledContent("The source’s last report:") {
+        Grid(alignment: .leadingFirstTextBaseline) {
+            GridRow {
+                Text("The source’s last report:")
+                    .gridColumnAlignment(.trailing)
                 Text(Demo.diag).reportStyle()
             }
-            Divider()
-            LabeledContent("Check-in history:") {
+            GroupSeparator()
+            GridRow {
+                Text("Check-in history:")
                 VStack(alignment: .leading) {
                     Text(Demo.uptime).reportStyle()
                     Button("Refresh History") {}
                 }
             }
-            Divider()
-            LabeledContent("Log:") {
+            GroupSeparator()
+            GridRow {
+                Text("Log:")
                 HStack {
                     Button("Open Log…") {}
                     Button("Show in Finder…") {}
@@ -225,12 +264,21 @@ struct DiagnosticsPane: View {
 }
 
 private extension Text {
+    /// A note under a setting: small secondary text, as Calendar's note under its
+    /// Start week on pop-up button is.
+    func noteStyle() -> some View {
+        font(.subheadline)
+            .foregroundStyle(.secondary)
+            // So the text wraps instead of being cut off.
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     /// The phone's report and the check-in history: small monospaced text that
     /// people can select and copy.
     func reportStyle() -> some View {
         font(.subheadline.monospaced())
             .textSelection(.enabled)
-            // Without this the form cuts the text off after its first lines.
+            // So the text wraps instead of being cut off.
             .fixedSize(horizontal: false, vertical: true)
     }
 }

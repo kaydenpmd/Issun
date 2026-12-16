@@ -6,9 +6,10 @@ import CoreImage.CIFilterBuiltins
 /// it, with "PC" made "Mac" and a real song from Apple's catalog in place of its
 /// made-up one.
 enum Demo {
-    // Apple Music's catalog ID 1615585008, a song with no explicit version.
-    static let title = "As It Was"
-    static let artist = "Harry Styles"
+    // Apple Music's catalog ID 6844090814, a song with no explicit version, one
+    // of two the owner offered on Dec 16, 2026. Its title is six cuneiform signs.
+    static let title = "𒅐𒅨𒆙𒈙𒎑𒑧"
+    static let artist = "Hylen, Hatsune Miku & Aoide"
     static let endpoint = "https://issun-mac.example-tailnet.ts.net/now-playing"
     static let key = "not-a-real-key-just-for-a-mockup"
     // A string, because SwiftUI formats an interpolated number as 8,787.

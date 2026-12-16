@@ -49,6 +49,12 @@ enum Demo {
         filter.message = Data(text.utf8)
         // The message is fixed and short, so the filter can't fail on it.
         var output = filter.outputImage!
+        // Core Image leaves one module of quiet zone round the code, measured
+        // in run 49895172674's pictures. Windows Issun has the standard four
+        // (PairingCode.cs), so three more modules of white go round it here,
+        // before the dark code is inverted.
+        let paper = CIImage(color: .white).cropped(to: output.extent.insetBy(dx: -3, dy: -3))
+        output = output.composited(over: paper)
         if inverted {
             let invert = CIFilter.colorInvert()
             invert.inputImage = output

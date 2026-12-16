@@ -68,7 +68,10 @@ class LabTestCase: XCTestCase {
     /// Clicks Settings… in a menu that's open. When the menu has none, logs the
     /// items it has and closes it.
     func chooseSettings(in menu: XCUIElement, of app: XCUIApplication, _ name: String) -> Bool {
-        let settings = menu.menuItems["Settings…"]
+        // Terminal 2.15's item reads "Settings" to the test, with no ellipsis
+        // (run 49777718177).
+        let named = NSPredicate(format: "title IN %@", ["Settings…", "Settings"])
+        let settings = menu.menuItems.matching(named).firstMatch
         guard appears(settings, timeout: 5) else {
             let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
             log("\(name): no Settings… in the menu, which has \(titles)")

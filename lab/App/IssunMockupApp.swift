@@ -209,6 +209,7 @@ private struct GroupSeparator: View {
 
 /// Windows' "Connect your relay" section.
 struct SourcePane: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var endpoint = Demo.endpoint
     @State private var qrShown = false
     @State private var keyShown = false
@@ -224,12 +225,18 @@ struct SourcePane: View {
                     Button(qrShown ? "Hide" : "Show") { qrShown.toggle() }
                 }
                 // Blurred until Show, as on Windows, so a screenshot doesn't give
-                // the key away. 200 points and a blur of 8 are Windows Issun's.
-                Image(nsImage: Demo.qrCode)
+                // the key away. 200 points and a blur of 8 are Windows Issun's,
+                // and neither has a measured source there. Black on white in
+                // light and white on black in dark, as Windows draws it, which the
+                // owner asked for on the Mac on Dec 16, 2026. The blur is opaque,
+                // so it stops at the code's edges instead of fading into the
+                // window, which the owner asked for the same day: "can you make
+                // them hard?"
+                Image(nsImage: colorScheme == .dark ? Demo.qrCodeDark : Demo.qrCode)
                     .interpolation(.none)
                     .resizable()
                     .frame(width: 200, height: 200)
-                    .blur(radius: qrShown ? 0 : 8)
+                    .blur(radius: qrShown ? 0 : 8, opaque: true)
                     .accessibilityLabel("QR code with the endpoint and key")
                 LabeledContent("Endpoint:") {
                     HStack {

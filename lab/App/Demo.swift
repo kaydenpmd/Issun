@@ -38,13 +38,22 @@ enum Demo {
         (Demo figures.)
         """
 
-    static let qrCode = qr(#"{"endpoint":"\#(endpoint)","key":"\#(key)"}"#)
+    static let qrCode = qr(pairing, inverted: false)
+    static let qrCodeDark = qr(pairing, inverted: true)
 
-    private static func qr(_ text: String) -> NSImage {
+    private static let pairing = #"{"endpoint":"\#(endpoint)","key":"\#(key)"}"#
+
+    /// Black modules on white, or white on black when inverted.
+    private static func qr(_ text: String, inverted: Bool) -> NSImage {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         // The message is fixed and short, so the filter can't fail on it.
-        let output = filter.outputImage!
+        var output = filter.outputImage!
+        if inverted {
+            let invert = CIFilter.colorInvert()
+            invert.inputImage = output
+            output = invert.outputImage!
+        }
         let image = CIContext().createCGImage(output, from: output.extent)!
         return NSImage(cgImage: image, size: output.extent.size)
     }

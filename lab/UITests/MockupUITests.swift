@@ -65,6 +65,18 @@ final class MockupUITests: LabTestCase {
                 saveWindow(window, "settings-" + pane.lowercased())
             }
         }
+        // The QR code without its blur, to see its colors. Its Show is the
+        // pane's first, above the key's.
+        if choosePane(window, "Source") {
+            let show = window.buttons["Show"].firstMatch
+            if show.exists {
+                show.click()
+                settle(window)
+                saveWindow(window, "settings-source-shown")
+            } else {
+                log("no Show button in Source")
+            }
+        }
     }
 
     func testMockup() {

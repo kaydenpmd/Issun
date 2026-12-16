@@ -408,7 +408,9 @@ public interface IIssunHost : IAsyncDisposable
     /// <summary>Installs Tailscale with winget, then re-probes.</summary>
     Task<TailscaleInstallResult> InstallTailscaleAsync();
 
+#if WINDOWS
     bool StartWithWindows { get; set; }
+#endif
 
     string UptimeSummary();
 

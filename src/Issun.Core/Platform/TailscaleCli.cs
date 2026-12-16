@@ -32,8 +32,32 @@ public sealed partial class TailscaleCli : ITailscale
     /// </summary>
     public static readonly TimeSpan FunnelTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>An install on Windows downloads about 30 MB and waits on a UAC prompt.</summary>
+    public static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(15);
+
     public const string NotInstalledDetail =
         "Tailscale isn't installed. Install it from tailscale.com/download and sign in, then check again.";
+
+    // Where the messages below send people, which differs between Windows and
+    // the Mac: Tailscale's icon is in the system tray on Windows and in the menu
+    // bar on the Mac, and the Mac has no service to start.
+#if WINDOWS
+    private const string Computer = "PC";
+    private const string NotFoundLine = "tailscale.exe not found on PATH or in Program Files";
+    private const string QuitAndStartAgain = "Quit Tailscale from its tray icon, start it again, then check again.";
+    private const string NotRunningDetail =
+        "Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again.";
+    private const string WhereTailscaleIs = "from the system tray";
+    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the system tray and click Connect.";
+#else
+    private const string Computer = "Mac";
+    private const string NotFoundLine = "tailscale not found on PATH, in /usr/local/bin or /opt/homebrew/bin, or in Tailscale.app";
+    private const string QuitAndStartAgain = "Quit Tailscale from the menu bar, open it again, then check again.";
+    private const string NotRunningDetail =
+        "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
+    private const string WhereTailscaleIs = "from the menu bar";
+    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
+#endif
 
     private readonly IProcessRunner _runner;
     private readonly Func<string?> _locate;
@@ -48,6 +72,7 @@ public sealed partial class TailscaleCli : ITailscale
         _locate = locate ?? (() => Locate());
     }
 
+#if WINDOWS
     /// <summary>
     /// tailscale.exe on PATH, then in Program Files. Looked up on every call
     /// rather than once. Installing Tailscale while Issun is running should be
@@ -87,6 +112,48 @@ public sealed partial class TailscaleCli : ITailscale
         return null;
     }
 
+#else
+    /// <summary>
+    /// tailscale on PATH, then where Tailscale's Mac apps and Homebrew put it:
+    /// the command that the standalone app's CLI integration installs in
+    /// /usr/local/bin, Homebrew's in /opt/homebrew/bin, and the app's own
+    /// executable, which is also its command (Tailscale's "Tailscale CLI" page,
+    /// read Dec 16, 2026). A program opened from the Finder or at login has a
+    /// short PATH with neither folder in it. Looked up on every call, so
+    /// installing Tailscale while Issun runs is noticed on the next check.
+    /// </summary>
+    public static string? Locate() => Locate(Environment.GetEnvironmentVariable("PATH"), MacCandidates);
+
+    /// <summary>
+    /// The same page says a script that runs the app's executable may open the
+    /// app's window instead, and that TAILSCALE_BE_CLI=1 keeps it a command.
+    /// Set on this process, so every tailscale command Issun runs inherits it.
+    /// </summary>
+    static TailscaleCli() => Environment.SetEnvironmentVariable("TAILSCALE_BE_CLI", "1");
+
+    internal static readonly string[] MacCandidates =
+    [
+        "/usr/local/bin/tailscale",
+        "/opt/homebrew/bin/tailscale",
+        "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    ];
+
+    internal static string? Locate(string? pathVariable, IEnumerable<string> candidates)
+    {
+        foreach (var dir in (pathVariable ?? "").Split(Path.PathSeparator))
+        {
+            var trimmed = dir.Trim();
+            if (trimmed.Length == 0)
+                continue;
+            var candidate = Path.Combine(trimmed, "tailscale");
+            if (File.Exists(candidate))
+                return Path.GetFullPath(candidate);
+        }
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+#endif
+
     public static string FunnelCommand(int port) =>
         $"tailscale funnel --bg --https=443 localhost:{port.ToString(CultureInfo.InvariantCulture)}";
 
@@ -94,12 +161,16 @@ public sealed partial class TailscaleCli : ITailscale
     {
         var lines = new List<string>();
         var status = await ProbeCore(port, lines, ct).ConfigureAwait(false);
+#if WINDOWS
+        // Run unattended is Windows' alone. On the Mac, Tailscale's apps start
+        // after login, as Issun does.
         if (status.Running && _locate() is { } exe)
             status = status with { Unattended = await ReadUnattendedAsync(exe, lines, ct).ConfigureAwait(false) };
+#endif
         if (status.Detail is { } detail)
             lines.Add($"[tailscale] {detail}");
         else
-            lines.Add($"[tailscale] ready: Funnel publishes this PC's address to localhost:{Num(port)}");
+            lines.Add($"[tailscale] ready: Funnel publishes this {Computer}'s address to localhost:{Num(port)}");
         LogChanges(lines);
         return status;
     }
@@ -147,7 +218,7 @@ public sealed partial class TailscaleCli : ITailscale
         var exe = _locate();
         if (exe is null)
         {
-            log.Add("[tailscale] tailscale.exe not found on PATH or in Program Files");
+            log.Add($"[tailscale] {NotFoundLine}");
             return new TailscaleStatus(false, false, null, false, false, NotInstalledDetail);
         }
 
@@ -219,7 +290,7 @@ public sealed partial class TailscaleCli : ITailscale
         if (result.TimedOut)
         {
             log.Add($"[tailscale] {what} timed out after {Num(ProbeTimeout.TotalSeconds)} s");
-            return "Tailscale didn't answer within 5 seconds. Quit Tailscale from its tray icon, start it again, then check again.";
+            return "Tailscale didn't answer within 5 seconds. " + QuitAndStartAgain;
         }
         return null;
     }
@@ -228,16 +299,16 @@ public sealed partial class TailscaleCli : ITailscale
         said.Contains("failed to connect", StringComparison.OrdinalIgnoreCase)
         || said.Contains("not running", StringComparison.OrdinalIgnoreCase)
         || said.Contains("is Tailscale running", StringComparison.OrdinalIgnoreCase)
-            ? "Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again."
+            ? NotRunningDetail
             : $"Tailscale reported a problem: {said}";
 
     public static string DescribeBackendState(string state) => state switch
     {
-        "NeedsLogin" => "Tailscale isn't signed in. Open Tailscale from the system tray and log in, then check again.",
-        "NeedsMachineAuth" => "This PC is waiting to be approved in the Tailscale admin console (login.tailscale.com/admin/machines).",
-        "Stopped" => "Tailscale is disconnected. Open it from the system tray and click Connect.",
+        "NeedsLogin" => $"Tailscale isn't signed in. Open Tailscale {WhereTailscaleIs} and log in, then check again.",
+        "NeedsMachineAuth" => $"This {Computer} is waiting to be approved in the Tailscale admin console (login.tailscale.com/admin/machines).",
+        "Stopped" => DisconnectedDetail,
         "Starting" => "Tailscale is still connecting. Give it a moment, then check again.",
-        _ => $"Tailscale isn't connected (it reports \"{state}\"). Open it from the system tray and make sure it's connected.",
+        _ => $"Tailscale isn't connected (it reports \"{state}\"). Open it {WhereTailscaleIs} and make sure it's connected.",
     };
 
     /// <summary>
@@ -272,10 +343,10 @@ public sealed partial class TailscaleCli : ITailscale
             return (false, $"Funnel publishes Issun on port {Num(otherPort.Port)}, but the address Issun gives your source "
                            + "assumes 443. Turning Funnel on from Issun adds 443.");
         if (ours.FirstOrDefault(r => r.Mount == "/") is { } elsewhere)
-            return (false, $"Funnel is on, but it sends this PC's address to {Describe(elsewhere.Proxy)} rather than "
+            return (false, $"Funnel is on, but it sends this {Computer}'s address to {Describe(elsewhere.Proxy)} rather than "
                            + $"Issun on localhost:{Num(port)}. Turning Funnel on from Issun replaces that.");
         if (config.FunnelOn)
-            return (false, "Funnel is on for something else on this PC, but not for Issun. Turning Funnel on from Issun adds it.");
+            return (false, $"Funnel is on for something else on this {Computer}, but not for Issun. Turning Funnel on from Issun adds it.");
 
         return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
                        + $"or run: {command}"
@@ -319,7 +390,7 @@ public sealed partial class TailscaleCli : ITailscale
         var exe = _locate();
         if (exe is null)
         {
-            Say("[tailscale] not turning Funnel on: tailscale.exe not found on PATH or in Program Files");
+            Say($"[tailscale] not turning Funnel on: {NotFoundLine}");
             return (false, NotInstalledDetail);
         }
 
@@ -357,6 +428,7 @@ public sealed partial class TailscaleCli : ITailscale
         return (true, output);
     }
 
+#if WINDOWS
     /// <summary>
     /// Run unattended is the ForceDaemon preference. <c>tailscale debug prefs</c>
     /// is the one place the CLI prints it (checked on 1.104.4, Nov 11, 2026);
@@ -420,9 +492,6 @@ public sealed partial class TailscaleCli : ITailscale
         return (true, output);
     }
 
-    /// <summary>An install downloads about 30 MB and waits on a UAC prompt.</summary>
-    public static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(15);
-
     /// <summary>
     /// winget's exit code when the package is already installed and there is
     /// nothing newer (APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE). Tailscale
@@ -460,6 +529,31 @@ public sealed partial class TailscaleCli : ITailscale
         return new TailscaleInstallResult(false, false, last ?? $"winget exited with code {WingetCode(result.ExitCode)}");
     }
 
+#else
+    /// <summary>
+    /// Run unattended is a Windows setting. Issun's Mac app never offers it,
+    /// and this says so if anything asks.
+    /// </summary>
+    public Task<(bool Ok, string Output)> EnableUnattendedAsync(CancellationToken ct)
+    {
+        Say("[tailscale] not turning on Run unattended: the Mac doesn't have it");
+        return Task.FromResult((false, "Run unattended is a Windows setting."));
+    }
+
+    /// <summary>
+    /// The Mac has no winget. Issun's Mac app opens Tailscale's download page
+    /// instead, and this answers as a PC without winget does, which sends the
+    /// window there too.
+    /// </summary>
+    public Task<TailscaleInstallResult> InstallAsync(CancellationToken ct)
+    {
+        Say("[tailscale] not installing: the Mac app installs from Tailscale's download page");
+        return Task.FromResult(new TailscaleInstallResult(false, true, ""));
+    }
+
+#endif
+
+#if WINDOWS
     private static string WingetCode(int? code) => code is { } c ? $"0x{c:X8}" : "(none)";
 
     /// <summary>
@@ -474,6 +568,8 @@ public sealed partial class TailscaleCli : ITailscale
             .Where(l => l.Length > 1 && l is not ("-" or "\\" or "|" or "/"));
         return string.Join(Environment.NewLine, lines);
     }
+
+#endif
 
     private static string Combine(string stdout, string stderr)
     {

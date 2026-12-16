@@ -3,7 +3,7 @@ using static Issun.Core.Tests.Platform.TailscaleFixtures;
 
 namespace Issun.Core.Tests.Platform;
 
-/// <summary>Stands in for tailscale.exe. Answers by argument list and records every call.</summary>
+/// <summary>Stands in for tailscale. Answers by argument list and records every call.</summary>
 internal sealed class FakeRunner : IProcessRunner
 {
     // Run unattended is read on every probe of a running Tailscale; on unless a test says otherwise.
@@ -38,10 +38,34 @@ internal sealed class FakeRunner : IProcessRunner
 
 public class TailscaleCliTests
 {
-    private const string Exe = @"C:\Program Files\Tailscale\tailscale.exe";
     private const string Status = "status --json";
     private const string FunnelStatus = "funnel status --json";
     private const string Prefs = "debug prefs";
+
+    // Where Tailscale is, and what Issun says about it, on each platform. On
+    // the Mac, Tailscale is in the menu bar rather than the system tray, and a
+    // probe doesn't read Run unattended, which is Windows' alone.
+#if WINDOWS
+    private const string Exe = @"C:\Program Files\Tailscale\tailscale.exe";
+    private const string NotFoundLine = "tailscale.exe not found on PATH or in Program Files";
+    private const string NotRunningDetail =
+        "Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again.";
+    private const string SignedOutDetail = "Tailscale isn't signed in. Open Tailscale from the system tray and log in, then check again.";
+    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the system tray and click Connect.";
+    private const string Computer = "PC";
+    private static readonly bool? Unattended = true;
+    private static readonly string[] ProbeCommands = [Status, FunnelStatus, Prefs];
+#else
+    private const string Exe = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+    private const string NotFoundLine = "tailscale not found on PATH, in /usr/local/bin or /opt/homebrew/bin, or in Tailscale.app";
+    private const string NotRunningDetail =
+        "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
+    private const string SignedOutDetail = "Tailscale isn't signed in. Open Tailscale from the menu bar and log in, then check again.";
+    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
+    private const string Computer = "Mac";
+    private static readonly bool? Unattended = null;
+    private static readonly string[] ProbeCommands = [Status, FunnelStatus];
+#endif
 
     private static TailscaleCli Cli(FakeRunner runner, string? exe = Exe) => new(runner, () => exe);
 
@@ -56,18 +80,18 @@ public class TailscaleCliTests
 
         var status = await Cli(runner).ProbeAsync(8787, CancellationToken.None);
 
-        Assert.Equal(new TailscaleStatus(true, true, DnsName, true, true, null, Unattended: true), status);
+        Assert.Equal(new TailscaleStatus(true, true, DnsName, true, true, null, Unattended), status);
         Assert.Equal("https://mypc.example-tailnet.ts.net", status.PublicBase);
     }
 
     [Fact]
-    public async Task A_probe_runs_only_the_three_read_only_commands_with_a_five_second_limit()
+    public async Task A_probe_runs_only_read_only_commands_with_a_five_second_limit()
     {
         var runner = Running(FunnelToIssun);
 
         await Cli(runner).ProbeAsync(8787, CancellationToken.None);
 
-        Assert.Equal([Status, FunnelStatus, Prefs], runner.Calls.Select(c => string.Join(" ", c.Args)));
+        Assert.Equal(ProbeCommands, runner.Calls.Select(c => string.Join(" ", c.Args)));
         Assert.All(runner.Calls, c => Assert.Equal(Exe, c.File));
         Assert.All(runner.Calls, c => Assert.Equal(TimeSpan.FromSeconds(5), c.Timeout));
     }
@@ -93,7 +117,7 @@ public class TailscaleCliTests
         Assert.Null(status.PublicBase);
         Assert.Contains("tailscale.com/download", status.Detail);
         Assert.Empty(runner.Calls);
-        Assert.Contains("[tailscale] tailscale.exe not found on PATH or in Program Files", log.Lines);
+        Assert.Contains($"[tailscale] {NotFoundLine}", log.Lines);
     }
 
     [Fact]
@@ -106,7 +130,7 @@ public class TailscaleCliTests
 
         Assert.True(status.Installed);
         Assert.False(status.Running);
-        Assert.Equal("Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again.", status.Detail);
+        Assert.Equal(NotRunningDetail, status.Detail);
         Assert.Contains(log.Lines, l => l.StartsWith("[tailscale] status --json exited 1: failed to connect to local Tailscale daemon", StringComparison.Ordinal));
         Assert.Single(runner.Calls);
     }
@@ -118,8 +142,7 @@ public class TailscaleCliTests
 
         var status = await Cli(runner).ProbeAsync(8787, CancellationToken.None);
 
-        Assert.Equal(new TailscaleStatus(true, false, null, false, false,
-            "Tailscale isn't signed in. Open Tailscale from the system tray and log in, then check again."), status);
+        Assert.Equal(new TailscaleStatus(true, false, null, false, false, SignedOutDetail), status);
         Assert.Single(runner.Calls);
     }
 
@@ -129,7 +152,7 @@ public class TailscaleCliTests
         var status = await Cli(new FakeRunner().Answer(Status, StatusStopped)).ProbeAsync(8787, CancellationToken.None);
 
         Assert.False(status.Running);
-        Assert.Equal("Tailscale is disconnected. Open it from the system tray and click Connect.", status.Detail);
+        Assert.Equal(DisconnectedDetail, status.Detail);
     }
 
     [Fact]
@@ -149,9 +172,10 @@ public class TailscaleCliTests
 
         Assert.Equal(new TailscaleStatus(true, true, DnsName, false, false,
             "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
-            + "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: true), status);
+            + "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended), status);
     }
 
+#if WINDOWS
     // ───────────── Run unattended ─────────────
 
     [Theory]
@@ -278,6 +302,39 @@ public class TailscaleCliTests
         Assert.Equal(["Found Tailscale", "30 MB / 30 MB", "Successfully installed"], text.Split(Environment.NewLine));
     }
 
+#else
+    // ───────────── what the Mac doesn't have ─────────────
+
+    [Fact]
+    public async Task Run_unattended_is_not_offered_on_the_mac()
+    {
+        var runner = new FakeRunner();
+        using var log = Log.Capture();
+
+        var (ok, output) = await Cli(runner).EnableUnattendedAsync(CancellationToken.None);
+
+        Assert.False(ok);
+        Assert.Equal("Run unattended is a Windows setting.", output);
+        Assert.Empty(runner.Calls);
+        Assert.Contains("[tailscale] not turning on Run unattended: the Mac doesn't have it", log.Lines);
+    }
+
+    [Fact]
+    public async Task Installing_on_the_mac_sends_people_to_the_download_page()
+    {
+        var runner = new FakeRunner();
+        using var log = Log.Capture();
+
+        var result = await Cli(runner).InstallAsync(CancellationToken.None);
+
+        Assert.False(result.Ok);
+        Assert.True(result.WingetMissing);
+        Assert.Empty(runner.Calls);
+        Assert.Contains("[tailscale] not installing: the Mac app installs from Tailscale's download page", log.Lines);
+    }
+
+#endif
+
     [Fact]
     public async Task Funnel_off_on_a_tailnet_that_has_not_allowed_it_warns_about_the_link()
     {
@@ -295,7 +352,7 @@ public class TailscaleCliTests
 
         Assert.True(status.FunnelOn);
         Assert.False(status.FunnelTargetsPort);
-        Assert.Equal("Funnel is on, but it sends this PC's address to 127.0.0.1:3000 rather than Issun on localhost:8787. "
+        Assert.Equal($"Funnel is on, but it sends this {Computer}'s address to 127.0.0.1:3000 rather than Issun on localhost:8787. "
                      + "Turning Funnel on from Issun replaces that.", status.Detail);
     }
 
@@ -495,6 +552,7 @@ public class TailscaleCliTests
         Assert.Equal(expected, TailscaleCli.TargetsIssun(proxy, port));
     }
 
+#if WINDOWS
     // ───────────── locating tailscale.exe ─────────────
 
     [Fact]
@@ -529,6 +587,50 @@ public class TailscaleCliTests
         using var dir = new TempFolder();
         Assert.Null(TailscaleCli.Locate(null, [dir.Path]));
     }
+
+#else
+    // ───────────── locating tailscale ─────────────
+
+    [Fact]
+    public void Path_is_searched_before_the_known_places()
+    {
+        using var dir = new TempFolder();
+        var onPath = Directory.CreateDirectory(dir.File("bin")).FullName;
+        var app = Directory.CreateDirectory(dir.File("app")).FullName;
+        File.WriteAllBytes(Path.Combine(onPath, "tailscale"), []);
+        File.WriteAllBytes(Path.Combine(app, "Tailscale"), []);
+
+        var path = $"{dir.File("missing")}::{onPath}:";
+        Assert.Equal(Path.Combine(onPath, "tailscale"), TailscaleCli.Locate(path, [Path.Combine(app, "Tailscale")]));
+    }
+
+    [Fact]
+    public void The_known_places_are_tried_in_order()
+    {
+        using var dir = new TempFolder();
+        var app = Directory.CreateDirectory(dir.File("app")).FullName;
+        File.WriteAllBytes(Path.Combine(app, "Tailscale"), []);
+
+        Assert.Equal(Path.Combine(app, "Tailscale"),
+                     TailscaleCli.Locate(dir.File("empty-bin"), [dir.File("usr-local-bin-tailscale"), Path.Combine(app, "Tailscale")]));
+    }
+
+    [Fact]
+    public void Nowhere_is_null()
+    {
+        using var dir = new TempFolder();
+        Assert.Null(TailscaleCli.Locate(null, [dir.File("tailscale")]));
+    }
+
+    [Fact]
+    public void The_known_places_are_the_cli_integration_homebrew_and_the_app()
+    {
+        Assert.Equal(
+            ["/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"],
+            TailscaleCli.MacCandidates);
+    }
+
+#endif
 
     // ───────────── turning Funnel on (never for real) ─────────────
 
@@ -609,7 +711,7 @@ public class TailscaleCliTests
         Assert.False(ok);
         Assert.Contains("tailscale.com/download", output);
         Assert.Empty(runner.Calls);
-        Assert.Contains("[tailscale] not turning Funnel on: tailscale.exe not found on PATH or in Program Files", log.Lines);
+        Assert.Contains($"[tailscale] not turning Funnel on: {NotFoundLine}", log.Lines);
     }
 
     [Theory]

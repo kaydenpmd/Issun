@@ -1,5 +1,9 @@
 using System.Diagnostics;
+#if WINDOWS
 using System.IO.Pipes;
+#else
+using System.Net.Sockets;
+#endif
 using System.Text.Json.Nodes;
 using Issun.Core.Discord;
 
@@ -291,6 +295,7 @@ public class DiscordIpcClientTests
         await client.DisposeAsync();
     }
 
+#if WINDOWS
     [Fact]
     public async Task A_busy_pipe_is_passed_over_for_the_next_one()
     {
@@ -317,6 +322,57 @@ public class DiscordIpcClientTests
         await client.DisposeAsync();
         await server.Completion;
     }
+#else
+    [Fact]
+    public async Task A_socket_nothing_listens_on_is_passed_over_for_the_next_one()
+    {
+        // The socket file is there, but it refuses every connection, as one
+        // left behind by a Discord that crashed does. The client moves on.
+        var prefix = FakeDiscordServer.NewPrefix();
+        using var refusing = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        refusing.Bind(new UnixDomainSocketEndPoint(prefix + "0"));
+
+        await using var server = new FakeDiscordServer(async (c, ct) =>
+        {
+            await FakeDiscordServer.AcceptAsync(c, ct);
+            await c.ReadAsync(ct); // CLOSE
+        }, index: 1, prefix: prefix);
+
+        var client = new DiscordIpcClient(prefix, TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(5));
+        var user = await client.ConnectAsync(ClientId, Timeout);
+
+        Assert.True(client.IsConnected);
+        Assert.Equal("example", user!.Username);
+        await client.DisposeAsync();
+        await server.Completion;
+        File.Delete(prefix + "0");
+    }
+
+    [Fact]
+    public async Task Only_a_refusing_socket_says_it_refused()
+    {
+        var prefix = FakeDiscordServer.NewPrefix();
+        using var refusing = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        refusing.Bind(new UnixDomainSocketEndPoint(prefix + "0"));
+
+        var client = new DiscordIpcClient(prefix, TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(5));
+        var ex = await Assert.ThrowsAsync<DiscordUnavailableException>(() => client.ConnectAsync(ClientId, Timeout));
+
+        Assert.StartsWith($"{prefix}0 did not accept a connection: ", ex.Message);
+        File.Delete(prefix + "0");
+    }
+
+    [Fact]
+    public void Discord_is_looked_for_in_the_folders_its_own_library_uses_in_its_order()
+    {
+        var folders = DiscordIpcClient.DiscordFolders();
+
+        Assert.Equal("/tmp", folders[^1]);
+        if (Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } tmp)
+            Assert.Contains(Path.TrimEndingDirectorySeparator(tmp), folders);
+        Assert.Equal(folders.Distinct(StringComparer.Ordinal), folders);
+    }
+#endif
 
     [Fact]
     public async Task Discord_quitting_while_nothing_is_being_sent_is_noticed()

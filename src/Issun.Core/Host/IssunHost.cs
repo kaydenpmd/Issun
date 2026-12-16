@@ -65,7 +65,11 @@ public sealed class IssunHost : IIssunHost
     private readonly PresenceWorker _worker;
     private readonly RelayServer _server;
     private readonly ITailscale _tailscale;
+#if WINDOWS
+    // The Mac app starts at login through the Mac's login items, which its own
+    // code turns on and off, so its receiver has no part in that.
     private readonly IAutostart _autostart;
+#endif
     private readonly SemaphoreSlim _serverGate = new(1, 1);
 
     private CancellationTokenSource? _cts;
@@ -100,7 +104,9 @@ public sealed class IssunHost : IIssunHost
         _server = new RelayServer(_config, _checkins, _state, _diag, _art, _clock);
 
         _tailscale = new TailscaleCli();
+#if WINDOWS
         _autostart = new Autostart();
+#endif
 
         _worker.Changed += RaiseChanged;
         _server.Changed += RaiseChanged;
@@ -155,11 +161,13 @@ public sealed class IssunHost : IIssunHost
 
         _uptime.Line("issun started");
 
+#if WINDOWS
         try { _autostart.RepairIfMoved(); }
         catch (Exception ex) { Log.Write($"[autostart] could not check the startup entry: {ex.Message}"); }
 
         // No installer, so the first run adds the Start menu entry one would have.
         new StartMenuShortcut().Ensure();
+#endif
 
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = _cts.Token;
@@ -258,6 +266,7 @@ public sealed class IssunHost : IIssunHost
         return result;
     }
 
+#if WINDOWS
     public bool StartWithWindows
     {
         get
@@ -277,6 +286,7 @@ public sealed class IssunHost : IIssunHost
             RaiseChanged();
         }
     }
+#endif
 
     public string UptimeSummary() => _uptime.Summarize();
 

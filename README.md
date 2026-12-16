@@ -6,4 +6,6 @@ This branch holds a mockup of Issun on the Mac, not Issun itself. It is a SwiftU
 
 The branch has its own history, apart from `main`'s, and nothing here is built into a release.
 
-`results/` has the pictures of run 49781292508 of Dec 16, 2026, on macOS 27.0.1 (26A434), in dark and light: the menu's screen and the three settings panes, with each appearance's test log. They are kept here because the run's download expires on Dec 19, 2026.
+`results/` has the pictures of run 49792049883 of Dec 16, 2026, on macOS 27.0.1 (26A434), in dark and light: the menu's screen and the three settings panes, with each appearance's test log. They are kept here because the run's download expires on Dec 19, 2026.
+
+The settings panes General and Diagnostics have separators between their groups, as Calendar's settings window draws them, since the owner said yes to them on Dec 16, 2026. The owner asked that day to leave these questions for later: whether Issun on the Mac lives in the menu bar alone, as here, or in the Dock too, and the settings window's width of 500 points and its panes' icons.

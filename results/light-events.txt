@@ -1,24 +1,24 @@
-1797419365.715 light start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
-1797419367.180 light status item frame {{748, 3}, {36, 24}}
-1797419368.280 light menu frame {{721, 31}, {297, 235}}
-1797419368.322 light saved light-menu-screen.png
-1797419370.385 light saved light-settings-screen.png
-1797419371.563 light window settings-general: frame {{262, 211}, {500, 313}}, title "General"
-1797419371.607 light saved light-settings-general-window.png
-1797419372.924 light window settings-source: frame {{262, 211}, {500, 487}}, title "Source"
-1797419372.970 light saved light-settings-source-window.png
-1797419374.041 light window settings-diagnostics: frame {{262, 211}, {500, 537}}, title "Diagnostics"
-1797419374.070 light saved light-settings-diagnostics-window.png
-1797419380.810 light terminal: 2 windows
-1797419381.296 light window terminal-0: frame {{40, 52}, {877, 499}}, title "runner — -bash — 120×30"
-1797419381.446 light saved light-terminal-0-window.png
-1797419382.237 light window terminal-1: frame {{179, 104}, {667, 628}}, title "General"
-1797419382.382 light saved light-terminal-1-window.png
-1797419382.620 light saved light-terminal-screen.png
-1797419389.582 light calendar: 2 windows
-1797419390.487 light window calendar-0: frame {{197, 62}, {629, 646}}, title "General"
-1797419390.871 light saved light-calendar-0-window.png
-1797419392.346 light window calendar-1: frame {{0, 31}, {1024, 598}}, title "Calendar"
-1797419392.642 light saved light-calendar-1-window.png
-1797419393.111 light saved light-calendar-screen.png
-1797419394.141 light done
+1797422740.901 light start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
+1797422742.223 light status item frame {{748, 3}, {36, 24}}
+1797422743.307 light menu frame {{603, 31}, {415, 235}}
+1797422743.345 light saved light-menu-screen.png
+1797422745.249 light saved light-settings-screen.png
+1797422746.494 light window settings-general: frame {{262, 182}, {500, 365}}, title "General"
+1797422746.533 light saved light-settings-general-window.png
+1797422747.810 light window settings-source: frame {{262, 182}, {500, 487}}, title "Source"
+1797422747.855 light saved light-settings-source-window.png
+1797422748.973 light window settings-diagnostics: frame {{262, 182}, {500, 585}}, title "Diagnostics"
+1797422749.003 light saved light-settings-diagnostics-window.png
+1797422755.610 light terminal: 2 windows
+1797422756.140 light window terminal-0: frame {{40, 52}, {877, 499}}, title "runner — -bash — 120×30"
+1797422756.279 light saved light-terminal-0-window.png
+1797422757.004 light window terminal-1: frame {{179, 104}, {667, 628}}, title "General"
+1797422757.119 light saved light-terminal-1-window.png
+1797422757.315 light saved light-terminal-screen.png
+1797422763.337 light calendar: 2 windows
+1797422763.983 light window calendar-0: frame {{197, 62}, {629, 646}}, title "General"
+1797422764.259 light saved light-calendar-0-window.png
+1797422765.300 light window calendar-1: frame {{0, 31}, {1024, 598}}, title "Calendar"
+1797422765.558 light saved light-calendar-1-window.png
+1797422765.967 light saved light-calendar-screen.png
+1797422766.985 light done

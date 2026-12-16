@@ -70,7 +70,6 @@ public sealed class IssunHost : IIssunHost
     // code turns on and off, so its receiver has no part in that.
     private readonly IAutostart _autostart;
 #endif
-    private readonly SemaphoreSlim _serverGate = new(1, 1);
 
     private CancellationTokenSource? _cts;
     private Task? _workerTask;
@@ -90,7 +89,7 @@ public sealed class IssunHost : IIssunHost
 
         MoveLegacyUptimeLog();
 
-        _store = new SettingsStore(Paths.SettingsFile);
+        _store = new SettingsStore(Paths.SettingsFile, PortProbe.IsFree);
         _config = new MutableConfig(Locked(_store.Current));
 
         _state = new PhoneState();
@@ -192,18 +191,6 @@ public sealed class IssunHost : IIssunHost
 
         if (updated.Key != previous.Key)
             Log.Write($"[config] key changed ({updated.Key.Length} characters) — your source needs the new one");
-
-        if (updated.Port != previous.Port && _cts is not null)
-        {
-            Log.Write($"[config] port {previous.Port} -> {updated.Port}; restarting the receiver");
-            await _serverGate.WaitAsync();
-            try { await _server.StopAsync(); }
-            finally { _serverGate.Release(); }
-            _portFailureLogged = false;
-            await TryStartServerAsync(_cts.Token);
-            // Funnel proxies to a port; if it still points at the old one, say so.
-            await RefreshTailscaleAsync();
-        }
 
         RaiseChanged();
     }
@@ -348,9 +335,10 @@ public sealed class IssunHost : IIssunHost
         }
     }
 
+    // StartAsync awaits it before BackgroundAsync starts, and BackgroundAsync
+    // awaits each try, so two never run at once.
     private async Task TryStartServerAsync(CancellationToken ct)
     {
-        await _serverGate.WaitAsync(ct);
         try
         {
             if (_server.Status.Listening)
@@ -374,7 +362,6 @@ public sealed class IssunHost : IIssunHost
         }
         finally
         {
-            _serverGate.Release();
             RaiseChanged();
         }
     }

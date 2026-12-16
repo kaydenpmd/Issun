@@ -168,6 +168,13 @@ function HeadingLevel($root, $name) {
     return "$($el.GetCurrentPropertyValue([System.Windows.Automation.AutomationElementIdentifiers]::HeadingLevelProperty))"
 }
 
+# Whether a piece of text can be selected: Single where it can, None where it can't.
+function Selection($el) {
+    if (-not $el) { return "missing" }
+    try { return "$($el.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).SupportedTextSelection)" }
+    catch { return "no text pattern" }
+}
+
 function SaveLogs($tag) {
     $d = Join-Path $out "logs-$tag"; New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$env:LOCALAPPDATA\Issun\*.log" $d -ErrorAction SilentlyContinue
@@ -329,6 +336,14 @@ if ($Step -in @("all","first")) {
         CheckFits $main "main"; Shot "main" $main
         $level = HeadingLevel $main "Now playing"; Say "Now playing's heading level: $level"
         Expect "Now playing is a heading at level 2" ($level -in @("Level2", "80052"))
+        # The sandbox has no Discord and no Tailscale, so both InfoBars show,
+        # and their messages can be selected (Views/ProblemInfoBar.cs). The
+        # Now playing header is text that can't, to show the check tells
+        # them apart.
+        $messages = @($main.FindAll($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "Message"))))
+        foreach ($m in $messages) { Say "InfoBar: '$($m.Current.Name)', selection $(Selection $m)" }
+        Say "Now playing's selection: $(Selection ($main.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Now playing")))))"
+        Expect "two InfoBars show, and their messages can be selected" ($messages.Count -eq 2 -and -not ($messages | Where-Object { (Selection $_) -ne "Single" }))
     }
     State "after setup closed"
     SaveLogs "first"
@@ -484,6 +499,57 @@ if ($Step -in @("all","uninstall")) {
     Expect "settings kept" (Test-Path "$env:APPDATA\Issun\settings.json")
     SaveLogs "uninstall"
 }
+# Not in "all": the port (the owner, Dec 16, 2026: "automatically and
+# invisibly choose a free one at setup or something, and make it editable in
+# the settings file only"). New settings skip a taken 8787, and a port taken
+# later is the receiver's InfoBar, which closes once the port is free again.
+# Runs after "first", which leaves Issun installed. The sandbox has its own
+# network, so its 8787 isn't this PC's.
+if ($Step -eq "port") {
+    Say "##### the port"
+    $sjPath = "$env:APPDATA\Issun\settings.json"
+    $log = "$env:LOCALAPPDATA\Issun\issun.log"
+    function StopIssun { Get-Process Issun* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+    function PortMessage($w) {
+        @($w.FindAll($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "Message")))) |
+            Where-Object { $_.Current.Name -like "*port 8787*" } | Select-Object -First 1
+    }
+    StopIssun
+    $taker = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 8787)
+    $taker.Start()
+    Say "another program now has port 8787"
+    Move-Item $sjPath "$sjPath.first" -Force
+    Start-Process $installed -ArgumentList "--background"
+    Start-Sleep 6
+    $port = (Get-Content $sjPath -Raw | ConvertFrom-Json).port
+    Say "the new settings have port $port"
+    Expect "new settings skip a taken 8787" ($port -eq 8788)
+    Expect "the log says why" (Select-String -Path $log -SimpleMatch "[config] port 8787 is in use, so the new settings use port 8788" -Quiet)
+    StopIssun
+    # The settings file is the one place to change the port, so the test changes it there.
+    $text = (Get-Content $sjPath -Raw) -replace '"port":\s*\d+', '"port": 8787'
+    [System.IO.File]::WriteAllText($sjPath, $text)
+    Start-Process $installed
+    $main = FindWindow "Issun" 20
+    if (-not $main) { Say "FAIL main window didn't show" } else {
+        Start-Sleep 2
+        $m = PortMessage $main
+        if ($m) { Say "InfoBar: '$($m.Current.Name)', selection $(Selection $m)" }
+        Expect "a taken port is an InfoBar that says how to change it" ($m -and $m.Current.Name -like "Another program is using port 8787. To use another port, quit Issun, change ""port"" in *\Issun\settings.json, and open Issun again.")
+        Expect "and its message can be selected" ($m -and (Selection $m) -eq "Single")
+        Shot "port-taken" $main
+        $taker.Stop()
+        Say "port 8787 is free again"
+        $gone = $false
+        foreach ($i in 1..25) { Start-Sleep 1; if (-not (PortMessage $main)) { $gone = $true; Say "the InfoBar went after $i s"; break } }
+        Expect "the InfoBar goes once the port is free" $gone
+        $health = try { (Invoke-WebRequest "http://127.0.0.1:8787/health" -UseBasicParsing -TimeoutSec 5).Content } catch { $_.Exception.Message }
+        Expect "the receiver answers on 8787 after its retry" ($health -eq "ok")
+        Shot "port-free" $main
+    }
+    $taker.Stop()
+    SaveLogs "port"
+}
 # Not in "all": Windows Sandbox has no winget, so this installs it from
 # Microsoft's own PowerShell module (PSGallery's Microsoft.WinGet.Client) first.
 if ($Step -eq "winget") {
@@ -630,7 +696,9 @@ if ($Step -eq "shots") {
     Say "##### --screenshot of every screen"
     $dir = Join-Path $out "shots"; New-Item -ItemType Directory -Force $dir | Out-Null
     $runs = [ordered]@{
-        "1-main" = @(); "2-main-expanded" = @("--expanded");
+        "1-main" = @(); "1b-main-tailscale-not-installed" = @("--demo-tailscale", "0");
+        "1c-main-tailscale-not-signed-in" = @("--demo-tailscale", "1"); "1d-main-all-on" = @("--demo-tailscale", "3");
+        "2-main-expanded" = @("--expanded");
         "3-setup-tailscale" = @("--setup-page", "0");
         "3b-setup-tailscale-not-installed" = @("--setup-page", "0", "--demo-tailscale", "0");
         "3c-setup-tailscale-all-on" = @("--setup-page", "0", "--demo-tailscale", "3");

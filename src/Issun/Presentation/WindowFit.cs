@@ -86,10 +86,6 @@ public static class WindowFit
         Log.Write($"[ui] {name} window: {width:0}x{height:0} epx inside, at least {minWidth:0}x{minHeight:0} epx, and {w}x{h} px with Windows' {frameWidth}x{frameHeight} px frame at {dpi} dpi");
     }
 
-    /// <summary>Visible and not minimized: when the clock-driven text is worth ticking.</summary>
-    public static bool IsShowing(Window window) =>
-        window.AppWindow.IsVisible && window.AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
-
     /// <summary>Brings a window forward, restoring it if minimized.</summary>
     public static void Bring(Window window)
     {

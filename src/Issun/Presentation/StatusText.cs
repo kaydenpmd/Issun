@@ -11,7 +11,8 @@ namespace Issun.Presentation;
 public sealed record StatusLine(string Text);
 
 /// <summary>
-/// The four status rows, as words. Each describes the present. A reason that
+/// Issun's state as words, for the tray, the setup window and the main
+/// window's InfoBars. Each describes the present. A reason that
 /// belonged to a past moment is only shown while it is still the current state,
 /// which is the rule Ammy's own status row was given (item 8 in Ammy's
 /// CLAUDE.md) after a stale reason left its screen asserting something that had
@@ -21,37 +22,19 @@ public static class StatusText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static StatusLine Phone(HostSnapshot s, double now, DateTime nowLocal)
-    {
-        if (s.LastCheckinAt <= 0)
-            return new("Waiting for the first push");
+    /// <summary>Discord's state for the tray, which asks only while Discord isn't connected.</summary>
+    public static string Discord(DiscordStatus d) =>
+        Present(d.Detail) ?? (d.State == DiscordLinkState.Connecting ? "Connecting…" : "Not connected");
 
-        // PhoneSilent is the host's verdict (quiet for longer than the 90 s gap
-        // threshold), not recomputed here, so the window and the uptime log can
-        // never disagree about whether the phone has gone quiet.
-        if (s.PhoneSilent)
-            return new($"Quiet since {TimeText.Moment(s.LastCheckinAt, nowLocal)}");
-
-        return new($"Checking in, last push {TimeText.Ago(now - s.LastCheckinAt)}");
-    }
-
-    public static StatusLine Discord(DiscordStatus d) => d.State switch
-    {
-        DiscordLinkState.Connected => new(
-            d.User is { Length: > 0 } user ? $"Connected as {user}" : "Connected"),
-        DiscordLinkState.Connecting => new(Present(d.Detail) ?? "Connecting…"),
-        _ => new(Present(d.Detail) ?? "Not connected"),
-    };
-
-    public static StatusLine Receiver(ServerStatus s) => s.Listening
-        ? new(string.Format(Inv, "Listening on port {0}", s.Port))
-        : new(Present(s.Error) ?? string.Format(Inv, "Not listening on port {0}", s.Port));
+    /// <summary>The receiver's state for the tray, which asks only while the receiver isn't listening.</summary>
+    public static string Receiver(ServerStatus s) =>
+        Present(s.Error) ?? string.Format(Inv, "Not listening on port {0}", s.Port);
 
     public static StatusLine Tailscale(TailscaleStatus? t, int port)
     {
         if (t is null)
             return new("Checking…");
-        if (t.FunnelOn && t.FunnelTargetsPort)
+        if (t.FunnelReachesIssun)
         {
             // Reaching Issun with a caveat, namely Funnel started in a terminal
             // without --bg, which works now and stops with that terminal, shows the
@@ -78,7 +61,60 @@ public static class StatusText
     /// that the command can only fail, and the row already says what to do first.
     /// </summary>
     public static bool OfferFunnel(TailscaleStatus? t) =>
-        t is { Installed: true, Running: true } && (!(t.FunnelOn && t.FunnelTargetsPort) || Present(t.Detail) is not null);
+        t is { Installed: true, Running: true } && !Clean(t);
+
+    // ─────────────── The main window's InfoBars ───────────────
+    // Since Dec 16, 2026, the main window has no Status section. Discord, the
+    // receiver and Tailscale each show an InfoBar at the top of the window
+    // while something stops them from working, and nothing otherwise (the
+    // owner: "i only want these things to show up as a banner if there's an
+    // error. like how ammy tells you if it doesn't have music access"). Each
+    // method gives an InfoBar's words, or null for no InfoBar.
+
+    /// <summary>
+    /// Why Discord isn't connected. A reconnect starts with Connecting, and
+    /// <paramref name="showing"/>, the words on screen, stay through it, so the
+    /// InfoBar doesn't close and open again between a lost connection and the
+    /// next failed attempt. Microsoft asks that an InfoBar following the app's
+    /// state not flash (Microsoft Learn, InfoBar, ms.date 2025-02-26). Before the
+    /// first attempt and after the last, Discord's state has no reason, and
+    /// nothing shows.
+    /// </summary>
+    public static string? DiscordProblem(DiscordStatus d, string? showing) => d.State switch
+    {
+        DiscordLinkState.Connected => null,
+        DiscordLinkState.Connecting => showing,
+        _ => Present(d.Detail),
+    };
+
+    /// <summary>
+    /// Why the receiver isn't listening, while it isn't, and how to change the
+    /// port when the port is why. Only the settings file changes it, since Dec
+    /// 16, 2026 (the owner: "make it editable in the settings file only").
+    /// Nothing while the receiver starts.
+    /// </summary>
+    public static string? ReceiverProblem(ServerStatus s)
+    {
+        if (s.Listening || Present(s.Error) is not { } error)
+            return null;
+        return s.PortUnavailable
+            ? $"{error} To use another port, quit Issun, change \"port\" in {Paths.SettingsFile}, and open Issun again."
+            : error;
+    }
+
+    /// <summary>What's wrong with Tailscale: nothing until Tailscale has been checked, and nothing while Funnel reaches Issun with nothing to add.</summary>
+    public static string? TailscaleProblem(TailscaleStatus? t, int port) =>
+        t is null || Clean(t) ? null : Tailscale(t, port).Text;
+
+    /// <summary>
+    /// Funnel reaches Issun, so what's wrong can only cause a problem later,
+    /// such as Funnel started from a terminal that will close: InfoBar's
+    /// Warning severity, "a condition that might cause a problem in the
+    /// future". Anything else stops sources reaching Issun now, which is an Error.
+    /// </summary>
+    public static bool TailscaleProblemIsWarning(TailscaleStatus? t) => t is { FunnelReachesIssun: true };
+
+    private static bool Clean(TailscaleStatus t) => t.FunnelReachesIssun && Present(t.Detail) is null;
 
     private static string? Present(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

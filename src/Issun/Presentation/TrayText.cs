@@ -21,13 +21,13 @@ public static class TrayText
         if (s.Track is { } track)
             state = $"{NowPlayingText.Title(track)} · {NowPlayingText.Artist(track)}";
         else if (!s.Server.Listening)
-            state = "Not receiving: " + StatusText.Receiver(s.Server).Text;
+            state = "Not receiving: " + StatusText.Receiver(s.Server);
         else if (s.LastCheckinAt <= 0)
             state = "Waiting for the first push";
         else if (s.PhoneSilent)
             state = $"Source quiet since {TimeText.Moment(s.LastCheckinAt, nowLocal)}";
         else if (s.Discord.State != DiscordLinkState.Connected)
-            state = "Discord: " + StatusText.Discord(s.Discord).Text;
+            state = "Discord: " + StatusText.Discord(s.Discord);
         else
             state = "Not playing";
         return Clip("Issun\n" + state);

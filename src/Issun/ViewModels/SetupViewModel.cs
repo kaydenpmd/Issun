@@ -37,8 +37,6 @@ public sealed class SetupViewModel : Observable, IDisposable
     private readonly IIssunHost _host;
     private readonly DispatcherQueue _dispatcher;
     private readonly Coalescer _refresh;
-    private readonly DispatcherQueueTimer _ticker;
-    private HostSnapshot _snapshot = new();
     private bool _disposed;
 
     /// <param name="firstRun">The setup that opens by itself on a first run, the only one that ticks Start with Windows by itself.</param>
@@ -48,9 +46,6 @@ public sealed class SetupViewModel : Observable, IDisposable
         _dispatcher = dispatcher;
         _page = startPage;
         _refresh = new Coalescer(dispatcher, TimeSpan.FromMilliseconds(250), "setup refresh", Refresh);
-        _ticker = dispatcher.CreateTimer();
-        _ticker.Interval = TimeSpan.FromSeconds(1);
-        _ticker.Tick += (_, _) => Tick();
 
         Pairing = new PairingViewModel(host, dispatcher, "setup");
         Pairing.PropertyChanged += (_, e) =>
@@ -199,7 +194,7 @@ public sealed class SetupViewModel : Observable, IDisposable
                 }
                 // Funnel too, the owner's ask the same day: an address with
                 // Funnel off is one the phone can't reach.
-                if (_host.Snapshot.Tailscale is not { FunnelOn: true, FunnelTargetsPort: true })
+                if (_host.Snapshot.Tailscale is not { FunnelReachesIssun: true })
                 {
                     Log.Write("[setup] Next on the Tailscale page: Tailscale has an address but Funnel isn't on for Issun's port, staying");
                     TailscaleError = "Funnel isn't on for Issun. Turn on Funnel, and then select Next.";
@@ -365,25 +360,9 @@ public sealed class SetupViewModel : Observable, IDisposable
     /// <summary>--screenshot --expanded: draw the QR code too. Only ever on the demo host's made-up key.</summary>
     public void ShowQrForScreenshot() => Pairing.ShowQrForScreenshot();
 
-    public StatusLine SourceStatus { get => _sourceStatus; private set => Set(ref _sourceStatus, value); }
-    private StatusLine _sourceStatus = new("Waiting for the first push");
-
     // ───────────────────────────── Refresh ─────────────────────────────
 
     private void OnHostChanged() => _refresh.Signal();
-
-    public void SetVisible(bool visible)
-    {
-        if (visible && !_disposed)
-        {
-            Refresh();
-            _ticker.Start();
-        }
-        else
-        {
-            _ticker.Stop();
-        }
-    }
 
     private bool _sourceSeenLogged;
 
@@ -402,7 +381,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     {
         if (_disposed)
             return;
-        var s = _snapshot = _host.Snapshot;
+        var s = _host.Snapshot;
 
 
         TailscaleStatus = StatusText.Tailscale(s.Tailscale, s.Server.Port);
@@ -413,15 +392,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         OfferUnattended = s.Tailscale is { Running: true, Unattended: false };
 
         Pairing.Refresh(s);
-        Tick();
-    }
-
-    private void Tick()
-    {
-        var s = _snapshot;
-        SourceStatus = StatusText.Phone(s, SystemClock.Instance.Now, DateTime.Now);
-        Pairing.Tick(s);
-        if (!_sourceSeenLogged && s.LastCheckinAt > 0 && !s.PhoneSilent)
+        if (!_sourceSeenLogged && Pairing.SourceConnected)
         {
             _sourceSeenLogged = true;
             Log.Write($"[setup] the source is checking in ({NowPlayingText.SourceVersion(s.SourceName, s.PhoneVersion) ?? "unnamed"})");
@@ -440,7 +411,6 @@ public sealed class SetupViewModel : Observable, IDisposable
             return;
         _disposed = true;
         _host.Changed -= OnHostChanged;
-        _ticker.Stop();
         _ = Pairing.ApplyPendingAsync();
         Log.Write($"[setup] closed on the {Describe(_page)} page");
     }

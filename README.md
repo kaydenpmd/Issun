@@ -5,3 +5,5 @@ This branch holds a mockup of Issun on the Mac, not Issun itself. It is a SwiftU
 `lab/run-mode.sh` and `lab/UITests/LabTestCase.swift` are copies of the design library's template `macos-ui-test-lab`, kept as the template has them.
 
 The branch has its own history, apart from `main`'s, and nothing here is built into a release.
+
+`results/` has the pictures of run 49781292508 of Dec 16, 2026, on macOS 27.0.1 (26A434), in dark and light: the menu's screen and the three settings panes, with each appearance's test log. They are kept here because the run's download expires on Dec 19, 2026.

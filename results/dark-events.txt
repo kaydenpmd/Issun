@@ -1,0 +1,24 @@
+1797419317.050 dark start: out /Users/runner/Library/Containers/com.local.issunmockup.uitests.xctrunner/Data/tmp, screen {{0, 0}, {1024, 768}}, scale 1.0
+1797419319.656 dark status item frame {{748, 3}, {36, 24}}
+1797419321.080 dark menu frame {{721, 31}, {297, 235}}
+1797419321.374 dark saved dark-menu-screen.png
+1797419324.795 dark saved dark-settings-screen.png
+1797419325.871 dark window settings-general: frame {{262, 211}, {500, 314}}, title "General"
+1797419325.916 dark saved dark-settings-general-window.png
+1797419328.572 dark window settings-source: frame {{262, 211}, {500, 487}}, title "Source"
+1797419328.641 dark saved dark-settings-source-window.png
+1797419329.928 dark window settings-diagnostics: frame {{262, 211}, {500, 537}}, title "Diagnostics"
+1797419329.988 dark saved dark-settings-diagnostics-window.png
+1797419340.030 dark terminal: 2 windows
+1797419340.686 dark window terminal-0: frame {{40, 52}, {877, 499}}, title "runner — -bash — 120×30"
+1797419340.942 dark saved dark-terminal-0-window.png
+1797419341.934 dark window terminal-1: frame {{179, 104}, {667, 628}}, title "General"
+1797419342.135 dark saved dark-terminal-1-window.png
+1797419342.437 dark saved dark-terminal-screen.png
+1797419350.984 dark calendar: 2 windows
+1797419351.874 dark window calendar-0: frame {{197, 62}, {629, 646}}, title "General"
+1797419352.232 dark saved dark-calendar-0-window.png
+1797419353.510 dark window calendar-1: frame {{89, 31}, {935, 598}}, title "Calendar"
+1797419353.912 dark saved dark-calendar-1-window.png
+1797419354.398 dark saved dark-calendar-screen.png
+1797419355.441 dark done

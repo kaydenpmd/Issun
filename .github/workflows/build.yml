@@ -222,3 +222,73 @@ jobs:
           files: ${{ steps.ver.outputs.name }}.exe
           fail_on_unmatched_files: true
           prerelease: ${{ startsWith(steps.ver.outputs.version, '0.') }}
+
+  mac:
+    # The Mac app. Issun.Core's tests run here as on Windows, less the
+    # Windows-only ones, and the receiver is published with Native AOT for
+    # Apple silicon and for Intel, then joined into one program with lipo. The
+    # runner's label is the one Issun's Mac mockup ran on (branch
+    # mac-mockup-lab, Dec 16, 2026: macOS 27.0.1, Xcode 27.2). macOS minutes
+    # are free on a public repository.
+    runs-on: xcode-27
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+
+      # As the Windows job's step, asked of the receiver's project, because
+      # the WinUI project doesn't load on a Mac. Directory.Build.props gives
+      # both the same VersionPrefix.
+      - name: Work out the version
+        id: ver
+        run: |
+          set -euo pipefail
+          VERSION=$(dotnet msbuild src/Issun.Receiver/Issun.Receiver.csproj -getProperty:VersionPrefix)
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not read <VersionPrefix> from Directory.Build.props (got '${VERSION}')."
+            exit 1
+          fi
+          BUILD=$(git rev-list --count HEAD)
+          SHA=$(git rev-parse --short HEAD)
+          {
+            echo "version=${VERSION}"
+            echo "build=${BUILD}"
+            echo "sha=${SHA}"
+            echo "name=Issun-${VERSION}-b${BUILD}-${SHA}-mac"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building Issun-${VERSION}-b${BUILD}-${SHA}-mac"
+
+      - name: Test
+        run: dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj
+
+      # One program for both kinds of Mac. Native AOT compiles each
+      # architecture on its own, and lipo joins the two.
+      - name: Publish the receiver
+        run: |
+          set -euo pipefail
+          for RID in osx-arm64 osx-x64; do
+            dotnet publish src/Issun.Receiver/Issun.Receiver.csproj -c Release -r "$RID" \
+              -p:IssunBuild=${{ steps.ver.outputs.build }} \
+              -p:IssunCommit=${{ steps.ver.outputs.sha }} \
+              -o "receiver/$RID"
+          done
+          lipo -create receiver/osx-arm64/issun-receiver receiver/osx-x64/issun-receiver -output receiver/issun-receiver
+          lipo -info receiver/issun-receiver
+          ls -l receiver/osx-arm64 receiver/osx-x64 receiver/issun-receiver
+
+      # The demo binds no port and writes only to its own temp folder. Its
+      # input stays open for three seconds, so it has time to answer.
+      - name: Try the receiver
+        run: |
+          set -euo pipefail
+          { echo '{"op":"uptimeSummary","id":1}'; sleep 3; } | receiver/issun-receiver --demo > try.txt
+          cut -c1-300 try.txt
+          grep -q '"event":"hello"' try.txt
+          grep -q '"event":"reply","id":1,"ok":true' try.txt
+          cat "${TMPDIR:-/tmp/}Issun demo/issun.log" || true

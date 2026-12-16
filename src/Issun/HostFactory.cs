@@ -1,5 +1,5 @@
 using Issun.Core;
-using Issun.Demo;
+using Issun.Core.Demo;
 using Issun.Startup;
 
 namespace Issun;

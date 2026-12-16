@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace Issun.Demo;
+namespace Issun.Core.Demo;
 
 /// <summary>A color for the demo's covers: what WPF's Color.FromRgb gave them.</summary>
 internal readonly record struct Color(byte R, byte G, byte B)

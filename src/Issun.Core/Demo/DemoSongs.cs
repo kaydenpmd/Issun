@@ -1,8 +1,6 @@
-using System.IO;
 using System.Text.Json;
-using Issun.Core;
 
-namespace Issun.Demo;
+namespace Issun.Core.Demo;
 
 /// <summary>
 /// Real songs for the demo, from a list kept only on this PC:
@@ -51,7 +49,7 @@ internal static class DemoSongs
                     isExplicit, Cover(Text(e, "cover"))));
             }
             Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(songs));
-            Log.Write($"[demo] {songs.Count} songs from the list on this PC ({Folder})");
+            Log.Write($"[demo] {songs.Count} songs from the list in {Folder}");
             return songs;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)

@@ -1,10 +1,8 @@
 using System.Globalization;
-using System.IO;
 using System.Security.Cryptography;
+using Issun.Core.Platform;
 
-using Issun.Core;
-
-namespace Issun.Demo;
+namespace Issun.Core.Demo;
 
 /// <summary>
 /// A pretend host for --demo and --screenshot: made-up tracks (or, on the
@@ -22,11 +20,18 @@ namespace Issun.Demo;
 /// Changed is raised from a timer thread, as the real host raises it from
 /// Kestrel's and the presence worker's, so the window's marshaling onto the
 /// dispatcher is exercised by the demo too.
+///
+/// The Windows app runs it with --demo, and the Mac app's receiver with
+/// --demo, which is how both apps' screenshots are taken.
 /// </summary>
 public sealed class DemoHost : IIssunHost
 {
     private const double CheckinEvery = 5;
+#if WINDOWS
     private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
+#else
+    private const string DemoDnsName = "issun-mac.example-tailnet.ts.net";
+#endif
     private const string DemoUser = "demo-user";
     private const string PhoneBuild = "1.0 (80)";
 
@@ -57,7 +62,9 @@ public sealed class DemoHost : IIssunHost
     private bool _disposed;
 
     private Settings _settings;
+#if WINDOWS
     private bool _startWithWindows;
+#endif
     private bool _funnelAsked;
     private TailscaleStatus _tailscale;
     private HostSnapshot _snapshot = new();
@@ -82,12 +89,12 @@ public sealed class DemoHost : IIssunHost
         _settings = new Settings { Key = NewKey() };
         _tailscale = new TailscaleStatus(true, true, DemoDnsName, FunnelOn: false, FunnelTargetsPort: false,
             "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, " +
-            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: false);
+            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: OnWindows ? false : null);
         _tailscale = tailscaleState switch
         {
-            0 => new TailscaleStatus(false, false, null, false, false, Core.Platform.TailscaleCli.NotInstalledDetail),
-            1 => new TailscaleStatus(true, false, null, false, false, Core.Platform.TailscaleCli.DescribeBackendState("NeedsLogin")),
-            3 => _tailscale with { FunnelOn = true, FunnelTargetsPort = true, Detail = null, Unattended = true },
+            0 => new TailscaleStatus(false, false, null, false, false, TailscaleCli.NotInstalledDetail),
+            1 => new TailscaleStatus(true, false, null, false, false, TailscaleCli.DescribeBackendState("NeedsLogin")),
+            3 => _tailscale with { FunnelOn = true, FunnelTargetsPort = true, Detail = null, Unattended = OnWindows ? true : null },
             _ => _tailscale,
         };
 
@@ -140,8 +147,11 @@ public sealed class DemoHost : IIssunHost
     public bool FirstRun => true;
 
     /// <summary>A temp folder, never Issun's real one. The demo must not leave files among the owner's logs.</summary>
-    public string DataFolder => Path.Combine(Path.GetTempPath(), "Issun demo");
+    public static string Folder => Path.Combine(Path.GetTempPath(), "Issun demo");
 
+    public string DataFolder => Folder;
+
+#if WINDOWS
     public bool StartWithWindows
     {
         get { lock (_gate) return _startWithWindows; }
@@ -151,6 +161,10 @@ public sealed class DemoHost : IIssunHost
             Log.Write($"[demo] start with Windows {(value ? "on" : "off")} (nothing registered: this is the demo)");
         }
     }
+#endif
+
+    /// <summary>Run unattended is Windows' alone, so the Mac's demo leaves it unknown, as the Mac's probe does.</summary>
+    private static bool OnWindows => OperatingSystem.IsWindows();
 
     public Task StartAsync(CancellationToken ct = default)
     {
@@ -206,7 +220,7 @@ public sealed class DemoHost : IIssunHost
     {
         await Task.Delay(4000);
         lock (_gate)
-            _tailscale = new TailscaleStatus(true, false, null, false, false, Core.Platform.TailscaleCli.DescribeBackendState("NeedsLogin"));
+            _tailscale = new TailscaleStatus(true, false, null, false, false, TailscaleCli.DescribeBackendState("NeedsLogin"));
         Log.Write("[demo] Tailscale installed (pretend)");
         Tick();
         return new TailscaleInstallResult(true, false, "");

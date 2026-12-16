@@ -95,16 +95,23 @@ class LabTestCase: XCTestCase {
             log("\(name): no app menu")
             return
         }
-        let windowsBefore = app.windows.count
+        // Terminal 2.15's settings window was on screen but not among
+        // app.windows (run 49778543732), so dialogs count as windows here.
+        func count() -> Int { app.windows.count + app.dialogs.count }
+        let before = count()
         appMenu.click()
         if chooseSettings(in: appMenu, of: app, name) {
             let end = Date().addingTimeInterval(10)
-            while app.windows.count == windowsBefore && Date() < end {
+            while count() == before && Date() < end {
                 usleep(100_000)
             }
         }
-        let windows = app.windows.allElementsBoundByIndex
+        let windows = app.windows.allElementsBoundByIndex + app.dialogs.allElementsBoundByIndex
         log("\(name): \(windows.count) windows")
+        if windows.count == before {
+            // The whole tree shows where a settings window went, if one opened.
+            saveText(app.debugDescription, name + "-app-tree")
+        }
         for (index, window) in windows.enumerated() {
             settle(window)
             saveWindow(window, "\(name)-\(index)")

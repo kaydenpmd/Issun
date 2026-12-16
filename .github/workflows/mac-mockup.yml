@@ -1,9 +1,9 @@
-# Issun for Mac, a mockup: a SwiftUI app with made-up data, drawn by macOS 27 on GitHub's runner, with pictures of its menu and its settings window in dark and light. Branch mac-mockup-lab, never merged or released. The pictures go to the design library.
-name: Issun for Mac mockup (macOS 27)
+# Issun for Mac, the mockup's first layout: a SwiftUI app with demo data, drawn by macOS 27 on GitHub's runner, with pictures of its menu and its settings window in dark and light. Branch mac-mockup-before, kept to compare with mac-mockup-lab, never merged or released.
+name: Issun for Mac mockup, first layout (macOS 27)
 
 on:
   push:
-    branches: [mac-mockup-lab]
+    branches: [mac-mockup-before]
 
 jobs:
   mac:
@@ -46,6 +46,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: issun-mac-mockup
+          name: issun-mac-mockup-before
           path: out
           retention-days: 3

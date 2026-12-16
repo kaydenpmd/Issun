@@ -226,10 +226,8 @@ struct NowPlayingRow: View {
                 .overlay(corner.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / displayScale))
                 .frame(width: 32, height: 32)
             VStack(alignment: .leading) {
-                // The explicit E as Ammy draws it: a space, then e.square.fill at
-                // small scale, in the title's color.
-                Text("\(Demo.title) \(Image(systemName: "e.square.fill"))")
-                    .imageScale(.small)
+                // No explicit E, because the song has no explicit version.
+                Text(Demo.title)
                     .lineLimit(1)
                 Text(Demo.artist)
                     .font(.subheadline)

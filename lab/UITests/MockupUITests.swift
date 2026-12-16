@@ -58,13 +58,15 @@ final class MockupUITests: XCTestCase {
         if let item = statusItem(app) {
             item.click()
             sleep(2)
-            let menu = app.menus.firstMatch
+            let menu = item.menus.firstMatch
             log("menu exists \(menu.exists), frame \(NSStringFromRect(menu.frame))")
             if let name {
                 save(XCUIScreen.main.screenshot(), name + "-screen")
                 saveText(app.debugDescription, name + "-tree")
             }
-            let settings = app.menuItems["Settings…"]
+            // The status item's own Settings…: the app's hidden App menu has one too,
+            // and run 49766887949's query, not limited to this menu, found both.
+            let settings = menu.menuItems["Settings…"]
             if settings.exists {
                 settings.click()
             } else {

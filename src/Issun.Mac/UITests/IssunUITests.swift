@@ -1,0 +1,136 @@
+import AppKit
+import XCTest
+
+/// Runs Issun on its demo, the receiver's made-up data, and saves pictures of the
+/// setup window, the menu, each pane of the settings window and the About window.
+/// run-mode.sh runs it once in each appearance. The menu's status lines come from
+/// the receiver, so a menu without them means the receiver inside the app didn't run.
+final class IssunUITests: LabTestCase {
+    /// The demo's songs, from the workflow, which passes them on as the app's.
+    private var songs: String? {
+        ProcessInfo.processInfo.environment["ISSUN_DEMO_SONGS"]
+    }
+
+    /// Issun on its demo. -setupShown overrides the saved setting for this launch only.
+    private func launch(setupShown: Bool, tailscale: Int) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo", "--demo-phase", "0", "--demo-tailscale", String(tailscale),
+                               "-setupShown", setupShown ? "YES" : "NO"]
+        if let songs {
+            app.launchEnvironment["ISSUN_DEMO_SONGS"] = songs
+        }
+        app.launch()
+        return app
+    }
+
+    /// Clicks the toolbar button for a settings pane and waits until the window,
+    /// which takes the pane's title, has resized to it.
+    private func choosePane(_ window: XCUIElement, _ pane: String) -> Bool {
+        let button = window.toolbars.buttons[pane]
+        guard button.exists else {
+            log("no button for pane \(pane)")
+            return false
+        }
+        button.click()
+        let end = Date().addingTimeInterval(10)
+        while window.title != pane && Date() < end {
+            usleep(100_000)
+        }
+        settle(window)
+        return true
+    }
+
+    /// The first run's setup window, with Tailscale's Funnel off, as on a Mac
+    /// that has Tailscale but hasn't set up Funnel yet.
+    func testSetup() {
+        log("setup: songs \(songs ?? "none")")
+        let app = launch(setupShown: false, tailscale: 2)
+        defer { app.terminate() }
+        let window = app.windows["Set Up Issun"]
+        guard appears(window) else {
+            saveText(app.debugDescription, "setup-missing-tree")
+            XCTFail("no setup window")
+            return
+        }
+        // The receiver's first snapshot fills the window in.
+        _ = appears(window.buttons["Check Again"])
+        settle(window)
+        saveWindow(window, "setup")
+    }
+
+    /// The menu, then each pane of the settings window, then About Issun.
+    func testMenuAndSettings() {
+        let screen = NSScreen.main
+        log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), songs \(songs ?? "none")")
+        let app = launch(setupShown: true, tailscale: 3)
+        defer { app.terminate() }
+        let item = app.statusItems.firstMatch
+        guard appears(item) else {
+            save(XCUIScreen.main.screenshot(), "no-status-item-screen")
+            XCTFail("no status item")
+            return
+        }
+        // The receiver needs a moment to start and send its first snapshot,
+        // and the demo's phone checks in as it starts.
+        sleep(3)
+        item.click()
+        let menu = item.menus.firstMatch
+        guard appears(menu, timeout: 5) else {
+            XCTFail("no menu")
+            return
+        }
+        // A menu fades in, which changes no frame that settle() could wait on.
+        usleep(500_000)
+        let titles = menu.menuItems.allElementsBoundByIndex.map(\.title)
+        log("menu items: \(titles)")
+        save(XCUIScreen.main.screenshot(), "menu-screen")
+        saveText(app.debugDescription, "menu-tree")
+        XCTAssertTrue(titles.contains { $0.hasPrefix("Receiver: Listening") },
+                      "the menu has no line from the receiver: \(titles)")
+
+        guard chooseSettings(in: menu, of: app, "issun") else {
+            XCTFail("no Settings… in the menu")
+            return
+        }
+        let window = app.windows.firstMatch
+        guard appears(window) else {
+            save(XCUIScreen.main.screenshot(), "no-window-screen")
+            XCTFail("no settings window")
+            return
+        }
+        settle(window)
+        for pane in ["General", "Status", "Source", "Diagnostics"] where choosePane(window, pane) {
+            saveWindow(window, "settings-" + pane.lowercased())
+        }
+        // The QR code without its blur. Its Show is the pane's first, above the key's.
+        if choosePane(window, "Source") {
+            let show = window.buttons["Show"].firstMatch
+            if show.exists {
+                show.click()
+                settle(window)
+                saveWindow(window, "settings-source-shown")
+            } else {
+                log("no Show button in Source")
+            }
+        }
+        // The pane people saw last opens next time, so the next run starts on General.
+        _ = choosePane(window, "General")
+        window.typeKey("w", modifierFlags: .command)
+
+        // About Issun shows the app icon as macOS draws it.
+        item.click()
+        let about = menu.menuItems["About Issun"]
+        guard appears(about, timeout: 5) else {
+            log("no About Issun in the menu")
+            return
+        }
+        about.click()
+        let panel = app.windows.firstMatch
+        if appears(panel) {
+            settle(panel)
+            saveWindow(panel, "about")
+        } else {
+            log("no About window")
+        }
+    }
+}

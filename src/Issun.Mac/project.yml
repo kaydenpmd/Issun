@@ -1,0 +1,74 @@
+name: Issun
+
+# Issun for the Mac, a SwiftUI app with Issun's receiver, the Windows app's own code published for the Mac, in its Contents/MacOS. CI generates the Xcode project from this file with XcodeGen, and no .xcodeproj is committed. The receiver is built first, into receiver/ at the top of the repository (.github/workflows/build.yml).
+
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    macOS: "15.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Signed ad hoc and not notarized, so the app is free to download and macOS asks people to open it from Privacy & Security once.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: NO
+    # CI sets both from Directory.Build.props and the commit count, as for Windows.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Issun:
+    type: application
+    platform: macOS
+    sources:
+      - path: Issun
+      # Code signed as it's copied, so the app's own signature covers a signed program.
+      - path: ../../receiver/issun-receiver
+        buildPhase:
+          copyFiles:
+            destination: executables
+        attributes: [CodeSignOnCopy]
+    settings:
+      base:
+        PRODUCT_NAME: Issun
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.issun
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Issun
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        # A menu bar extra and no Dock icon.
+        INFOPLIST_KEY_LSUIElement: YES
+        # The Icon Composer icon, AppIcon.icon.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  IssunUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Issun
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.issun.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Issun
+        # The tests are the template's, written for Swift 5 (LabTestCase.swift).
+        SWIFT_VERSION: "5.0"
+
+schemes:
+  Issun:
+    build:
+      targets:
+        Issun: all
+        IssunUITests: [test]
+    run:
+      config: Debug
+    # The UI tests take their pictures of the build people download.
+    test:
+      config: Release
+      targets:
+        - IssunUITests
+    archive:
+      config: Release

@@ -1,8 +1,8 @@
 name: Build and release Issun
 
 # Every push to main that can change the app is a release. This runs the
-# tests, publishes the single-file Issun.exe, uploads it, and publishes it as a
-# GitHub Release, with no tagging step. That is the rule Ammy has followed
+# tests, publishes the single-file Issun.exe and the Mac app, uploads them, and
+# publishes them as one GitHub Release, with no tagging step. That is the rule Ammy has followed
 # since Sept 18, 2026 (see its publish-source.yml), for the same reason. The
 # point is to get a build by pushing, not by remembering a second step.
 #
@@ -21,7 +21,7 @@ on:
     paths-ignore:
       - '**.md'
   # Kept so a build can be forced by hand. Run from a branch other than main it
-  # builds and uploads but does not release; see the `if:` on the release steps.
+  # builds and uploads but does not release; see the `if:` on the release job.
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,10 @@ jobs:
     # throwaway key under HKCU and the Discord tests open named pipes. Windows
     # minutes bill at 2x on a private repo and are free on a public one.
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      build: ${{ steps.ver.outputs.build }}
+      name: ${{ steps.ver.outputs.name }}
 
     steps:
       # fetch-depth: 0 is required. The default checkout is shallow, and the
@@ -157,71 +161,20 @@ jobs:
       # upload and a browser download is a zip containing the .exe; with it, the
       # download is the .exe itself. With archive: false the `name` input is
       # ignored and the artifact is named after the file, so none is passed.
-      #
-      # Ammy uploads its .ipa a second time with normal archiving, because a
-      # later *job* downloads it and download-artifact unpacks a bare upload (an
-      # .ipa is a zip, so it arrived as Payload/ and no .ipa). Nothing here
-      # downloads the artifact. The Release below is made in this same job from
-      # the file already on disk, so one upload is enough.
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.ver.outputs.name }}.exe
           archive: false
           if-no-files-found: error
 
-      # The commit that triggered the build already says what changed, so it
-      # is the release notes. Trailers are for git, not for someone deciding
-      # whether to download.
-      #
-      # The hash is there because the .exe is unsigned. It is the only way to
-      # check that a copy is the one this run built.
-      - name: Write the release notes
-        if: github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          EXE="${{ steps.ver.outputs.name }}.exe"
-          HASH=$(sha256sum "$EXE")
-          HASH=${HASH%% *}
-          # $(...) drops trailing newlines, which also removes the blank line
-          # that separated the removed trailers from the body.
-          MESSAGE=$(git log -1 --format='%B' HEAD | grep -vE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' || true)
-          {
-            printf '%s\n' "$MESSAGE"
-            echo
-            echo "---"
-            echo
-            echo "Built from commit ${GITHUB_SHA}."
-            echo
-            echo "SHA-256 of \`${EXE}\`: \`${HASH}\`"
-            echo
-            echo "Issun isn't code-signed, so Windows SmartScreen warns the first time it runs. Select **More info**, and then select **Run anyway**."
-          } > notes.md
-          echo "--- release notes ---"
-          cat notes.md
-
-      # main only. A branch's commit count can equal one main has already
-      # released, and the release action would then add this .exe to that
-      # existing release instead of failing.
-      #
-      # The tag exists purely so GitHub has somewhere to attach the .exe; nothing
-      # reads it back. target_commitish pins it to the commit that was built, because
-      # without it, GitHub creates the tag at main's current tip, which a push
-      # during this run will already have moved past.
-      #
-      # 0.x releases are marked pre-release, because the first builds had not been run
-      # against a live phone when this was written, and GitHub's "Latest"
-      # badge shouldn't mark them. Bumping <VersionPrefix> to 1.0.0 ends it.
-      - name: Create the GitHub Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v3
+      # The release job's copy. download-artifact unpacks a bare upload, which
+      # is why Ammy uploads its .ipa twice, so this one is archived as usual.
+      - uses: actions/upload-artifact@v7
         with:
-          tag_name: v${{ steps.ver.outputs.version }}-b${{ steps.ver.outputs.build }}
-          name: Issun ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.build }})
-          target_commitish: ${{ github.sha }}
-          body_path: notes.md
-          files: ${{ steps.ver.outputs.name }}.exe
-          fail_on_unmatched_files: true
-          prerelease: ${{ startsWith(steps.ver.outputs.version, '0.') }}
+          name: release-windows
+          path: ${{ steps.ver.outputs.name }}.exe
+          retention-days: 1
+          if-no-files-found: error
 
   mac:
     # The Mac app. Issun.Core's tests run here as on Windows, less the
@@ -231,7 +184,9 @@ jobs:
     # mac-mockup-lab, Dec 16, 2026: macOS 27.0.1, Xcode 27.2). macOS minutes
     # are free on a public repository.
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
+    outputs:
+      name: ${{ steps.ver.outputs.name }}
 
     steps:
       - uses: actions/checkout@v7
@@ -292,3 +247,189 @@ jobs:
           grep -q '"event":"hello"' try.txt
           grep -q '"event":"reply","id":1,"ok":true' try.txt
           cat "${TMPDIR:-/tmp/}Issun demo/issun.log" || true
+
+      - name: Select Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -n "$X" ] || X=/Applications/Xcode.app
+          sudo xcode-select -s "$X"
+          mkdir -p out
+          { xcodebuild -version; sw_vers; } | tee out/machine.txt
+
+      # The runner's screen is 768 points tall, and the Dock covered the foot
+      # of a settings window there (run 49774634306).
+      - name: Hide the Dock
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
+
+      # The pictures show a real song from Apple's catalog, one the owner
+      # offered on Dec 16, 2026, with its cover fetched from Apple as the run
+      # goes, so no cover is kept in the repository. Without the network the
+      # demo keeps its made-up songs, and the pictures say so in songs.txt.
+      - name: Fetch the demo's song
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo-songs/covers"
+          python3 - "$RUNNER_TEMP/demo-songs" <<'EOF' || echo "::warning::Couldn't fetch the demo's song, so the pictures show made-up ones."
+          import json, sys, urllib.request
+          folder = sys.argv[1]
+          with urllib.request.urlopen("https://itunes.apple.com/lookup?id=6844090814", timeout=30) as r:
+              song = json.load(r)["results"][0]
+          cover = song["artworkUrl100"].replace("100x100bb", "600x600bb")
+          urllib.request.urlretrieve(cover, folder + "/covers/cover.jpg")
+          entry = {"title": song["trackName"], "artist": song["artistName"], "album": song["collectionName"],
+                   "duration": song["trackTimeMillis"] / 1000, "storeId": str(song["trackId"]),
+                   "explicit": song.get("trackExplicitness") == "explicit", "cover": "cover.jpg"}
+          json.dump([entry], open(folder + "/songs.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print(json.dumps(entry, ensure_ascii=False))
+          EOF
+          cp "$RUNNER_TEMP/demo-songs/songs.json" out/songs.txt 2>/dev/null || echo "made-up songs" > out/songs.txt
+
+      # One build, of the Release configuration people download, for both
+      # kinds of Mac. The UI tests below run this same build (the scheme's test
+      # configuration is Release), and it's the one zipped.
+      - name: Build the app
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          (cd src/Issun.Mac && xcodegen generate)
+          xcodebuild build-for-testing -project src/Issun.Mac/Issun.xcodeproj -scheme Issun \
+            -configuration Release -destination "platform=macOS" -derivedDataPath lab/dd \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION=${{ steps.ver.outputs.version }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CODE_SIGN_IDENTITY="-" > out/build.log 2>&1 || { grep -E "error|warning: |BUILD" out/build.log | head -80; exit 1; }
+          grep -E "warning: " out/build.log | sort -u | head -40 || true
+          tail -3 out/build.log
+          APP=lab/dd/Build/Products/Release/Issun.app
+          lipo -info "$APP/Contents/MacOS/Issun" "$APP/Contents/MacOS/issun-receiver"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          ls "$APP/Contents/Resources"
+          plutil -p "$APP/Contents/Info.plist"
+
+      # The tests check that the menu has the receiver's lines, so a receiver
+      # that doesn't run inside the app fails the job.
+      - name: Pictures in dark mode
+        env:
+          TEST_RUNNER_ISSUN_DEMO_SONGS: ${{ runner.temp }}/demo-songs
+        run: |
+          bash src/Issun.Mac/run-mode.sh dark src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
+          grep -q "TEST EXECUTE SUCCEEDED" out/dark/xcodebuild-test.log
+
+      - name: Pictures in light mode
+        if: always()
+        env:
+          TEST_RUNNER_ISSUN_DEMO_SONGS: ${{ runner.temp }}/demo-songs
+        run: bash src/Issun.Mac/run-mode.sh light src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
+
+      # ditto keeps what a zip from Finder keeps, the signature among it.
+      - name: Zip the app
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent lab/dd/Build/Products/Release/Issun.app "${{ steps.ver.outputs.name }}.zip"
+          ls -l "${{ steps.ver.outputs.name }}.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.ver.outputs.name }}.zip
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-mac
+          path: ${{ steps.ver.outputs.name }}.zip
+          retention-days: 1
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: issun-mac-pictures
+          path: out
+          retention-days: 7
+
+  release:
+    # main only. A branch's commit count can equal one main has already
+    # released, and the release action would then add these files to that
+    # existing release instead of failing. Windows is required. The Mac app
+    # goes in when its job passed, and a release without it says so.
+    needs: [build, mac]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-windows
+
+      - uses: actions/download-artifact@v8
+        if: needs.mac.result == 'success'
+        with:
+          name: release-mac
+
+      # The commit that triggered the build already says what changed, so it
+      # is the release notes. Trailers are for git, not for someone deciding
+      # whether to download.
+      #
+      # The hashes are there because neither download is signed by a
+      # developer certificate. They are the only way to check that a copy is
+      # the one this run built.
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          EXE="${{ needs.build.outputs.name }}.exe"
+          ZIP="${{ needs.mac.outputs.name }}.zip"
+          # $(...) drops trailing newlines, which also removes the blank line
+          # that separated the removed trailers from the body.
+          MESSAGE=$(git log -1 --format='%B' HEAD | grep -vE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' || true)
+          {
+            printf '%s\n' "$MESSAGE"
+            echo
+            echo "---"
+            echo
+            echo "Built from commit ${GITHUB_SHA}."
+            echo
+            echo "SHA-256 of \`${EXE}\`: \`$(sha256sum "$EXE" | cut -d' ' -f1)\`"
+            if [ -f "$ZIP" ]; then
+              echo
+              echo "SHA-256 of \`${ZIP}\`: \`$(sha256sum "$ZIP" | cut -d' ' -f1)\`"
+            fi
+            echo
+            echo "Issun for Windows isn't code-signed, so Windows SmartScreen warns the first time it runs. Select **More info**, and then select **Run anyway**."
+            if [ -f "$ZIP" ]; then
+              echo
+              echo "Issun for the Mac isn't notarized by Apple, so macOS won't open it the first time. Move Issun to your Applications folder and open it. Then choose System Settings from the Apple menu, click **Privacy & Security**, and click **Open Anyway** beside the message about Issun."
+            else
+              echo
+              echo "This build has no Mac app, because the Mac build didn't pass."
+            fi
+          } > notes.md
+          echo "--- release notes ---"
+          cat notes.md
+          # The files to attach, in a folder of their own, so a release
+          # without the Mac app needs no other change below.
+          mkdir release
+          mv "$EXE" release/
+          if [ -f "$ZIP" ]; then mv "$ZIP" release/; fi
+          ls -l release
+
+      # The tag exists purely so GitHub has somewhere to attach the files;
+      # nothing reads it back. target_commitish pins it to the commit that was
+      # built, because without it, GitHub creates the tag at main's current tip,
+      # which a push during this run will already have moved past.
+      #
+      # 0.x releases are marked pre-release, because the first builds had not been run
+      # against a live phone when this was written, and GitHub's "Latest"
+      # badge shouldn't mark them. Bumping <VersionPrefix> to 1.0.0 ends it.
+      - name: Create the GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.build.outputs.version }}-b${{ needs.build.outputs.build }}
+          name: Issun ${{ needs.build.outputs.version }} (${{ needs.build.outputs.build }})
+          target_commitish: ${{ github.sha }}
+          body_path: notes.md
+          files: release/*
+          fail_on_unmatched_files: true
+          prerelease: ${{ startsWith(needs.build.outputs.version, '0.') }}

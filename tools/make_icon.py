@@ -25,10 +25,20 @@ nearer wave ("the signal grows as it arrives") had no color left to be.
     python tools/make_icon.py src/Issun/Assets/issun.ico          the app icon
     python tools/make_icon.py src/Issun/Assets/tray.ico --tray    the tray's
     python tools/make_icon.py issun-1024.png --square             for Discord
+    python tools/make_icon.py src/Issun.Mac/Issun/AppIcon.icon/Assets/glyph.png --glyph
+    python tools/make_icon.py src/Issun.Mac/Issun/Assets.xcassets/MenuBarIcon.imageset --menu-bar
 
-The last is a 1024 px PNG for the Discord application's icon in the Developer
+--square is a 1024 px PNG for the Discord application's icon in the Developer
 Portal: the disc's blurple to the corners (the owner, Nov 14, 2026: "no
-transparent corners"), since Discord rounds it itself. Needs Pillow and
+transparent corners"), since Discord rounds it itself.
+
+--glyph is the white picture alone on a clear 1024 px square, as big as on
+the disc. It is the one layer of the Mac app's icon, an Icon Composer icon,
+whose icon.json fills the square with the same blurple, and macOS draws the
+shape, its corners and its glass itself (Apple's HIG, App icons).
+
+--menu-bar is the Mac app's menu bar picture, a template image: black on
+clear, so macOS tints it for the menu bar, at 18 and 36 px. Needs Pillow and
 numpy."""
 import io
 import math
@@ -183,7 +193,8 @@ def tray_frame(cover):
 
 def frame(px, kind="disc"):
     """kind: "disc" (the app icon), "square" (the same picture on a full
-    blurple square) or "tray" (the white picture alone, with its halo)."""
+    blurple square), "glyph" (the white picture alone, sized as on the disc)
+    or "tray" (the white picture alone, with its halo)."""
     SS = 4 if px >= 512 else 16
     W = px * SS
     # Only the nearer wave below 20 px: two waves and a bubble in 10 px of disc
@@ -205,6 +216,24 @@ def frame(px, kind="disc"):
     glyph.putalpha(mask)
     img = Image.alpha_composite(img, glyph)
     return img.resize((px, px), Image.LANCZOS if px >= 512 else Image.BOX)
+
+def template(px, margin):
+    """The picture as a macOS template image, black on clear, filling the frame
+    less margin each side, with the same nudge left as placed() gives it."""
+    SS = 16
+    shapes = picture(waves=2 if px >= 20 else 1)
+    pts = np.concatenate([np.asarray(s) for s in shapes])
+    (x0, y0), (x1, y1) = pts.min(0), pts.max(0)
+    w, h = x1 - x0, y1 - y0
+    mid = np.array([(x0 + x1) / 2 + 30 / 637 * w, (y0 + y1) / 2])
+    s = (px - 2 * margin) / max(w, h)
+    mask = Image.new("L", (px * SS, px * SS), 0)
+    md = ImageDraw.Draw(mask)
+    for pts in shapes:
+        md.polygon([((px / 2 + (x - mid[0]) * s) * SS, (px / 2 + (y - mid[1]) * s) * SS) for x, y in pts], fill=255)
+    img = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    img.putalpha(mask.resize((px, px), Image.BOX))
+    return img
 
 def bmp(im):
     """32-bit BMP frame: header, bottom-up BGRA, then the AND mask (set where the
@@ -235,6 +264,13 @@ def ico(frames):
 out = Path(sys.argv[1])
 if "--square" in sys.argv:
     frame(1024, "square").convert("RGB").save(out)
+elif "--glyph" in sys.argv:
+    frame(1024, "glyph").save(out)
+elif "--menu-bar" in sys.argv:
+    # 18 pt, inside the menu bar's 24 pt (HIG, The menu bar), with 1 pt each side.
+    out.mkdir(parents=True, exist_ok=True)
+    template(18, 1).save(out / "MenuBarIcon.png")
+    template(36, 2).save(out / "MenuBarIcon@2x.png")
 elif "--tray" in sys.argv:
     # The small-icon size at every scaling step from 100% to 250%: the tray
     # asks for SM_CXSMICON at its DPI and loads the nearest frame (TrayIcon.cs).

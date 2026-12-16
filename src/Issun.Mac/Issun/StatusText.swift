@@ -18,9 +18,14 @@ enum StatusText {
         }
     }
 
-    /// Why the receiver isn't listening. Nil while it is.
-    static func receiverProblem(_ s: Snapshot.Server) -> String? {
-        s.listening ? nil : present(s.error)
+    /// Why the receiver isn't listening, and how to change the port when the
+    /// port is why. Only the settings file changes it, as on Windows since Dec
+    /// 16, 2026 (the owner: "make it editable in the settings file only"). Nil
+    /// while the receiver listens, and while it starts.
+    static func receiverProblem(_ s: Snapshot.Server, settingsFile: String?) -> String? {
+        guard !s.listening, let error = present(s.error) else { return nil }
+        guard s.portUnavailable == true, let settingsFile else { return error }
+        return "\(error) To use another port, quit Issun, change “port” in \(settingsFile), and open Issun again."
     }
 
     /// What Tailscale still needs. Nil while Funnel reaches Issun with nothing to

@@ -20,6 +20,8 @@ public class ReceiverLoopTests
         Assert.Equal(IssunInfo.Version, hello.GetProperty("version").GetString());
         Assert.Equal(Environment.ProcessId, hello.GetProperty("process").GetInt32());
         Assert.True(hello.GetProperty("firstRun").GetBoolean());
+        // Not compared with Paths.SettingsFile, which a test that sets ISSUN_HOME can move while this runs.
+        Assert.EndsWith("settings.json", hello.GetProperty("settingsFile").GetString());
 
         var settings = await app.NextAsync("settings");
         Assert.Equal(host.Settings.Key, settings.GetProperty("key").GetString());
@@ -58,6 +60,7 @@ public class ReceiverLoopTests
         Assert.Equal("connected", s.GetProperty("discord").GetProperty("state").GetString());
         Assert.Equal("demo-user", s.GetProperty("discord").GetProperty("user").GetString());
         Assert.True(s.GetProperty("server").GetProperty("listening").GetBoolean());
+        Assert.False(s.GetProperty("server").GetProperty("portUnavailable").GetBoolean());
         Assert.True(s.GetProperty("tailscale").GetProperty("funnelTargetsPort").GetBoolean());
         Assert.Equal("https://issun-mac.example-tailnet.ts.net/now-playing", s.GetProperty("endpointUrl").GetString());
     }
@@ -145,20 +148,34 @@ public class ReceiverLoopTests
     }
 
     [Fact]
-    public async Task Settings_change_the_port_and_public_read_then_the_app_hears_them_before_the_reply()
+    public async Task Settings_change_public_read_then_the_app_hears_it_before_the_reply()
     {
         var host = new FakeHost();
         await using var app = new FakeApp(host);
         await app.NextAsync("settings");
 
+        // A port in the command changes nothing: only the settings file changes it.
         app.Send("""{"op":"settings","id":1,"port":9000,"publicRead":true}""");
 
         var settings = await app.NextAsync("settings");
-        Assert.Equal(9000, settings.GetProperty("port").GetInt32());
+        Assert.Equal(8787, settings.GetProperty("port").GetInt32());
         Assert.True(settings.GetProperty("publicRead").GetBoolean());
         Assert.True((await app.ReplyAsync(1)).GetProperty("ok").GetBoolean());
-        Assert.Equal(9000, host.Settings.Port);
+        Assert.Equal(8787, host.Settings.Port);
         Assert.True(host.Settings.PublicRead);
+    }
+
+    [Fact]
+    public async Task A_port_another_program_has_reaches_the_app_with_its_flag()
+    {
+        var host = new FakeHost();
+        host.Snapshot = new HostSnapshot { Server = new ServerStatus(false, 8787, "Another program is using port 8787.", PortUnavailable: true) };
+        await using var app = new FakeApp(host);
+
+        var server = (await app.NextAsync("snapshot")).GetProperty("server");
+        Assert.False(server.GetProperty("listening").GetBoolean());
+        Assert.Equal("Another program is using port 8787.", server.GetProperty("error").GetString());
+        Assert.True(server.GetProperty("portUnavailable").GetBoolean());
     }
 
     [Fact]
@@ -167,12 +184,13 @@ public class ReceiverLoopTests
         var host = new FakeHost();
         await using var app = new FakeApp(host);
 
-        app.Send("""{"op":"settings","id":2,"port":0}""");
+        host.Refusal = "Couldn't save the settings.";
+        app.Send("""{"op":"settings","id":2,"publicRead":true}""");
 
         var reply = await app.ReplyAsync(2);
         Assert.False(reply.GetProperty("ok").GetBoolean());
-        Assert.Equal("Port must be between 1 and 65535.", reply.GetProperty("error").GetString());
-        Assert.Equal(8787, host.Settings.Port);
+        Assert.Equal("Couldn't save the settings.", reply.GetProperty("error").GetString());
+        Assert.False(host.Settings.PublicRead);
     }
 
     [Fact]
@@ -311,15 +329,15 @@ public class ReceiverLoopTests
     {
         var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","port":"9000","publicRead":"yes","line":3}""");
 
-        Assert.Equal(new ReceiverCommand("settings", null, null, null, null), command);
+        Assert.Equal(new ReceiverCommand("settings", null, null, null), command);
     }
 
     [Fact]
-    public void Numbers_that_dont_fit_are_left_out_and_any_whole_port_goes_to_the_hosts_check()
+    public void Numbers_that_dont_fit_are_left_out_and_a_port_is_ignored()
     {
-        Assert.Equal(new ReceiverCommand("settings", null, null, null, null),
+        Assert.Equal(new ReceiverCommand("settings", null, null, null),
             ReceiverCommand.Parse("""{"op":"settings","id":1.5,"port":1e12}"""));
-        Assert.Equal(new ReceiverCommand("settings", 2, null, -1, false),
+        Assert.Equal(new ReceiverCommand("settings", 2, null, false),
             ReceiverCommand.Parse("""{"op":"settings","id":2,"port":-1,"publicRead":false}"""));
     }
 
@@ -457,10 +475,13 @@ public class ReceiverLoopTests
 
         public Task StartAsync(CancellationToken ct = default) => Starting;
 
+        /// <summary>When set, UpdateSettingsAsync refuses with it, as the host refuses a setting it can't use.</summary>
+        public string? Refusal { get; set; }
+
         public Task UpdateSettingsAsync(Settings updated)
         {
-            if (updated.Port is < 1 or > 65535)
-                throw new ArgumentException("Port must be between 1 and 65535.");
+            if (Refusal is not null)
+                throw new ArgumentException(Refusal);
             Settings = updated;
             return Task.CompletedTask;
         }

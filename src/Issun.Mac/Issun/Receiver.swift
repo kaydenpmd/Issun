@@ -205,7 +205,7 @@ final class Receiver {
     private func updateProblems(_ s: Snapshot) {
         let now = Problems(
             discord: StatusText.discordProblem(s.discord, showing: problems.discord),
-            receiver: StatusText.receiverProblem(s.server),
+            receiver: StatusText.receiverProblem(s.server, settingsFile: hello?.settingsFile),
             tailscale: StatusText.tailscaleProblem(s.tailscale, port: s.server.port))
         for (name, before, after) in [("Discord", problems.discord, now.discord),
                                       ("receiver", problems.receiver, now.receiver),

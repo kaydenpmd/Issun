@@ -27,13 +27,15 @@ enum ReceiverEvent {
     }
 }
 
-/// Which receiver is running, and the log it writes, for Open Log.
+/// Which receiver is running, the log it writes, for Open Log, and the settings
+/// file, which the advice for a taken port names.
 struct Hello: Decodable {
     let version: String
     let build: Int
     let commit: String
     let firstRun: Bool
     let logFile: String?
+    let settingsFile: String?
 }
 
 /// The settings the app shows. The key is among them, so the app never logs them.
@@ -77,6 +79,9 @@ struct Snapshot: Decodable, Equatable {
         let listening: Bool
         let port: Int
         let error: String?
+        /// The port is why the receiver isn't listening: another program has it.
+        /// Another port fixes it.
+        let portUnavailable: Bool?
     }
 
     struct Tailscale: Decodable, Equatable {

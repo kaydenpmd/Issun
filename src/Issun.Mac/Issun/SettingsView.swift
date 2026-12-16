@@ -14,14 +14,14 @@ struct SettingsView: View {
     @Binding var showInMenuBar: Bool
     let openSetup: @MainActor () -> Void
     // The HIG asks that the window open on the pane people used last.
-    @AppStorage("settingsPane") private var pane = "general"
+    @AppStorage("settingsPane") private var pane = SettingsPane.general
 
     var body: some View {
         TabView(selection: $pane) {
-            Tab("General", systemImage: "gearshape", value: "general") {
+            Tab("General", systemImage: "gearshape", value: SettingsPane.general) {
                 GeneralPane(receiver: receiver, loginItem: loginItem, showInMenuBar: $showInMenuBar, openSetup: openSetup)
             }
-            Tab("Source", systemImage: "antenna.radiowaves.left.and.right", value: "source") {
+            Tab("Source", systemImage: "antenna.radiowaves.left.and.right", value: SettingsPane.source) {
                 Form {
                     // The owner's heading on Windows. Apple's settings windows have
                     // no heading inside a pane to copy, so it keeps sentence-style capitals.
@@ -30,7 +30,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            Tab("Diagnostics", systemImage: "stethoscope", value: "diagnostics") {
+            Tab("Diagnostics", systemImage: "stethoscope", value: SettingsPane.diagnostics) {
                 DiagnosticsPane(receiver: receiver)
             }
         }
@@ -452,10 +452,12 @@ struct DiagnosticsPane: View {
 
     private func log(open: Bool) {
         guard let path = receiver.hello?.logFile else { return }
-        let url = URL(fileURLWithPath: path)
+        let url = URL(filePath: path)
         receiver.log("[ui] diagnostics: \(open ? "Open Log" : "Show in Finder")")
         if open {
-            NSWorkspace.shared.open(url)
+            if !NSWorkspace.shared.open(url) {
+                receiver.log("[ui] diagnostics: no app opened \(path)")
+            }
         } else {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }

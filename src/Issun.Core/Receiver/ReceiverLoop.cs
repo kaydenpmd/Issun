@@ -162,11 +162,7 @@ public sealed class ReceiverLoop
     private async Task ChangeSettingsAsync(ReceiverCommand command)
     {
         var current = _host.Settings;
-        var updated = current with
-        {
-            Port = command.Port ?? current.Port,
-            PublicRead = command.PublicRead ?? current.PublicRead,
-        };
+        var updated = current with { PublicRead = command.PublicRead ?? current.PublicRead };
         try
         {
             await _host.UpdateSettingsAsync(updated).ConfigureAwait(false);

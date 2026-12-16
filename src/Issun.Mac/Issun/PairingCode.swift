@@ -7,7 +7,12 @@ import CoreImage.CIFilterBuiltins
 /// "..."}, the two values the Source pane shows under the same names, with the
 /// endpoint left out when the field is blank, so the source keeps its own. It isn't
 /// a link, so it names no app.
+@MainActor
 enum PairingCode {
+    /// One context for every code, because Core Image's contexts are costly to
+    /// make and are meant to be reused.
+    private static let context = CIContext()
+
     static func payload(endpoint: String?, key: String) -> String {
         var fields = ["key": key]
         fields["endpoint"] = endpoint
@@ -53,7 +58,7 @@ enum PairingCode {
             guard let inverted = invert.outputImage else { return nil }
             output = inverted
         }
-        guard let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        guard let image = context.createCGImage(output, from: output.extent) else { return nil }
         return NSImage(cgImage: image, size: output.extent.size)
     }
 }

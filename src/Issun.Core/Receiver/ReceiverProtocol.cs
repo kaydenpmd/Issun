@@ -6,9 +6,8 @@ namespace Issun.Core.Receiver;
 /// <param name="Op">What to do: log, settings, newKey, refreshTailscale, enableFunnel, uptimeSummary or quit.</param>
 /// <param name="Id">Present when the app wants a reply.</param>
 /// <param name="Line">log: the line to add to issun.log, written by the app, such as "[ui] ...".</param>
-/// <param name="Port">settings: the new port, when it changes.</param>
-/// <param name="PublicRead">settings: the new public read, when it changes.</param>
-public sealed record ReceiverCommand(string Op, long? Id, string? Line, int? Port, bool? PublicRead)
+/// <param name="PublicRead">settings: the new public read, when it changes. The port isn't a field, because only the settings file changes it, since Dec 16, 2026.</param>
+public sealed record ReceiverCommand(string Op, long? Id, string? Line, bool? PublicRead)
 {
     /// <summary>Throws <see cref="JsonException"/> for a line that isn't a command.</summary>
     public static ReceiverCommand Parse(string line)
@@ -20,16 +19,13 @@ public sealed record ReceiverCommand(string Op, long? Id, string? Line, int? Por
         if (!root.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String)
             throw new JsonException("a command has an \"op\"");
 
-        return new ReceiverCommand(op.GetString()!, Long(root, "id"), Text(root, "line"), Int(root, "port"), Flag(root, "publicRead"));
+        return new ReceiverCommand(op.GetString()!, Long(root, "id"), Text(root, "line"), Flag(root, "publicRead"));
     }
 
     // A field of the wrong kind counts as missing, so a bad value never stops the receiver.
 
     private static long? Long(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var n) ? n : null;
-
-    private static int? Int(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var n) ? n : null;
 
     private static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -43,7 +39,7 @@ public sealed record ReceiverCommand(string Op, long? Id, string? Line, int? Por
 /// <summary>The events <see cref="ReceiverLoop"/> sends the app, as JSON.</summary>
 public static class ReceiverEvents
 {
-    /// <summary>Which receiver this is and which log it writes, for Open Log. The first line it sends.</summary>
+    /// <summary>Which receiver this is, the log it writes, for Open Log, and the settings file, which the advice for a taken port names. The first line it sends.</summary>
     public static void Hello(Utf8JsonWriter w, bool firstRun)
     {
         w.WriteString("event", "hello");
@@ -53,6 +49,7 @@ public static class ReceiverEvents
         w.WriteNumber("process", Environment.ProcessId);
         w.WriteBoolean("firstRun", firstRun);
         w.WriteString("logFile", Log.FilePath);
+        w.WriteString("settingsFile", Paths.SettingsFile);
     }
 
     /// <summary>The settings the app shows. The key is among them, so the app never logs this line.</summary>
@@ -109,6 +106,7 @@ public static class ReceiverEvents
         w.WriteBoolean("listening", s.Server.Listening);
         w.WriteNumber("port", s.Server.Port);
         w.WriteString("error", s.Server.Error);
+        w.WriteBoolean("portUnavailable", s.Server.PortUnavailable);
         w.WriteEndObject();
 
         if (s.Tailscale is { } t)

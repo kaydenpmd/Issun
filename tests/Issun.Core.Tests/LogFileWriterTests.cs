@@ -17,11 +17,12 @@ public sealed class LogFileWriterTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     // As PowerShell's Get-Content reads it: sharing with the writer, which keeps the file open.
+    // Lines end as the system's do, CRLF on Windows and LF on the Mac.
     private static string[] ReadLines(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
     }
 
     [Fact]

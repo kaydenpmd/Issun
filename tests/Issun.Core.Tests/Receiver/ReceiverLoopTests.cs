@@ -88,6 +88,34 @@ public class ReceiverLoopTests
     }
 
     [Fact]
+    public async Task A_snapshot_that_changes_with_the_clock_is_sent_without_a_signal()
+    {
+        var host = new FakeHost();
+        await using var app = new FakeApp(host);
+        await app.NextAsync("snapshot");
+
+        host.Snapshot = host.Snapshot with { PhoneSilent = true };
+
+        var s = await app.NextAsync("snapshot");
+        Assert.True(s.GetProperty("phoneSilent").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_snapshot_that_hasnt_changed_isnt_sent_again()
+    {
+        var host = new FakeHost();
+        await using var app = new FakeApp(host);
+        await app.NextAsync("snapshot");
+
+        host.RaiseChanged();
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        app.Send("""{"op":"uptimeSummary","id":11}""");
+        await app.ReplyAsync(11);
+
+        Assert.Single(app.Seen, e => e == "snapshot");
+    }
+
+    [Fact]
     public async Task The_apps_log_lines_go_into_the_log()
     {
         using var log = Log.Capture();

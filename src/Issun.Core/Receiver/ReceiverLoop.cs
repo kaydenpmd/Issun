@@ -15,7 +15,9 @@ namespace Issun.Core.Receiver;
 /// "id" gets a "reply" event with the same id and "ok". The receiver sends
 /// events, each with an "event": hello and settings at the start, settings
 /// again whenever they change, and a snapshot whenever what the host shows
-/// may have changed.
+/// has changed. The host signals most changes, but some parts of its snapshot
+/// change with the clock alone, such as the phone going quiet, so the
+/// receiver also reads the snapshot every second and sends it when it differs.
 ///
 /// The receiver stops when the app sends quit or closes its end of the input.
 /// The system closes a pipe when the process that held it ends, however it
@@ -32,6 +34,8 @@ public sealed class ReceiverLoop
     private readonly Stream _output;
     private readonly Lock _writeGate = new();
     private bool _outputLost;
+
+    private static readonly TimeSpan ClockTick = TimeSpan.FromSeconds(1);
 
     // Holds one pending "send a snapshot". A change while one is pending adds
     // nothing, so a burst of changes becomes one snapshot of the latest state.
@@ -207,8 +211,28 @@ public sealed class ReceiverLoop
 
     private async Task PumpSnapshotsAsync()
     {
-        await foreach (var _ in _changed.Reader.ReadAllAsync().ConfigureAwait(false))
-            Send(w => ReceiverEvents.Snapshot(w, _host.Snapshot));
+        byte[]? last = null;
+        while (true)
+        {
+            using (var tick = new CancellationTokenSource(ClockTick))
+            {
+                try
+                {
+                    if (!await _changed.Reader.WaitToReadAsync(tick.Token).ConfigureAwait(false))
+                        return;
+                    _changed.Reader.TryRead(out _);
+                }
+                catch (OperationCanceledException)
+                {
+                    // A second passed with no change signaled. The clock may have changed something.
+                }
+            }
+            var line = Line(w => ReceiverEvents.Snapshot(w, _host.Snapshot));
+            if (last is not null && line.AsSpan().SequenceEqual(last))
+                continue;
+            last = line;
+            Write(line);
+        }
     }
 
     private void Hello(Utf8JsonWriter w) => ReceiverEvents.Hello(w, _host.FirstRun);
@@ -228,8 +252,10 @@ public sealed class ReceiverLoop
         });
     }
 
-    /// <summary>One event, as one line. Lines from different threads never interleave.</summary>
-    private void Send(Action<Utf8JsonWriter> write)
+    private void Send(Action<Utf8JsonWriter> write) => Write(Line(write));
+
+    /// <summary>One event as one line of JSON, ending in a newline.</summary>
+    private static byte[] Line(Action<Utf8JsonWriter> write)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, Json))
@@ -239,14 +265,19 @@ public sealed class ReceiverLoop
             writer.WriteEndObject();
         }
         buffer.Write("\n"u8);
+        return buffer.WrittenSpan.ToArray();
+    }
 
+    /// <summary>Lines from different threads never interleave.</summary>
+    private void Write(byte[] line)
+    {
         lock (_writeGate)
         {
             if (_outputLost)
                 return;
             try
             {
-                _output.Write(buffer.WrittenSpan);
+                _output.Write(line);
                 _output.Flush();
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException)

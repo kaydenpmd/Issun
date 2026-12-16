@@ -2,11 +2,13 @@ import AppKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
-/// What the mockup shows, all made up: Issun's own demo (DemoHost.cs on main),
-/// one moment of it, with "PC" made "Mac".
+/// What the mockup shows: Issun's own demo (DemoHost.cs on main), one moment of
+/// it, with "PC" made "Mac" and a real song from Apple's catalog in place of its
+/// made-up one.
 enum Demo {
-    static let title = "Brush Gods"
-    static let artist = "The Celestial Envoys"
+    // Apple Music's catalog ID 1615585008, a song with no explicit version.
+    static let title = "As It Was"
+    static let artist = "Harry Styles"
     static let host = "issun-mac.example-tailnet.ts.net"
     static let endpoint = "https://\(host)/now-playing"
     static let key = "not-a-real-key-just-for-a-mockup"

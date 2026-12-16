@@ -18,7 +18,11 @@ public sealed record Settings
     /// </summary>
     public string Key { get; init; } = "";
 
-    /// <summary>RELAY_PORT. Tailscale Funnel proxies to localhost on this port.</summary>
+    /// <summary>
+    /// RELAY_PORT. Tailscale Funnel proxies to localhost on this port. New
+    /// settings choose a free one (SettingsStore.NewPort), and since Dec 16,
+    /// 2026, only an edit to the settings file changes it.
+    /// </summary>
     public int Port { get; init; } = 8787;
 
     /// <summary>STATUS_LINE. The line the compact member list shows: "name", "state" or "details".</summary>

@@ -98,9 +98,9 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            // The window stays up (or comes up) so the person can see why and
-            // change the setting that caused it, a port already in use, most
-            // likely, while relay.py is still running.
+            // The window stays up (or comes up) so the person can see why, in
+            // an InfoBar at its top. A port in use isn't among these: the host
+            // keeps trying it, and the receiver's InfoBar says what to do.
             Log.Write($"[ui] Issun couldn't start: {CrashHandlers.Describe(ex)}");
             _vm!.ReportStartupFailure(ex);
             ShowMainWindow();
@@ -192,7 +192,6 @@ public partial class App : Application
                 if (firstRun && !_quitting)
                     ShowMainWindow();
             };
-            vm.SetVisible(true);
         }
         WindowFit.Bring(_setupWindow);
     }
@@ -268,7 +267,8 @@ public partial class App : Application
             _window.AppWindow.Closing += OnWindowClosing;
         }
         WindowFit.Bring(_window);
-        _vm.SetWindowVisible(true);
+        // Drawn again as it appears, in case the theme changed while it was hidden.
+        _vm.RefreshNow();
         _vm.RefreshStartWithWindows();
     }
 
@@ -278,7 +278,6 @@ public partial class App : Application
             return;
         e.Cancel = true;
         sender.Hide();
-        _vm?.SetWindowVisible(false);
         // Closing the window applies an edited endpoint, as leaving the
         // setup page does.
         if (_vm is not null)

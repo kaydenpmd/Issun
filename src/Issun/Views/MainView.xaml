@@ -7,10 +7,11 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The whole window, top to bottom: now playing, status, pairing,
-         settings, then the two collapsed sections. Everything scrolls; the
-         window never needs to be taller than the screen. Carried over from
-         the WPF build word for word and row for row. -->
+    <!-- The whole window, top to bottom: an InfoBar for anything wrong,
+         now playing, pairing, settings, the two collapsed sections, then
+         About. Everything scrolls; the window never needs to be taller than
+         the screen. Carried over from the WPF build word for word and row for
+         row, apart from the Status section, which went on Dec 16, 2026. -->
     <ScrollViewer x:Name="Scroller"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
@@ -44,18 +45,73 @@
         <Grid>
         <StackPanel Margin="24,13,24,24" MaxWidth="1000">
 
-            <!-- ───────────── Couldn't start ───────────── -->
-            <Border Style="{StaticResource Card}"
-                    Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
-                    Visibility="{x:Bind v:Bind.Present(ViewModel.StartupError), FallbackValue=Collapsed}">
-                <TextBlock Text="{x:Bind ViewModel.StartupError}" Style="{StaticResource RowTitle}" IsTextSelectionEnabled="True" />
-            </Border>
+            <!-- ───────────── InfoBars ───────────── -->
+            <!-- What's wrong, only while it's wrong. Since Dec 16, 2026, the
+                 window has no Status section, and Discord, the receiver and
+                 Tailscale each show an InfoBar here while something stops it
+                 from working (the owner: "i only want these things to show up
+                 as a banner if there's an error. like how ammy tells you if it
+                 doesn't have music access"). StatusText says when each shows.
+
+                 Laid out as Windows Settings lays out its own InfoBar at the
+                 top of a page, the one that asks for activation (24H2 build
+                 26100.9457, Windows Sandbox, Nov 28, 2026; design library
+                 audits/issun-2026-11-27/captures, settings-sound.txt): above
+                 the page's first section, as wide as its cards, a message with
+                 no title, and its action at its right. Each opens while it has
+                 a message and can't be closed (Views/ProblemInfoBar.cs).
+
+                 4 under each, the gap between Windows Settings' cards (design
+                 library microsoft/windows11-settings-cards). The gap under
+                 Settings' InfoBar is 3.3 (Sound's Output header). -->
+            <v:ProblemInfoBar Message="{x:Bind ViewModel.StartupError}" Margin="0,0,0,4" />
+            <v:ProblemInfoBar Message="{x:Bind ViewModel.DiscordProblem}" Margin="0,0,0,4" />
+            <v:ProblemInfoBar Message="{x:Bind ViewModel.ReceiverProblem}" Margin="0,0,0,4" />
+            <!-- The Tailscale card's buttons and what they said, moved here
+                 with its words. Under the message, in the InfoBar's content,
+                 where Microsoft puts actions beyond the one an InfoBar's
+                 action holds (Microsoft Learn, InfoBar: "additional action
+                 buttons can be added via custom content and will appear below
+                 the message"), together, as they were on the card. Check again
+                 is the setup window's word for the card's Refresh, and the one
+                 Tailscale's own advice asks for ("then check again"). The
+                 template gives its content no margin. 16 at its right, as the
+                 template keeps its message 16 from the edge (InfoBarPanelMargin,
+                 WinAppSDK 2.6.5 generic.xaml), and 18 under it, as the template
+                 leaves 18 under its own action button. A message with no title
+                 is always laid out that way, with the action under it
+                 (InfoBarPanelVerticalOrientationPadding; InfoBarPanel.cpp: "If
+                 there is only one item inside the panel, we will count it as
+                 vertical"). No theme resource gives the content either. -->
+            <v:ProblemInfoBar Message="{x:Bind ViewModel.TailscaleProblem}" Margin="0,0,0,4"
+                              Severity="{x:Bind v:Bind.Severity(ViewModel.TailscaleIsWarning)}">
+                <StackPanel Margin="0,0,16,18">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
+                                Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="TurnOnFunnel"
+                                Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
+                        <Button Content="Check again" Command="{x:Bind ViewModel.RefreshTailscaleCommand}"
+                                AutomationProperties.AutomationId="CheckTailscaleAgain" />
+                        <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
+                    </StackPanel>
+                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />
+                    <!-- What `tailscale funnel` said. On a tailnet that hasn't
+                         allowed Funnel yet this is a link to the page that
+                         allows it, so links are clickable. -->
+                    <Border Style="{StaticResource OutputBox}"
+                            Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
+                        <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
+                                   v:Announce.Changes="Polite" />
+                    </Border>
+                </StackPanel>
+            </v:ProblemInfoBar>
 
             <!-- ───────────── Now playing ───────────── -->
             <!-- It opens the page, so it has no space of its own above it.
-                 Under the "Couldn't start" card it sits 4 under the card, as
-                 Sound's Output sits 3 epx under the InfoBar above it in Windows
-                 Settings (24H2 build 26100.9457, Windows Sandbox). -->
+                 Under an InfoBar it sits 4 under it, as Sound's Output sits 3
+                 epx under the InfoBar above it in Windows Settings (24H2 build
+                 26100.9457, Windows Sandbox). -->
             <TextBlock Text="Now playing" Style="{StaticResource SectionHeader}" Margin="2,0,0,8" />
             <!-- Laid out as Windows' own media card in Quick Settings, without
                  its app-name row above and its playback buttons below (26H2
@@ -211,51 +267,6 @@
                 </Grid>
             </Border>
 
-            <!-- ───────────── Status ───────────── -->
-            <TextBlock Text="Status" Style="{StaticResource SectionHeader}" />
-
-            <!-- No colored dot beside the status rows since Nov 16, 2026 (the
-                 owner: "remove the colored dots gimmick from everywhere in the
-                 app"): each row is its name and what's true now, in words,
-                 a SettingsCard's header and description since Nov 28, 2026. -->
-            <tk:SettingsCard Header="Source" Description="{x:Bind ViewModel.PhoneStatus.Text}" Style="{StaticResource Row}" />
-            <tk:SettingsCard Header="Discord" Description="{x:Bind ViewModel.DiscordStatus.Text}" Style="{StaticResource Row}" />
-            <tk:SettingsCard Header="Receiver" Description="{x:Bind ViewModel.ReceiverStatus.Text}" Style="{StaticResource Row}" />
-
-            <!-- The toolkit's vertical SettingsCard, as the Key card is: the
-                 words have the card's whole width, since Tailscale's advice
-                 can run to a whole command line, and the buttons sit under
-                 them at the card's right, where Issun's other cards, Windows
-                 Settings and PowerToys have theirs. They were at the left
-                 under the words (the look audit's M4, Nov 27, 2026). Working…
-                 goes before them, as PowerToys puts a status before its
-                 button. -->
-            <tk:SettingsCard Header="Tailscale" Style="{StaticResource Row}" ContentAlignment="Vertical">
-                <tk:SettingsCard.Description>
-                    <StackPanel>
-                        <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" />
-                        <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />
-
-                        <!-- What `tailscale funnel` said. On a tailnet that hasn't
-                             allowed Funnel yet this is a link to the page that allows
-                             it, so links are clickable. -->
-                        <Border Style="{StaticResource OutputBox}"
-                                Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                            <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
-                                       v:Announce.Changes="Polite" />
-                        </Border>
-                    </StackPanel>
-                </tk:SettingsCard.Description>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
-                               Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
-                    <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
-                            Style="{StaticResource AccentButtonStyle}"
-                            Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
-                    <Button Content="Refresh" Command="{x:Bind ViewModel.RefreshTailscaleCommand}" />
-                </StackPanel>
-            </tk:SettingsCard>
-
             <!-- ───────────── Connect your relay ───────────── -->
             <!-- The owner's words of Nov 18, 2026, for this heading and the
                  setup page's title alike. Both said "Connect your source"
@@ -319,12 +330,6 @@
                         </Grid>
                     </StackPanel>
                 </CheckBox>
-            </tk:SettingsCard>
-
-            <tk:SettingsCard Header="Port" Style="{StaticResource Row}"
-                             Description="Where Issun listens on this PC. Tailscale Funnel has to point at the same port.">
-                <TextBox Width="90" Text="{x:Bind ViewModel.Port, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="Port" />
             </tk:SettingsCard>
 
             <!-- Above Apply, and applied by it, as the settings above it are

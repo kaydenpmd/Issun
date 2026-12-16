@@ -44,11 +44,19 @@ public sealed class SettingsStore : ISettingsStore
     };
 
     private readonly object _gate = new();
+    private readonly Func<int, bool>? _portIsFree;
     private Settings _current;
 
     /// <param name="path">Normally <see cref="Paths.SettingsFile"/>.</param>
-    public SettingsStore(string path)
+    /// <param name="portIsFree">
+    /// Asked only when the store makes new settings, to choose their port
+    /// (<see cref="NewPort"/>). Normally <see cref="PortProbe.IsFree"/>. Without
+    /// one, new settings take Settings' default, as the tests' do, because tests
+    /// never bind port 8787.
+    /// </param>
+    public SettingsStore(string path, Func<int, bool>? portIsFree = null)
     {
+        _portIsFree = portIsFree;
         FilePath = Path.GetFullPath(path);
         _current = Load(out var created);
         CreatedOnThisRun = created;
@@ -263,11 +271,37 @@ public sealed class SettingsStore : ISettingsStore
 
     private Settings StartFresh()
     {
-        var fresh = new Settings { Key = KeyGenerator.New() };
         Log.Write($"[config] no settings at {FilePath} — starting fresh");
+        var fresh = new Settings { Key = KeyGenerator.New(), Port = NewPort() };
         Log.Write($"[config] generated a new key ({fresh.Key.Length} characters)");
         TryPersist(fresh);
         return fresh;
+    }
+
+    /// <summary>
+    /// The port new settings start with, chosen once and then kept: Settings'
+    /// default, 8787, when nothing on this computer is using it, or else the
+    /// first free port of the hundred after it. Since Dec 16, 2026, the window
+    /// shows the port and doesn't change it, and only the settings file does
+    /// (the owner: "automatically and invisibly choose a free one at setup or
+    /// something, and make it editable in the settings file only").
+    /// </summary>
+    private int NewPort()
+    {
+        var preferred = new Settings().Port;
+        if (_portIsFree is null)
+            return preferred;
+        for (var port = preferred; port < preferred + 100; port++)
+        {
+            if (!_portIsFree(port))
+                continue;
+            Log.Write(port == preferred
+                ? $"[config] the new settings use port {port}"
+                : $"[config] port {preferred} is in use, so the new settings use port {port}");
+            return port;
+        }
+        Log.Write($"[config] ports {preferred} through {preferred + 99} are all in use, so the new settings use port {preferred}");
+        return preferred;
     }
 
     /// <summary>
@@ -279,7 +313,8 @@ public sealed class SettingsStore : ISettingsStore
     /// </summary>
     private Settings SetAside(string reason, Settings? keep = null)
     {
-        var fresh = (keep ?? new Settings()) with { Key = KeyGenerator.New() };
+        // A file that couldn't be read at all gave no port to keep, so it gets a new one.
+        var fresh = (keep ?? new Settings { Port = NewPort() }) with { Key = KeyGenerator.New() };
         var stamp = DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
         var aside = $"{FilePath}.bad-{stamp}";
         for (var n = 2; File.Exists(aside); n++)

@@ -494,6 +494,77 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(8787, doc.RootElement.GetProperty("port").GetInt32());
     }
 
+    // The port new settings start with (SettingsStore.NewPort). Each test
+    // answers for the ports itself, so none of them binds one.
+
+    [Fact]
+    public void New_settings_take_8787_when_nothing_is_using_it()
+    {
+        using var log = Log.Capture();
+        var asked = new List<int>();
+
+        var store = new SettingsStore(SettingsPath, port => { asked.Add(port); return true; });
+
+        Assert.Equal(8787, store.Current.Port);
+        Assert.Equal([8787], asked);
+        Assert.Contains("[config] the new settings use port 8787", log.Lines);
+    }
+
+    [Fact]
+    public void New_settings_take_the_next_free_port_and_keep_it()
+    {
+        using var log = Log.Capture();
+
+        var store = new SettingsStore(SettingsPath, port => port > 8789);
+
+        Assert.Equal(8790, store.Current.Port);
+        Assert.Contains("[config] port 8787 is in use, so the new settings use port 8790", log.Lines);
+        Assert.Equal(8790, new SettingsStore(SettingsPath, _ => true).Current.Port);
+    }
+
+    [Fact]
+    public void With_no_port_free_new_settings_take_8787_and_say_so()
+    {
+        using var log = Log.Capture();
+        var asked = 0;
+
+        var store = new SettingsStore(SettingsPath, _ => { asked++; return false; });
+
+        Assert.Equal(8787, store.Current.Port);
+        Assert.Equal(100, asked);
+        Assert.Contains("[config] ports 8787 through 8886 are all in use, so the new settings use port 8787", log.Lines);
+    }
+
+    [Fact]
+    public void Saved_settings_keep_their_port_without_looking_for_a_free_one()
+    {
+        File.WriteAllText(SettingsPath, PairedFile("port", "9005"));
+
+        var store = new SettingsStore(SettingsPath, _ => throw new InvalidOperationException("asked about a port"));
+
+        Assert.Equal(Paired, store.Current);
+    }
+
+    [Fact]
+    public void A_file_set_aside_whole_is_replaced_by_settings_with_a_free_port()
+    {
+        File.WriteAllText(SettingsPath, "not settings");
+
+        var store = new SettingsStore(SettingsPath, port => port != 8787);
+
+        Assert.Equal(8788, store.Current.Port);
+    }
+
+    [Fact]
+    public void A_file_set_aside_for_its_key_keeps_its_port()
+    {
+        File.WriteAllText(SettingsPath, PairedFile("key", "true"));
+
+        var store = new SettingsStore(SettingsPath, _ => throw new InvalidOperationException("asked about a port"));
+
+        Assert.Equal(9005, store.Current.Port);
+    }
+
     [Fact]
     public void A_missing_folder_is_created()
     {

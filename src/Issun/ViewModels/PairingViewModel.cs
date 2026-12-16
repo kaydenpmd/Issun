@@ -1,3 +1,4 @@
+using System.Globalization;
 using Issun.Core;
 using Issun.Platform;
 using Issun.Presentation;
@@ -8,8 +9,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Issun.ViewModels;
 
 /// <summary>
-/// Connect your relay: the QR code, the endpoint, the key and whether a
-/// source is checking in. The setup window's page and the main window's
+/// Connect your relay: whether a source is checking in, the QR code, the
+/// endpoint, the key and the port. The setup window's page and the main window's
 /// section are the same cards on this one view model (the owner, Nov 12, 2026:
 /// "i want parity between the connect your source screen on setup and on the
 /// main screen", "favor the setup screen"), so they can't differ.
@@ -90,19 +91,19 @@ public sealed class PairingViewModel : Observable
         Raise(nameof(KeyDisplay));
         KeyChanged();
         UpdateQr();
-        Tick(s);
+        SourceConnected = s.LastCheckinAt > 0 && !s.PhoneSilent;
     }
 
-    /// <summary>The clock-driven part: whether a source is checking in now. Every second.</summary>
-    public void Tick(HostSnapshot s) => SourceConnected = s.LastCheckinAt > 0 && !s.PhoneSilent;
-
     /// <summary>
-    /// A source is checking in now. Until it is, the last card shows a
+    /// A source is checking in now. Until it is, the Status card shows a
     /// ProgressRing and the owner's "Waiting..."; then Windows' success mark
     /// and "Connected" (the owner, Nov 12, 2026).
     /// </summary>
     public bool SourceConnected { get => _sourceConnected; private set => Set(ref _sourceConnected, value); }
     private bool _sourceConnected;
+
+    /// <summary>The port Issun listens on, as the settings file has it. Only the file changes it, so the card reads it once.</summary>
+    public string PortText => _host.Settings.Port.ToString(CultureInfo.InvariantCulture);
 
     // ───────────────────────────── Endpoint ─────────────────────────────
 

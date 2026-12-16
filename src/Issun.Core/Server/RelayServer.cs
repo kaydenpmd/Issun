@@ -110,7 +110,7 @@ public sealed class RelayServer : IRelayServer
                 {
                     var inUse = new PortInUseException(port, ex);
                     Log.Write(Invariant($"[http] can't listen on 127.0.0.1:{port}: {inUse.Message}"));
-                    SetStatus(new ServerStatus(false, port, inUse.Message));
+                    SetStatus(new ServerStatus(false, port, inUse.Message, PortUnavailable: true));
                     throw inUse;
                 }
 
@@ -123,13 +123,14 @@ public sealed class RelayServer : IRelayServer
 
                 // Access denied rather than in use almost always means Windows has
                 // reserved the port for Hyper-V, WSL or Docker. Nothing is
-                // listening there, so "is relay.py still running?" would send
+                // listening there, so "another program is using it" would send
                 // the owner looking for a process that doesn't exist.
-                var reason = IsAccessDenied(ex)
-                    ? Invariant($"Windows has reserved port {port} (see: netsh interface ipv4 show excludedportrange protocol=tcp) — choose another port")
+                var reserved = IsAccessDenied(ex);
+                var reason = reserved
+                    ? Invariant($"Windows has reserved port {port} for another use.")
                     : $"{ex.GetType().Name}: {ex.Message}";
                 Log.Write(Invariant($"[http] can't listen on 127.0.0.1:{port}: {reason}"));
-                SetStatus(new ServerStatus(false, port, reason));
+                SetStatus(new ServerStatus(false, port, reason, PortUnavailable: reserved));
                 throw;
             }
 

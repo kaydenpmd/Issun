@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Issun.Artwork;
@@ -18,9 +19,9 @@ namespace Issun.ViewModels;
 /// might block on is called on the UI thread. File reads, the registry and the
 /// host's async operations all go through Task.Run or are awaited.
 ///
-/// This class is split by section. This file is the now-playing card, the
-/// status rows and the tray tooltip; the other parts are MainViewModel.Pairing,
-/// .Settings and .Diagnostics.
+/// This class is split by section. This file is the InfoBars at the top, the
+/// now-playing card and the tray tooltip; the other parts are
+/// MainViewModel.Pairing, .Settings and .Diagnostics.
 /// </summary>
 public sealed partial class MainViewModel : Observable, IDisposable
 {
@@ -28,26 +29,20 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
     private readonly IIssunHost _host;
     private readonly DispatcherQueue _dispatcher;
-    private readonly IClock _clock;
     private readonly Coalescer _refresh;
-    private readonly DispatcherQueueTimer _ticker;
     private readonly CoverLoader _covers = new();
     private HostSnapshot _snapshot = new();
     private bool _disposed;
 
-    public MainViewModel(IIssunHost host, DispatcherQueue dispatcher, IClock? clock = null)
+    public MainViewModel(IIssunHost host, DispatcherQueue dispatcher)
     {
         _host = host;
         _dispatcher = dispatcher;
-        _clock = clock ?? SystemClock.Instance;
 
+        // No clock of its own since Dec 16, 2026. The window ticked every second
+        // for the Source row's "last push 12s ago", which went with the Status
+        // section, and everything it shows now changes only when the host does.
         _refresh = new Coalescer(dispatcher, RefreshInterval, "window refresh", Refresh);
-
-        // "Last push 12s ago" moves between pushes, which arrive once every
-        // thirty seconds, so the window ticks every one.
-        _ticker = dispatcher.CreateTimer();
-        _ticker.Interval = TimeSpan.FromSeconds(1);
-        _ticker.Tick += (_, _) => Tick();
 
         Pairing = new PairingViewModel(host, dispatcher, "ui");
         LogCopied = new Flash(dispatcher);
@@ -63,7 +58,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         _ = ReadStartWithWindowsAsync();
     }
 
-    /// <summary>Set when the host failed to start; shown at the top of the window until the next successful start.</summary>
+    /// <summary>Set when the host failed to start; an InfoBar at the top of the window until the receiver listens.</summary>
     public string? StartupError
     {
         get => _startupError;
@@ -73,20 +68,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
     public void ReportStartupFailure(Exception ex) =>
         StartupError = $"Issun couldn't start: {ex.Message}";
-
-    /// <summary>Tick the clock-driven text only while someone can see it. The tray tooltip still follows every change.</summary>
-    public void SetWindowVisible(bool visible)
-    {
-        if (visible && !_disposed)
-        {
-            Refresh();
-            _ticker.Start();
-        }
-        else
-        {
-            _ticker.Stop();
-        }
-    }
 
     /// <summary>Reads the host now rather than at the next coalesced tick. UI thread.</summary>
     public void RefreshNow() => Refresh();
@@ -111,30 +92,25 @@ public sealed partial class MainViewModel : Observable, IDisposable
         HasTrack = s.Track is not null;
         UpdateCover(s);
 
-        // ── Status ──
-        DiscordStatus = StatusText.Discord(s.Discord);
-        ReceiverStatus = StatusText.Receiver(s.Server);
-        TailscaleStatus = StatusText.Tailscale(s.Tailscale, s.Server.Port);
+        // ── InfoBars ──
+        DiscordProblem = StatusText.DiscordProblem(s.Discord, DiscordProblem);
+        ReceiverProblem = StatusText.ReceiverProblem(s.Server);
+        TailscaleProblem = StatusText.TailscaleProblem(s.Tailscale, s.Server.Port);
+        TailscaleIsWarning = StatusText.TailscaleProblemIsWarning(s.Tailscale);
         OfferFunnel = StatusText.OfferFunnel(s.Tailscale);
+        if (TailscaleProblem is null)
+        {
+            // What the last Turn on Funnel or Check again said belongs to the
+            // problem it was about, and goes with its InfoBar.
+            FunnelOutput = null;
+            TailscaleError = null;
+        }
         if (s.Server.Listening)
             StartupError = null;
 
         Pairing.Refresh(s);
-        RefreshSettings();
         RefreshDiagnostics(s);
-        Tick();
-    }
-
-    /// <summary>The parts that depend on the clock as well as the snapshot.</summary>
-    private void Tick()
-    {
-        var s = _snapshot;
-        var now = _clock.Now;
-        var nowLocal = DateTime.Now;
-
-        PhoneStatus = StatusText.Phone(s, now, nowLocal);
-        TrayTooltip = TrayText.Tooltip(s, nowLocal);
-        Pairing.Tick(s);
+        TrayTooltip = TrayText.Tooltip(s, DateTime.Now);
     }
 
     // ───────────────────────────── Now playing ─────────────────────────────
@@ -275,19 +251,28 @@ public sealed partial class MainViewModel : Observable, IDisposable
     }
     private double _coverScale = 1;
 
-    // ─────────────────────────────── Status ───────────────────────────────
+    // ────────────────────────────── InfoBars ──────────────────────────────
+    // What's wrong, each null while nothing is (StatusText says when each
+    // shows). Each change is logged, so the log says what the window showed.
 
-    public StatusLine PhoneStatus { get => _phoneStatus; private set => Set(ref _phoneStatus, value); }
-    private StatusLine _phoneStatus = new("");
+    public string? DiscordProblem { get => _discordProblem; private set => SetProblem(ref _discordProblem, value, "Discord"); }
+    private string? _discordProblem;
 
-    public StatusLine DiscordStatus { get => _discordStatus; private set => Set(ref _discordStatus, value); }
-    private StatusLine _discordStatus = new("");
+    public string? ReceiverProblem { get => _receiverProblem; private set => SetProblem(ref _receiverProblem, value, "receiver"); }
+    private string? _receiverProblem;
 
-    public StatusLine ReceiverStatus { get => _receiverStatus; private set => Set(ref _receiverStatus, value); }
-    private StatusLine _receiverStatus = new("");
+    public string? TailscaleProblem { get => _tailscaleProblem; private set => SetProblem(ref _tailscaleProblem, value, "Tailscale"); }
+    private string? _tailscaleProblem;
 
-    public StatusLine TailscaleStatus { get => _tailscaleStatus; private set => Set(ref _tailscaleStatus, value); }
-    private StatusLine _tailscaleStatus = new("");
+    /// <summary>The Tailscale InfoBar is a warning, not an error: Funnel works, with a caveat.</summary>
+    public bool TailscaleIsWarning { get => _tailscaleIsWarning; private set => Set(ref _tailscaleIsWarning, value); }
+    private bool _tailscaleIsWarning;
+
+    private void SetProblem(ref string? field, string? value, string name, [CallerMemberName] string? property = null)
+    {
+        if (Set(ref field, value, property))
+            Log.Write(value is null ? $"[ui] {name} InfoBar closed" : $"[ui] {name} InfoBar: {value}");
+    }
 
     public bool OfferFunnel { get => _offerFunnel; private set => Set(ref _offerFunnel, value); }
     private bool _offerFunnel;
@@ -295,9 +280,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
     /// <summary>What `tailscale funnel` printed the last time the button was pressed. May contain a link to click.</summary>
     public string? FunnelOutput { get => _funnelOutput; private set => Set(ref _funnelOutput, value); }
     private string? _funnelOutput;
-
-    public bool FunnelFailed { get => _funnelFailed; private set => Set(ref _funnelFailed, value); }
-    private bool _funnelFailed;
 
     public string? TailscaleError { get => _tailscaleError; private set => Set(ref _tailscaleError, value); }
     private string? _tailscaleError;
@@ -307,7 +289,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
     private void InitTailscaleCommands()
     {
-        RefreshTailscaleCommand = new AsyncCommand("Tailscale refresh", async () =>
+        RefreshTailscaleCommand = new AsyncCommand("Check Tailscale again", async () =>
         {
             TailscaleError = null;
             await _host.RefreshTailscaleAsync();
@@ -318,18 +300,13 @@ public sealed partial class MainViewModel : Observable, IDisposable
             TailscaleError = null;
             FunnelOutput = null;
             var (ok, output) = await _host.EnableFunnelAsync();
-            FunnelFailed = !ok;
             var text = output.Trim();
             FunnelOutput = text.Length > 0 ? text : ok ? "Funnel is on." : "Tailscale didn't say why.";
             if (!ok)
                 Log.Write($"[ui] Turn on Funnel didn't succeed: {FirstLine(text)}");
             else
                 await _host.RefreshTailscaleAsync();
-        }, ex =>
-        {
-            FunnelFailed = true;
-            FunnelOutput = $"Couldn't run Tailscale: {ex.Message}";
-        });
+        }, ex => FunnelOutput = $"Couldn't run Tailscale: {ex.Message}");
     }
 
     private static string FirstLine(string text)
@@ -350,6 +327,5 @@ public sealed partial class MainViewModel : Observable, IDisposable
         _disposed = true;
         _host.Changed -= OnHostChanged;
         Log.Written -= OnLogWritten;
-        _ticker.Stop();
     }
 }

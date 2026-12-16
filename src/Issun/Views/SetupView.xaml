@@ -116,10 +116,16 @@
                         </Grid>
                     </Border>
                     <!-- Installed: its name, what Tailscale says, and what to do,
-                         as the main window's Tailscale card (MainView.xaml says
-                         why it's a vertical SettingsCard). No colored dot since Nov 16,
-                         2026 (the owner: "remove the colored dots gimmick from
-                         everywhere in the app"). -->
+                         as the main window's Tailscale card had them until Dec
+                         16, 2026, when an InfoBar took its place there. The
+                         toolkit's vertical SettingsCard, so the words have the
+                         card's whole width, since Tailscale's advice can run to a
+                         whole command line, and the buttons sit under them at the
+                         card's right, where Issun's other cards, Windows Settings
+                         and PowerToys have theirs (the look audit's M4, Nov 27,
+                         2026). No colored dot since Nov 16, 2026 (the owner:
+                         "remove the colored dots gimmick from everywhere in the
+                         app"). -->
                     <tk:SettingsCard Header="Tailscale" Style="{StaticResource Row}" ContentAlignment="Vertical"
                                      Visibility="{x:Bind v:Bind.Hidden(ViewModel.OfferInstall)}">
                         <tk:SettingsCard.Description>

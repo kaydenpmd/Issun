@@ -18,13 +18,5 @@ public sealed class MainWindow : Window
     {
         Content = new MainView(vm);
         WindowFit.Prepare(this, "Issun", ClientWidth, 820, 520, 640, "main");
-
-        // The clock-driven text ("last push 12s ago") only ticks while the
-        // window can be seen.
-        AppWindow.Changed += (_, e) =>
-        {
-            if (e.DidVisibilityChange || e.DidPresenterChange || e.DidSizeChange)
-                vm.SetWindowVisible(WindowFit.IsShowing(this));
-        };
     }
 }

@@ -262,10 +262,12 @@ public interface IPresenceWorker
 
 // ────────────────────────────────── Server ─────────────────────────────────
 
-public sealed record ServerStatus(bool Listening, int Port, string? Error);
+/// <param name="Error">Why the receiver isn't listening, as the log has it. Null while it is, and while it starts.</param>
+/// <param name="PortUnavailable">The port is the reason: another program has it, or Windows has reserved it. Another port fixes it.</param>
+public sealed record ServerStatus(bool Listening, int Port, string? Error, bool PortUnavailable = false);
 
 public sealed class PortInUseException(int port, Exception? inner = null)
-    : Exception($"Port {port} is already in use — is relay.py still running?", inner)
+    : Exception($"Another program is using port {port}.", inner)
 {
     public int Port { get; } = port;
 }
@@ -300,6 +302,9 @@ public sealed record TailscaleStatus(
     bool? Unattended = null)
 {
     public string? PublicBase => DnsName is { Length: > 0 } ? "https://" + DnsName.TrimEnd('.') : null;
+
+    /// <summary>Funnel is on and sends this machine's whole address to Issun's port.</summary>
+    public bool FunnelReachesIssun => FunnelOn && FunnelTargetsPort;
 }
 
 public interface ITailscale
@@ -392,7 +397,7 @@ public interface IIssunHost : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct = default);
 
-    /// <summary>Saves, then applies, so a new port restarts the server.</summary>
+    /// <summary>Saves, then applies.</summary>
     Task UpdateSettingsAsync(Settings updated);
 
     /// <summary>Replaces the key and returns it. Ammy stops being accepted until its Key field is updated.</summary>

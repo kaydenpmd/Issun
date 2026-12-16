@@ -38,11 +38,6 @@ public sealed class SetupWindow : Window
         Content = new SetupView(vm);
         WindowFit.Prepare(this, "Set up Issun", ClientWidth, ClientHeight, MinClientWidth, MinClientHeight, "setup");
         vm.CloseRequested += Close;
-        AppWindow.Changed += (_, e) =>
-        {
-            if (e.DidVisibilityChange || e.DidPresenterChange)
-                _vm.SetVisible(WindowFit.IsShowing(this));
-        };
         Closed += (_, _) =>
         {
             _vm.CloseRequested -= Close;

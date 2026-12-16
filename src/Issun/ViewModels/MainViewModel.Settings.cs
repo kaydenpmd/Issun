@@ -1,20 +1,16 @@
-using System.IO;
 using Issun.Core;
-using Issun.Presentation;
 
 namespace Issun.ViewModels;
 
-// The Settings section. The form holds text as typed and is checked only on
-// Apply (Presentation.SettingsForm), so a half-typed port never reaches the
-// host. Start with Windows waits for Apply too (the owner, Nov 12, 2026: "don't
-// apply it straight away for the sake of consistency with the other
-// settings"), though it isn't a Setting but the Run key; the tray menu's item
-// still applies at once, having no Apply to wait for.
+// The Settings section. Its settings wait for Apply. Public now playing is the
+// one Setting it edits, since the port's field went on Dec 16, 2026 (the owner:
+// "make it editable in the settings file only"), and with it the checks of
+// what had been typed. Start with Windows waits for Apply too (the owner, Nov
+// 12, 2026: "don't apply it straight away for the sake of consistency with the
+// other settings"), though it isn't a Setting but the Run key; the tray menu's
+// item still applies at once, having no Apply to wait for.
 public sealed partial class MainViewModel
 {
-    /// <summary>The host's settings when the form was last loaded, to tell "the person edited this" from "the host changed underneath".</summary>
-    private Settings? _formBase;
-
     public AsyncCommand ApplySettingsCommand { get; private set; } = null!;
     public Command RevertSettingsCommand { get; private set; } = null!;
     public Flash SettingsSaved { get; }
@@ -32,37 +28,17 @@ public sealed partial class MainViewModel
             SettingsErrors = null;
             UpdateDirty();
         });
-    }
-
-    private void RefreshSettings()
-    {
-        var current = _host.Settings;
-        if (_formBase == current)
-            return;
-
-        // Settings changed underneath the form, by the setup window, a new key, the host
-        // filling something in. Reload unless the person is mid-edit, in which
-        // case their edits stay and Apply lays them over whatever is current.
-        var editing = _formBase is not null && SettingsForm.Differs(Fields(), _formBase);
-        _formBase = current;
-        if (!editing)
-            LoadFields(current);
-        UpdateDirty();
+        // Only Apply changes Public now playing, so the field is loaded once.
+        LoadFields(_host.Settings);
     }
 
     private async Task ApplySettingsAsync()
     {
         SettingsSaved.Clear();
-        var result = SettingsForm.Validate(Fields(), _host.Settings);
-        if (result.Settings is not { } updated)
-        {
-            SettingsErrors = string.Join(Environment.NewLine, result.Errors);
-            return;
-        }
         SettingsErrors = null;
-        await _host.UpdateSettingsAsync(updated);
-        _formBase = null;          // reload from what the host actually kept
-        RefreshSettings();
+        // Laid over the host's settings as they are now, not as the form loaded
+        // them, so a change made elsewhere since, such as a new key, is kept.
+        await _host.UpdateSettingsAsync(_host.Settings with { PublicRead = _publicRead });
         if (_startWithWindowsField != _startWithWindows)
         {
             Log.Write($"[ui] Apply: start with Windows {OnOff(_startWithWindowsField)}");
@@ -74,25 +50,11 @@ public sealed partial class MainViewModel
         SettingsSaved.Show("Saved");
     }
 
-    private SettingsFields Fields() => new()
-    {
-        PublicRead = _publicRead,
-        Port = _port,
-    };
-
     private void LoadFields(Settings s)
     {
-        var f = SettingsFields.From(s);
         _loading = true;
-        try
-        {
-            PublicRead = f.PublicRead;
-            Port = f.Port;
-        }
-        finally
-        {
-            _loading = false;
-        }
+        try { PublicRead = s.PublicRead; }
+        finally { _loading = false; }
         UpdateDirty();
     }
 
@@ -103,19 +65,12 @@ public sealed partial class MainViewModel
         if (_loading)
             return;
         SettingsSaved.Clear();
-        // Once errors are showing, re-check as the person types so each one
-        // disappears the moment it is fixed.
-        if (SettingsErrors is not null)
-        {
-            var result = SettingsForm.Validate(Fields(), _host.Settings);
-            SettingsErrors = result.Ok ? null : string.Join(Environment.NewLine, result.Errors);
-        }
         UpdateDirty();
     }
 
     private void UpdateDirty()
     {
-        SettingsDirty = SettingsForm.Differs(Fields(), _host.Settings) || _startWithWindowsField != _startWithWindows;
+        SettingsDirty = _publicRead != _host.Settings.PublicRead || _startWithWindowsField != _startWithWindows;
         ApplySettingsCommand.RaiseCanExecuteChanged();
     }
 
@@ -127,10 +82,6 @@ public sealed partial class MainViewModel
 
     public bool PublicRead { get => _publicRead; set { if (Set(ref _publicRead, value)) Edited(); } }
     private bool _publicRead;
-
-    public string Port { get => _port; set { if (Set(ref _port, value ?? "")) Edited(); } }
-    private string _port = "";
-
 
     // ─────────────────────────── Start with Windows ───────────────────────────
 

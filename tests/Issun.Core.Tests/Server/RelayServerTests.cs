@@ -659,8 +659,9 @@ public class RelayServerTests
             Assert.False(server.Status.Listening);
             Assert.Equal(port, server.Status.Port);
             Assert.Equal(ex.Message, server.Status.Error);
+            Assert.True(server.Status.PortUnavailable);
             Assert.True(changed);
-            Assert.Contains(capture.Lines, l => l.StartsWith($"[http] can't listen on 127.0.0.1:{port}: Port {port} is already in use"));
+            Assert.Contains(capture.Lines, l => l == $"[http] can't listen on 127.0.0.1:{port}: Another program is using port {port}.");
         }
         finally
         {

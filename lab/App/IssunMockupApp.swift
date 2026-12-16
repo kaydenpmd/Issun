@@ -41,9 +41,9 @@ struct IssunMenu: View {
         Text("\(Demo.title) · \(Demo.artist)")
         Divider()
         Text("Source: Checking In")
-        Text("Discord: Connected as demo-user")
-        Text("Receiver: Listening on Port 8787")
-        Text("Tailscale: Funnel Is On for Port 8787")
+        Text("Discord: Connected as \(Demo.discordUser)")
+        Text("Receiver: Listening on Port \(Demo.port)")
+        Text("Tailscale: Funnel Is On for Port \(Demo.port)")
         Divider()
         Button("Settings…") {
             NSLog("[mockup] menu: Settings…")
@@ -90,8 +90,8 @@ struct SettingsView: View {
         }
         .scenePadding()
         // No system value gives a settings pane's width. 500 is a judgment.
-        // Calendar's settings window on macOS 27 is 629 points wide, for labels
-        // longer than Issun's (run 49772134193).
+        // Calendar's settings window on macOS 27 is 629 points wide, and its
+        // labels are longer than Issun's (run 49772134193).
         .frame(width: 500)
         .onAppear { NSLog("[mockup] settings window opened on %@", pane) }
         .onChange(of: pane) { NSLog("[mockup] settings pane: %@", pane) }
@@ -103,11 +103,13 @@ struct GeneralPane: View {
     @Binding var showInMenuBar: Bool
     @State private var openAtLogin = true
     @State private var publicRead = false
-    @State private var port = "8787"
+    @State private var port = Demo.port
 
-    // Calendar's settings window on macOS 27 draws a line between groups of
-    // settings, and the columns form draws nothing between sections, so each group
-    // ends with a Divider (run 49772134193).
+    // Calendar's settings window on macOS 27 has a separator between groups of
+    // settings, and the columns form shows nothing between sections, so each group
+    // here and in DiagnosticsPane ends with a Divider (run 49772134193). The form
+    // puts a Divider in the controls column only, where Calendar's separators run
+    // the width of the window (run 49774634306).
     var body: some View {
         Form {
             Toggle("Open at login", isOn: $openAtLogin)
@@ -184,10 +186,11 @@ struct SourcePane: View {
                     }
                 }
                 LabeledContent("Status:") {
-                    HStack {
+                    Label {
+                        Text("Connected")
+                    } icon: {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.green)
-                        Text("Connected")
                     }
                 }
             }
@@ -201,19 +204,12 @@ struct DiagnosticsPane: View {
     var body: some View {
         Form {
             LabeledContent("The source’s last report:") {
-                Text(Demo.diag)
-                    .font(.subheadline.monospaced())
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(Demo.diag).reportStyle()
             }
             Divider()
             LabeledContent("Check-in history:") {
                 VStack(alignment: .leading) {
-                    // Without fixedSize the last lines are cut off.
-                    Text(Demo.uptime)
-                        .font(.subheadline.monospaced())
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(Demo.uptime).reportStyle()
                     Button("Refresh History") {}
                 }
             }
@@ -225,5 +221,16 @@ struct DiagnosticsPane: View {
                 }
             }
         }
+    }
+}
+
+private extension Text {
+    /// The phone's report and the check-in history: small monospaced text that
+    /// people can select and copy.
+    func reportStyle() -> some View {
+        font(.subheadline.monospaced())
+            .textSelection(.enabled)
+            // Without this the form cuts the text off after its first lines.
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

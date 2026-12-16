@@ -1,4 +1,5 @@
 # Issun for Mac, a mockup: a SwiftUI app with made-up data, drawn by macOS 27 on GitHub's runner, with pictures of its menu and its settings window in dark and light. Branch mac-mockup-lab, never merged or released. The pictures go to the design library.
+# Built from the design library's template macos-ui-test-lab.
 name: Issun for Mac mockup (macOS 27)
 
 on:
@@ -14,7 +15,7 @@ jobs:
 
       - name: Select Xcode
         run: |
-          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           [ -n "$X" ] || X=/Applications/Xcode.app
           sudo xcode-select -s "$X"
           xcodebuild -version | tee xcode.txt
@@ -26,6 +27,16 @@ jobs:
           sw_vers | tee out/sw_vers.txt
           date -u '+%Y-%m-%dT%H:%M:%SZ' | tee out/date.txt
           system_profiler SPDisplaysDataType | tee out/displays.txt
+          # The apps the test photographs for reference, with their versions.
+          for A in /System/Applications/Utilities/Terminal.app /System/Applications/Calendar.app; do
+            echo "$A $(defaults read "$A/Contents/Info.plist" CFBundleShortVersionString) ($(defaults read "$A/Contents/Info.plist" CFBundleVersion))"
+          done | tee out/app-versions.txt
+
+      # The runner's screen is 768 points tall, and the Dock covered the foot of a settings window there (run 49774634306).
+      - name: Hide the Dock
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
 
       - name: Generate and build
         run: |
@@ -37,11 +48,11 @@ jobs:
           tail -3 ../out/build.log
 
       - name: Dark
-        run: bash lab/run-mode.sh dark
+        run: bash lab/run-mode.sh dark lab/IssunMockup.xcodeproj Issun issunmockup Issun
 
       - name: Light
         if: always()
-        run: bash lab/run-mode.sh light
+        run: bash lab/run-mode.sh light lab/IssunMockup.xcodeproj Issun issunmockup Issun
 
       - uses: actions/upload-artifact@v7
         if: always()

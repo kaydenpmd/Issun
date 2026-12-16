@@ -2,4 +2,6 @@
 
 This branch holds a mockup of Issun on the Mac, not Issun itself. It is a SwiftUI app with made-up data, laid out the way Mac apps lay out the same things: a menu bar extra whose menu shows what's playing and the status, and a settings window with General, Source and Diagnostics panes in its toolbar. Its UI tests open both on GitHub's macOS 27 runner and save pictures of them in dark and light, beside the settings windows of Terminal and Calendar as references (`.github/workflows/mac-mockup.yml`).
 
+`lab/run-mode.sh` and `lab/UITests/LabTestCase.swift` are copies of the design library's template `macos-ui-test-lab`, kept as the template has them.
+
 The branch has its own history, apart from `main`'s, and nothing here is built into a release.

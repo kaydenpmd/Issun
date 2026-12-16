@@ -9,9 +9,11 @@ enum Demo {
     // Apple Music's catalog ID 1615585008, a song with no explicit version.
     static let title = "As It Was"
     static let artist = "Harry Styles"
-    static let host = "issun-mac.example-tailnet.ts.net"
-    static let endpoint = "https://\(host)/now-playing"
+    static let endpoint = "https://issun-mac.example-tailnet.ts.net/now-playing"
     static let key = "not-a-real-key-just-for-a-mockup"
+    // A string, because SwiftUI formats an interpolated number as 8,787.
+    static let port = "8787"
+    static let discordUser = "demo-user"
 
     static let diag = "engine=yes want=yes route=BluetoothA2DPOutput resumes=1 fails=0 heals=0 cfg=0 routechg=1 int=0/0 mem=19MB avail=2071MB availmin=2068MB memwarn=0 state=background lpm=no thermal=fair appup=3574s devup=31067s pushfail=0/0"
 
@@ -40,9 +42,9 @@ enum Demo {
     private static func qr(_ text: String) -> NSImage {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage,
-              let image = CIContext().createCGImage(output, from: output.extent) else { return NSImage() }
+        // The message is fixed and short, so the filter can't fail on it.
+        let output = filter.outputImage!
+        let image = CIContext().createCGImage(output, from: output.extent)!
         return NSImage(cgImage: image, size: output.extent.size)
     }
 }

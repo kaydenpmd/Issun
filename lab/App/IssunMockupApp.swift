@@ -171,16 +171,19 @@ private func settingsRow(_ label: LocalizedStringKey, @ViewBuilder controls: () 
     }
 }
 
-/// A row of a settings grid with nothing in the label column. Its empty cell is
-/// as small as the column lets it be (Grid's documentation). The row lines up its
-/// cells' tops, because on the first text baseline, the Public now playing box sat
-/// 33 points under the separator, where Calendar's checkbox sits 18 under its own
-/// (run 49786833696).
+/// A row of a settings grid with nothing in the label column. Its empty cell has
+/// no size, so the label column is as wide as its labels. Grid's documentation
+/// makes an empty cell from an unsized Color.clear, but the grid shares the pane's
+/// width equally among the columns that contain a flexible view, and that left the
+/// controls half the pane (run 49790565842). The row lines up its cells' tops,
+/// because on the first text baseline, the Public now playing box sat 33 points
+/// under the separator, where Calendar's checkbox sits 18 under its own (run
+/// 49786833696).
 @MainActor
 private func settingsRow(@ViewBuilder controls: () -> some View) -> some View {
     GridRow(alignment: .top) {
         Color.clear
-            .gridCellUnsizedAxes([.horizontal, .vertical])
+            .frame(width: 0, height: 0)
         controls()
             .frame(maxWidth: .infinity, alignment: .leading)
     }

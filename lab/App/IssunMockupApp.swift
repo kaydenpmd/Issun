@@ -89,8 +89,9 @@ struct SettingsView: View {
             }
         }
         .scenePadding()
-        // No system value gives a settings pane's width. 500 is a judgment, to
-        // check against Apple's own settings windows saved in the same run.
+        // No system value gives a settings pane's width. 500 is a judgment.
+        // Calendar's settings window on macOS 27 is 629 points wide, for labels
+        // longer than Issun's (run 49772134193).
         .frame(width: 500)
         .onAppear { NSLog("[mockup] settings window opened on %@", pane) }
         .onChange(of: pane) { NSLog("[mockup] settings pane: %@", pane) }
@@ -104,35 +105,37 @@ struct GeneralPane: View {
     @State private var publicRead = false
     @State private var port = "8787"
 
+    // Calendar's settings window on macOS 27 draws a line between groups of
+    // settings, and the columns form draws nothing between sections, so each group
+    // ends with a Divider (run 49772134193).
     var body: some View {
         Form {
-            Section {
-                Toggle("Open at login", isOn: $openAtLogin)
-                // People decide whether the menu bar extra shows, in the app's
-                // settings (HIG, "Menu bar extras").
-                Toggle("Show in menu bar", isOn: $showInMenuBar)
+            Toggle("Open at login", isOn: $openAtLogin)
+            // People decide whether the menu bar extra shows, in the app's
+            // settings (HIG, "Menu bar extras").
+            Toggle("Show in menu bar", isOn: $showInMenuBar)
+            Divider()
+            Toggle(isOn: $publicRead) {
+                Text("Public now playing")
+                // Without this the description stops at one line, cut off.
+                Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Section {
-                Toggle(isOn: $publicRead) {
-                    Text("Public now playing")
-                    Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
+            LabeledContent("Port:") {
+                VStack(alignment: .leading) {
+                    // Room for five digits. No system value gives a number field's width.
+                    TextField("Port", text: $port)
+                        .labelsHidden()
+                        .frame(width: 60)
+                    Text("Where Issun listens on this Mac. Tailscale Funnel has to point at the same port.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                LabeledContent("Port:") {
-                    VStack(alignment: .leading) {
-                        // Room for five digits. No system value gives a number field's width.
-                        TextField("Port", text: $port)
-                            .labelsHidden()
-                            .frame(width: 60)
-                        Text("Where Issun listens on this Mac. Tailscale Funnel has to point at the same port.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             }
-            Section {
-                // The owner's words on Windows, kept. It opens Issun's setup again.
-                Button("Set up again") {}
-            }
+            Divider()
+            // The owner's words on Windows, kept. It opens Issun's setup again.
+            Button("Set up again") {}
         }
     }
 }
@@ -147,19 +150,19 @@ struct SourcePane: View {
         Form {
             // The owner's heading on Windows, kept word for word.
             Section("Connect your relay") {
+                // The label lines up with the first line of text beside it, so the
+                // button comes first and the code goes on its own row under it.
                 LabeledContent("QR code:") {
-                    VStack(alignment: .leading) {
-                        // Blurred until Show, as on Windows, so a screenshot doesn't give
-                        // the key away. 200 points and a blur of 8 are Windows Issun's.
-                        Image(nsImage: Demo.qrCode)
-                            .interpolation(.none)
-                            .resizable()
-                            .frame(width: 200, height: 200)
-                            .blur(radius: qrShown ? 0 : 8)
-                            .accessibilityLabel("QR code with the endpoint and key")
-                        Button(qrShown ? "Hide" : "Show") { qrShown.toggle() }
-                    }
+                    Button(qrShown ? "Hide" : "Show") { qrShown.toggle() }
                 }
+                // Blurred until Show, as on Windows, so a screenshot doesn't give
+                // the key away. 200 points and a blur of 8 are Windows Issun's.
+                Image(nsImage: Demo.qrCode)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 200, height: 200)
+                    .blur(radius: qrShown ? 0 : 8)
+                    .accessibilityLabel("QR code with the endpoint and key")
                 LabeledContent("Endpoint:") {
                     HStack {
                         TextField("Endpoint", text: $endpoint)
@@ -203,14 +206,18 @@ struct DiagnosticsPane: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Divider()
             LabeledContent("Check-in history:") {
                 VStack(alignment: .leading) {
+                    // Without fixedSize the last lines are cut off.
                     Text(Demo.uptime)
                         .font(.subheadline.monospaced())
                         .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("Refresh History") {}
                 }
             }
+            Divider()
             LabeledContent("Log:") {
                 HStack {
                     Button("Open Log…") {}

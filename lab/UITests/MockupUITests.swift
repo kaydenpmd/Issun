@@ -108,13 +108,29 @@ final class MockupUITests: XCTestCase {
         }
     }
 
-    /// Opens one of Apple's apps, then its settings with Command-Comma, and saves
+    /// Opens one of Apple's apps, chooses Settings… in its app menu, and saves
     /// every window it has, the settings window among them.
-    private func captureReference(_ bundle: String, _ name: String) {
+    private func captureReference(_ bundle: String, _ name: String, appMenu: String) {
         let app = XCUIApplication(bundleIdentifier: bundle)
         app.launch()
         sleep(5)
-        app.typeKey(",", modifierFlags: .command)
+        // Command-Comma opened nothing in Terminal in run 49772134193, so the test
+        // chooses the menu item.
+        let menu = app.menuBars.menuBarItems[appMenu]
+        if menu.exists {
+            menu.click()
+            sleep(1)
+            let settings = menu.menuItems["Settings…"]
+            if settings.exists {
+                settings.click()
+            } else {
+                log("\(name): no Settings… in the \(appMenu) menu")
+                app.typeKey(.escape, modifierFlags: [])
+            }
+        } else {
+            log("\(name): no \(appMenu) menu, trying Command-Comma")
+            app.typeKey(",", modifierFlags: .command)
+        }
         sleep(3)
         let windows = app.windows.allElementsBoundByIndex
         log("\(name): \(windows.count) windows")
@@ -131,8 +147,8 @@ final class MockupUITests: XCTestCase {
         let screen = NSScreen.main
         log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0)")
         captureIssun()
-        captureReference("com.apple.Terminal", "terminal")
-        captureReference("com.apple.iCal", "calendar")
+        captureReference("com.apple.Terminal", "terminal", appMenu: "Terminal")
+        captureReference("com.apple.iCal", "calendar", appMenu: "Calendar")
         log("done")
     }
 }

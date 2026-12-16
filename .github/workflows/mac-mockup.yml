@@ -1,0 +1,51 @@
+# Issun for Mac, a mockup: a SwiftUI app with made-up data, drawn by macOS 27 on GitHub's runner, with pictures of its menu and its settings window in dark and light. Branch mac-mockup-lab, never merged or released. The pictures go to the design library.
+name: Issun for Mac mockup (macOS 27)
+
+on:
+  push:
+    branches: [mac-mockup-lab]
+
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || X=/Applications/Xcode.app
+          sudo xcode-select -s "$X"
+          xcodebuild -version | tee xcode.txt
+
+      - name: Describe the machine
+        run: |
+          mkdir -p out
+          mv xcode.txt out/
+          sw_vers | tee out/sw_vers.txt
+          date -u '+%Y-%m-%dT%H:%M:%SZ' | tee out/date.txt
+          system_profiler SPDisplaysDataType | tee out/displays.txt
+
+      - name: Generate and build
+        run: |
+          brew install xcodegen
+          cd lab && xcodegen generate
+          xcodebuild build-for-testing -project IssunMockup.xcodeproj -scheme Issun \
+            -destination "platform=macOS" -derivedDataPath dd CODE_SIGN_IDENTITY="-" \
+            > ../out/build.log 2>&1 || { grep -E "error|BUILD" ../out/build.log | head -60; exit 1; }
+          tail -3 ../out/build.log
+
+      - name: Dark
+        run: bash lab/run-mode.sh dark
+
+      - name: Light
+        if: always()
+        run: bash lab/run-mode.sh light
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: issun-mac-mockup
+          path: out
+          retention-days: 3

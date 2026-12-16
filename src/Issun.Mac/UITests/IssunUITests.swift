@@ -56,6 +56,15 @@ final class IssunUITests: LabTestCase {
         _ = appears(window.buttons["Check Again"])
         settle(window)
         saveWindow(window, "setup")
+
+        // Done closes setup, and Issun goes on running in the menu bar.
+        window.buttons["Done"].click()
+        let end = Date().addingTimeInterval(5)
+        while window.exists && Date() < end {
+            usleep(100_000)
+        }
+        XCTAssertFalse(window.exists, "Done didn't close setup")
+        XCTAssertNotEqual(app.state, .notRunning, "Issun quit when setup closed")
     }
 
     /// The menu, then each pane of the settings window, then About Issun.
@@ -116,12 +125,18 @@ final class IssunUITests: LabTestCase {
         // The pane people saw last opens next time, so the next run starts on General.
         _ = choosePane(window, "General")
         window.typeKey("w", modifierFlags: .command)
+        sleep(1)
+        // Build 230 quit when its settings window closed.
+        guard app.state != .notRunning else {
+            XCTFail("Issun quit when Settings closed")
+            return
+        }
 
         // About Issun shows the app icon as macOS draws it.
         item.click()
         let about = menu.menuItems["About Issun"]
         guard appears(about, timeout: 5) else {
-            log("no About Issun in the menu")
+            XCTFail("no About Issun in the menu")
             return
         }
         about.click()

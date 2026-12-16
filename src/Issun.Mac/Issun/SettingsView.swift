@@ -11,13 +11,14 @@ struct SettingsView: View {
     let receiver: Receiver
     let loginItem: LoginItem
     @Binding var showInMenuBar: Bool
+    let openSetup: @MainActor () -> Void
     // The HIG asks that the window open on the pane people used last.
     @AppStorage("settingsPane") private var pane = "general"
 
     var body: some View {
         TabView(selection: $pane) {
             Tab("General", systemImage: "gearshape", value: "general") {
-                GeneralPane(receiver: receiver, loginItem: loginItem, showInMenuBar: $showInMenuBar)
+                GeneralPane(receiver: receiver, loginItem: loginItem, showInMenuBar: $showInMenuBar, openSetup: openSetup)
             }
             Tab("Status", systemImage: "network", value: "status") {
                 StatusPane(receiver: receiver)
@@ -54,7 +55,7 @@ struct GeneralPane: View {
     let receiver: Receiver
     let loginItem: LoginItem
     @Binding var showInMenuBar: Bool
-    @Environment(\.openWindow) private var openWindow
+    let openSetup: @MainActor () -> Void
     @State private var port = ""
     @State private var portProblem: String?
     @FocusState private var portFocused: Bool
@@ -97,7 +98,7 @@ struct GeneralPane: View {
                 // Issun's setup window (HIG, Buttons).
                 Button("Set Up Again…") {
                     receiver.log("[ui] settings: Set Up Again…")
-                    openWindow(id: SetupView.windowID)
+                    openSetup()
                 }
             }
         }
@@ -459,6 +460,11 @@ struct DiagnosticsPane: View {
                         }
                         .frame(height: 160)
                     }
+                    // The label sits beside the history's first line, as it did in
+                    // the mockup. A scroll view passes no baseline out, so this is
+                    // where the first line's baseline was, 16 points under the
+                    // box's top (run 49915651048). No system value gives it.
+                    .alignmentGuide(.firstTextBaseline) { $0[.top] + 16 }
                     Button("Refresh History") {
                         receiver.log("[ui] diagnostics: Refresh History")
                         Task { await loadHistory() }

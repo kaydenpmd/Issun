@@ -64,7 +64,9 @@ enum StatusText {
     static func ago(_ date: Date, now: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
-        formatter.dateTimeStyle = .named
+        // Numeric, because the named style says "now" in the first second, and
+        // "last push now" isn't a sentence.
+        formatter.dateTimeStyle = .numeric
         return formatter.localizedString(for: date, relativeTo: now)
     }
 

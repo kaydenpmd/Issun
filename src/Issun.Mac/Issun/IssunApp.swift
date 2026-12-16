@@ -11,8 +11,6 @@ import SwiftUI
 struct IssunApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("showInMenuBar") private var showInMenuBar = true
-    // Windows opens its setup window once ever, on the first run (UiState.SetupShown there).
-    @AppStorage("setupShown") private var setupShown = false
 
     var body: some Scene {
         // Issun's picture as a template image (Assets), so macOS tints it, and a
@@ -23,23 +21,17 @@ struct IssunApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsView(receiver: delegate.receiver, loginItem: delegate.loginItem, showInMenuBar: $showInMenuBar)
+            SettingsView(receiver: delegate.receiver, loginItem: delegate.loginItem,
+                         showInMenuBar: $showInMenuBar, openSetup: delegate.showSetup)
         }
-
-        Window("Set Up Issun", id: SetupView.windowID) {
-            SetupView(receiver: delegate.receiver, loginItem: delegate.loginItem)
-        }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(setupShown ? .suppressed : .presented)
-        // Only a first run opens it by itself, never the window left open at the last quit.
-        .restorationBehavior(.disabled)
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let receiver = Receiver(arguments: Receiver.demoArguments(ProcessInfo.processInfo.arguments))
     let loginItem = LoginItem()
+    private var setupWindow: NSWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Writing to a receiver that has just stopped would otherwise end Issun too.
@@ -59,6 +51,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         receiver.start()
+        // Windows opens its setup window once ever, on the first run (UiState.SetupShown there).
+        if !UserDefaults.standard.bool(forKey: "setupShown") {
+            showSetup()
+        }
+    }
+
+    /// Setup, which opens by itself on the first run and from Set Up Again… in
+    /// Settings. It's an AppKit window around SetupView, because a SwiftUI Window
+    /// scene marked to open at launch didn't open in this app, which has no Dock
+    /// icon, and closing Settings then quit the app (run 49915651048, Dec 16, 2026).
+    func showSetup() {
+        let first = !UserDefaults.standard.bool(forKey: "setupShown")
+        if setupWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(
+                rootView: SetupView(receiver: receiver, loginItem: loginItem) { [weak self] in
+                    self?.setupWindow?.close()
+                }))
+            window.title = "Set Up Issun"
+            // Its size is its content's, so it has no resize control.
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.center()
+            setupWindow = window
+        }
+        UserDefaults.standard.set(true, forKey: "setupShown")
+        receiver.log("[setup] window opened\(first ? " for the first time" : "")")
+        // An app with no Dock icon comes forward first, or its window opens behind.
+        NSApp.activate()
+        setupWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === setupWindow {
+            receiver.log("[setup] window closed")
+        }
+    }
+
+    /// Issun keeps receiving with every window closed, as it does on Windows.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 
     /// Opening Issun again while it runs brings back its menu bar extra, the way

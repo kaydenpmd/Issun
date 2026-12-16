@@ -1,18 +1,14 @@
-import AppKit
 import SwiftUI
 
 /// Setting up Issun, which opens by itself the first time Issun runs, as Windows'
-/// setup window does, and again from Set Up Again… in Settings. Windows' setup has
-/// a page for each step. Here the steps are the sections of one grouped form, as
-/// System Settings lays out its panes, and each takes effect as it's changed, so
-/// Done only closes the window.
+/// setup window does, and again from Set Up Again… in Settings (AppDelegate.showSetup).
+/// Windows' setup has a page for each step. Here the steps are the sections of one
+/// grouped form, as System Settings lays out its panes, and each takes effect as
+/// it's changed, so Done only closes the window.
 struct SetupView: View {
-    static let windowID = "setup"
-
     let receiver: Receiver
     let loginItem: LoginItem
-    @Environment(\.dismissWindow) private var dismissWindow
-    @AppStorage("setupShown") private var setupShown = false
+    let done: @MainActor () -> Void
 
     var body: some View {
         Form {
@@ -34,7 +30,7 @@ struct SetupView: View {
                     Spacer()
                     Button("Done") {
                         receiver.log("[setup] Done")
-                        dismissWindow(id: Self.windowID)
+                        done()
                     }
                     .keyboardShortcut(.defaultAction)
                 }
@@ -45,12 +41,5 @@ struct SetupView: View {
         // 640 points tall leaves room for every section on the smallest Mac
         // screens, 768 points tall.
         .frame(width: 500, height: 640)
-        .onAppear {
-            receiver.log("[setup] window opened\(setupShown ? "" : " for the first time")")
-            setupShown = true
-            // An app with no Dock icon comes forward first, or its window opens behind.
-            NSApp.activate()
-        }
-        .onDisappear { receiver.log("[setup] window closed") }
     }
 }

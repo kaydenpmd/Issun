@@ -106,9 +106,14 @@ internal sealed class ServerHarness : IAsyncDisposable
         {
             // The half-close test timed out here in CI on Windows on Nov 16, 2026,
             // and on the Mac on Dec 16, 2026, and the exception said nothing more.
+            // On the Mac on Dec 17, 2026, it listed no server line at all, so the
+            // handler most likely never ran. The thread pool's numbers say whether
+            // it was too busy to run it.
             string lines;
             lock (server) lines = server.Count == 0 ? "none" : string.Join(Environment.NewLine, server);
-            throw new TimeoutException($"No matching line in 10 s. Server lines logged meanwhile:{Environment.NewLine}{lines}");
+            throw new TimeoutException(
+                $"No matching line in 10 s. Server lines logged meanwhile:{Environment.NewLine}{lines}{Environment.NewLine}" +
+                $"Thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} work items waiting, {Environment.ProcessorCount} processors.");
         }
         finally
         {

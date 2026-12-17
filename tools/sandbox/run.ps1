@@ -8,6 +8,8 @@
 #   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, again, tray, update, uninstall
 #   pwsh tools/sandbox/run.ps1 -Steps shots -Songs <folder>
 #                                              # pictures with the demo song list in <folder>
+#   pwsh tools/sandbox/run.ps1 -Steps listing -Songs <folder> -Screen 1440x900
+#                                              # the listing's pictures: the demo's windows on a 16:10 desktop
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
 # Containers-DisposableClientVM) and its `wsb` command. A build here gets the
@@ -24,7 +26,10 @@ param(
     [switch]$NoBuild,
     # A folder with songs.json and covers\, as DemoSongs reads one. The shots
     # step's demo shows its songs, for pictures with real songs in them.
-    [string]$Songs
+    [string]$Songs,
+    # The sandbox's screen size, such as 1440x900. The sandbox draws its screen
+    # in its window on this PC, so the window is sized to give that much inside.
+    [string]$Screen
 )
 $ErrorActionPreference = "Stop"
 # pwsh -File passes "-Steps first,update" as one string.
@@ -82,6 +87,27 @@ while ((Get-Date) -lt $deadline) {
 }
 if (-not (Test-Path (Join-Path $out "ready.txt"))) { throw "the sandbox didn't become ready within 10 minutes" }
 Note "sandbox ready ($id)"
+if ($Screen) {
+    $want = $Screen -split "x" | ForEach-Object { [int]$_ }
+    Add-Type -Namespace IssunSandbox -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+public struct RECT { public int Left, Top, Right, Bottom; }
+'@
+    $window = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match "Sandbox" } | Select-Object -First 1
+    if ($window) {
+        $outer = New-Object IssunSandbox.Win+RECT; $inner = New-Object IssunSandbox.Win+RECT
+        [IssunSandbox.Win]::GetWindowRect($window.MainWindowHandle, [ref]$outer) | Out-Null
+        [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
+        $edgeW = ($outer.Right - $outer.Left) - $inner.Right; $edgeH = ($outer.Bottom - $outer.Top) - $inner.Bottom
+        # 0x0014 is SWP_NOZORDER | SWP_NOACTIVATE.
+        [IssunSandbox.Win]::SetWindowPos($window.MainWindowHandle, [IntPtr]::Zero, 0, 0, $want[0] + $edgeW, $want[1] + $edgeH, 0x0014) | Out-Null
+        Start-Sleep 5
+        [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
+        Note "sized $($window.ProcessName)'s window for a $Screen screen: inside now $($inner.Right)x$($inner.Bottom)"
+    } else { Note "no sandbox window found, so the screen keeps its size" }
+}
 wsb exec --id $id -r ExistingLogin -c "cmd /c copy C:\IssunIn\Issun-*.exe %USERPROFILE%\Downloads\" | Out-Null
 
 foreach ($s in $Steps) {

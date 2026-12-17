@@ -274,6 +274,32 @@ jobs:
             const url = $.NSURL.fileURLWithPath("/System/Library/CoreServices/DefaultDesktop.heic");
             $.NSWorkspace.sharedWorkspace.setDesktopImageURLForScreenOptionsError(url, $.NSScreen.mainScreen, $.NSDictionary.dictionary, null) ? "set" : "not set"' || echo "::warning::The desktop picture wasn't set."
 
+      # The runner's screen is 1024 x 768, where no 16:10 picture holds the
+      # 672-point setup window (run 49941603295). This picks a 16:10 mode from
+      # what displayplacer lists: HiDPI up to 1440 x 900, the Mac App Store's
+      # own 2880 x 1800, or else the largest plain one.
+      - name: Make the screen 16:10
+        run: |
+          brew install displayplacer > /dev/null 2>&1 || brew install jakehilborn/jakehilborn/displayplacer > /dev/null 2>&1 || true
+          command -v displayplacer || { echo "::warning::No displayplacer, so the screen stays as it is."; exit 0; }
+          displayplacer list | tee out/displays.txt
+          CHOICE=$(python3 - out/displays.txt <<'PY'
+          import re, sys
+          text = open(sys.argv[1]).read()
+          screen = re.search(r"Persistent screen id: (\S+)", text)
+          modes = re.findall(r"mode (\d+): res:(\d+)x(\d+)[^\n]*?(scaling:on)?\s*(?:<--|\n|$)", text)
+          wide = [(int(n), int(w), bool(s)) for n, w, h, s in modes if int(w) * 10 == int(h) * 16 and 1280 <= int(w) <= 1920]
+          hidpi = [m for m in wide if m[2] and m[1] <= 1440]
+          pick = max(hidpi or [m for m in wide if not m[2]] or [None], key=lambda m: m[1] if m else 0)
+          if screen and pick:
+              print(f"id:{screen.group(1)} mode:{pick[0]}")
+          PY
+          )
+          echo "chose: ${CHOICE:-none}"
+          [ -n "$CHOICE" ] && displayplacer "$CHOICE" || echo "::warning::No 16:10 mode, so the screen stays as it is."
+          sleep 3
+          system_profiler SPDisplaysDataType | grep -E "Resolution|UI Looks like|Retina" | tee -a out/displays.txt
+
       # The pictures show a real song from Apple's catalog, one the owner
       # offered for the Mac's pictures on Dec 16, 2026, "Ubiquitous" from
       # "U (:1.0)", with its cover fetched from Apple as the run goes, so no

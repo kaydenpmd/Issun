@@ -126,11 +126,27 @@ final class IssunUITests: LabTestCase {
         window.typeKey("w", modifierFlags: .command)
     }
 
-    /// The listing's picture, of the whole screen as the Mac App Store's are:
-    /// the menu open over the Source pane, with the QR code showing. The
-    /// workflow sets the desktop picture first, and the picture is cut to
-    /// 16:10 afterward.
+    /// The listing's pictures, of the whole screen as the Mac App Store's are:
+    /// setup with its QR code showing, then the menu open over the Source pane.
+    /// The workflow sets the desktop picture and a 16:10 screen first.
     func testListing() {
+        let screen = NSScreen.main
+        log("listing: screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0)")
+        let first = launch(setupShown: false, tailscale: 3)
+        let setup = first.windows["Set Up Issun"]
+        // The QR code's Show is the window's first, above the key's.
+        let showCode = setup.buttons["Show"].firstMatch
+        if appears(setup), appears(showCode) {
+            showCode.click()
+            settle(setup)
+            log("listing: setup window at \(NSStringFromRect(setup.frame))")
+            save(XCUIScreen.main.screenshot(), "listing-setup-screen")
+        } else {
+            saveText(first.debugDescription, "listing-setup-tree")
+            log("listing: no setup window with a Show button")
+        }
+        first.terminate()
+
         let app = launch(setupShown: true, tailscale: 3)
         defer { app.terminate() }
         guard let opened = openMenu(app, "listing-menu"),

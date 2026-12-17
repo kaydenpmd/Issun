@@ -356,13 +356,22 @@ struct SourceRows: View {
 
     private var endpoint: Binding<String> {
         Binding {
-            typedEndpoint ?? receiver.snapshot?.endpointUrl ?? ""
+            shownEndpoint
         } set: { text in
+            // The field writes back the text it shows when it takes the focus,
+            // which isn't an edit. The setup window's field took the focus while
+            // it was still empty, before the receiver's first report, and stayed
+            // empty, with no endpoint in the QR code (run 49944562616).
+            guard text != shownEndpoint else { return }
             if typedEndpoint == nil {
                 receiver.log("[ui] \(tag): endpoint edited")
             }
             typedEndpoint = text
         }
+    }
+
+    private var shownEndpoint: String {
+        typedEndpoint ?? receiver.snapshot?.endpointUrl ?? ""
     }
 
     /// The endpoint the code holds: the field's as an address, none for a blank

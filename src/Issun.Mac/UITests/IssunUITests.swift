@@ -140,6 +140,16 @@ final class IssunUITests: LabTestCase {
             showCode.click()
             settle(setup)
             log("listing: setup window at \(NSStringFromRect(setup.frame))")
+            // centered across the screen, and the endpoint in its field once the receiver reports
+            if let screen {
+                XCTAssertEqual(setup.frame.midX, screen.frame.midX, accuracy: 1, "the setup window isn't centered")
+            }
+            let field = setup.textFields.firstMatch
+            let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH 'https://'"), object: field)
+            if XCTWaiter.wait(for: [filled], timeout: 10) != .completed {
+                XCTFail("setup's endpoint field holds \"\(field.value ?? "nothing")\" after 10 s")
+            }
+            log("listing: setup's endpoint field holds \"\(field.value ?? "nothing")\"")
             save(XCUIScreen.main.screenshot(), "listing-setup-screen")
         } else {
             saveText(first.debugDescription, "listing-setup-tree")

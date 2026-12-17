@@ -64,15 +64,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func showSetup() {
         let first = !UserDefaults.standard.bool(forKey: "setupShown")
         if setupWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(
+            let content = NSHostingController(
                 rootView: SetupView(receiver: receiver, loginItem: loginItem) { [weak self] in
                     self?.setupWindow?.close()
-                }))
+                })
+            let window = NSWindow(contentViewController: content)
             window.title = "Set Up Issun"
             // Its size is its content's, so it has no resize control.
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.delegate = self
+            // The window takes its content's size only as it opens, so it's
+            // given that size first, for center() to place. Centered while still
+            // small, it opened at x 799 on a 1600-point screen and grew from its
+            // bottom left corner to the top of the screen (run 49944562616).
+            window.setContentSize(content.view.fittingSize)
             window.center()
             setupWindow = window
         }

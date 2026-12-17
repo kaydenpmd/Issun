@@ -191,8 +191,19 @@ jobs:
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
           echo "Building ${NAME}"
 
+      # The tests run up to 4 times before the release goes without the Mac
+      # app, as the owner asked on Dec 17, 2026: "ideally keep trying until it
+      # works". Each Mac failure on main up to then had stopped in this step,
+      # and one passed on its next try (HISTORY.md, Dec 17, 2026, "The Mac job
+      # tries the tests again"). A failed try leaves a warning on the run, so a
+      # test that fails now and then still shows.
       - name: Test
-        run: dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj
+        run: |
+          for TRY in 1 2 3 4; do
+            dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj && exit 0
+            echo "::warning::Issun.Core's tests failed on the Mac, try $TRY of 4."
+          done
+          exit 1
 
       # One program for both kinds of Mac. Native AOT compiles each
       # architecture on its own, and lipo joins the two.
@@ -446,7 +457,9 @@ jobs:
       # Every app's CI pushes to that repository, and Cloudflare Pages deploys
       # each push. Each try starts from main's newest commit, and a push that
       # is rejected because main moved in the meantime is tried again, never
-      # forced. A release without the Mac app lists Windows alone.
+      # forced. A release without the Mac app keeps the Mac download the site
+      # already had, and a release made again after a newer one leaves the site
+      # as it is (build_site_app.py).
       - name: Add to the site
         working-directory: site-repo
         run: |

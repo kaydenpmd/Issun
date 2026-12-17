@@ -695,7 +695,7 @@ if ($Step -eq "qrrules") {
 if ($Step -eq "shots") {
     Say "##### --screenshot of every screen"
     $dir = Join-Path $out "shots"; New-Item -ItemType Directory -Force $dir | Out-Null
-    # run.ps1 -Songs puts a song list here, and every render below inherits it.
+    # run.ps1 puts the demo's song list here, and every render below inherits it.
     if (Test-Path "C:\IssunIn\songs\songs.json") {
         $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"
         Say "demo songs from C:\IssunIn\songs"
@@ -742,7 +742,7 @@ if ($Step -eq "listing") {
     Say "restarted Explorer with the desktop's icons hidden"
     $screen = [System.Windows.Forms.Screen]::PrimaryScreen
     Say "screen $($screen.Bounds.Width)x$($screen.Bounds.Height), work area $($screen.WorkingArea.Width)x$($screen.WorkingArea.Height)"
-    # run.ps1 -Songs puts a song list here, and the demo shows its first song.
+    # run.ps1 puts the demo's song list here, with the songs' covers.
     if (Test-Path "C:\IssunIn\songs\songs.json") { $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"; Say "demo songs from C:\IssunIn\songs" }
     $p = Start-Process $download.FullName -ArgumentList @("--demo", "--demo-tailscale", "3") -PassThru
     # The demo starts as a first run does, with setup, and the main window

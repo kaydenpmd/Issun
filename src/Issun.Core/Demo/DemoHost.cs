@@ -5,7 +5,7 @@ using Issun.Core.Platform;
 namespace Issun.Core.Demo;
 
 /// <summary>
-/// A pretend host for --demo and --screenshot: made-up tracks (or, on the
+/// A pretend host for --demo and --screenshot: real songs (or, on the
 /// owner's PC, songs from a list kept there; see DemoSongs), a phone that
 /// checks in every five seconds, a Discord connection that drops and comes
 /// back, and a phone that goes quiet once per loop. That covers every state the window
@@ -39,8 +39,8 @@ public sealed class DemoHost : IIssunHost
 
     private sealed record Phase(Kind Kind, double Length, int Track = -1, bool DiscordDrops = false);
 
-    private sealed record DemoTrack(string Title, string Artist, string Album, double Duration, string? StoreId, string? Cover,
-        bool Explicit = false);
+    private sealed record DemoTrack(string Title, string Artist, string Album, double Duration, string? StoreId,
+        bool Explicit = false, string? Cover = null);
 
     private static readonly Phase[] Script =
     [
@@ -98,40 +98,47 @@ public sealed class DemoHost : IIssunHost
             _ => _tailscale,
         };
 
-        // Invented releases, except the one-character title. "i" by Kendrick
-        // Lamar is the track that exposed Discord's two-character minimum, so
-        // the demo keeps it to show a title that short still lays out.
+        // Real songs: the ones the owner offered for Issun's and Ammy's
+        // pictures on Dec 16, 2026, and "i" by Kendrick Lamar. The one-character
+        // title of "i" exposed Discord's two-character minimum, and the demo
+        // keeps it to show that a title that short still lays out. This
+        // repository is public and doesn't keep covers. A song list gives each
+        // song its cover by its catalog ID (DemoSongs), as the list
+        // tools/demo_songs.py fetches from Apple's catalog does in the Windows
+        // sandbox. That script lists the same catalog IDs, so change a song in
+        // both places. Without a list, the songs show the placeholder.
         _tracks =
         [
-            new("Paper Lanterns", "Kiri & the Brushstrokes", "Celestial Ink", 214, "1440000001",
-                DemoCovers.Create(Color.FromRgb(242, 228, 200), Color.FromRgb(222, 196, 160), Color.FromRgb(196, 48, 44), 1)),
-            new("i", "Kendrick Lamar", "i - Single", 231, "1440000002",
-                DemoCovers.Create(Color.FromRgb(214, 226, 236), Color.FromRgb(160, 180, 200), Color.FromRgb(236, 238, 240), 2)),
+            new("Some Years", "GABUISLOST", "Bite Me", 157, "6785932399"),
+            new("i", "Kendrick Lamar", "i - Single", 232, "1444846349"),
             // Explicit, so the demo shows the "E" after a title.
-            new("Brush Gods", "The Celestial Envoys", "Nippon Suite", 243, "1440000003",
-                DemoCovers.Create(Color.FromRgb(232, 220, 236), Color.FromRgb(120, 92, 140), Color.FromRgb(250, 214, 120), 3),
-                Explicit: true),
-            // No cover and no catalog ID, with a title long enough to wrap. The
-            // placeholder and the two-line clamp both need something to draw.
-            new("A Title Long Enough to Need Two Lines, Because Some Releases Carry Every Remix Credit in It (Extended Mix)",
-                "Several Artists & a Featured Guest", "", 412, null, null),
-            new("Konohana", "Sakuya", "Guardian Saplings", 276, "1440000005",
-                DemoCovers.Create(Color.FromRgb(236, 240, 222), Color.FromRgb(170, 200, 150), Color.FromRgb(236, 150, 170), 5)),
+            new("Don't Chart", "Cardi B", "Grand Theft Auto VI: The Album", 164, "6812477308", Explicit: true),
+            // No catalog ID, so no list gives it a cover and the placeholder has
+            // something to draw. Its cuneiform title takes a fallback font.
+            new("𒅐𒅨𒆙𒈙𒎑𒑧", "Hylen, Hatsune Miku & Aoide", "U (:1.0)", 147, null),
+            new("Ubiquitous", "r-906, Mirin Sheeno, Hatsune Miku & Aoide", "U (:1.0)", 180, "6844090503"),
         ];
 
-        // On the owner's PC, real songs picked at random from a list kept
-        // there (DemoSongs) take the plain songs' places, and the explicit
-        // one's when the list has an explicit song. "i" and the long title
+        // A song in the list with one of these songs' catalog IDs gives that
+        // song its cover. On the owner's PC, songs picked at random from their
+        // own list then take the plain songs' places, and the explicit one's
+        // when the list has an explicit song. "i" and the song with no cover
         // stay, because they are there for their edge cases.
         var own = DemoSongs.LoadShuffled();
-        DemoTrack? Take(Func<DemoSongs.Song, bool> fits)
+        DemoSongs.Song? Pull(Func<DemoSongs.Song, bool> fits)
         {
             var song = own.FirstOrDefault(fits);
-            if (song is null)
-                return null;
-            own.Remove(song);
-            return new DemoTrack(song.Title, song.Artist, song.Album, song.Duration, song.StoreId, song.Cover, song.Explicit);
+            if (song is not null)
+                own.Remove(song);
+            return song;
         }
+        for (var i = 0; i < _tracks.Length; i++)
+        {
+            if (_tracks[i].StoreId is { } id && Pull(s => s.StoreId == id) is { } same)
+                _tracks[i] = _tracks[i] with { Cover = same.Cover };
+        }
+        DemoTrack? Take(Func<DemoSongs.Song, bool> fits) =>
+            Pull(fits) is { } song ? new DemoTrack(song.Title, song.Artist, song.Album, song.Duration, song.StoreId, song.Explicit, song.Cover) : null;
         _tracks[0] = Take(_ => true) ?? _tracks[0];
         _tracks[2] = Take(s => s.Explicit) ?? _tracks[2];
         _tracks[4] = Take(_ => true) ?? _tracks[4];

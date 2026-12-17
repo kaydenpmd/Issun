@@ -304,29 +304,6 @@ jobs:
           sleep 3
           displayplacer list | grep -E "^Resolution|current mode" | tee -a out/displays.txt || true
 
-      # The pictures show a real song from Apple's catalog, one the owner
-      # offered for the Mac's pictures on Dec 16, 2026, "Ubiquitous" from
-      # "U (:1.0)", with its cover fetched from Apple as the run goes, so no
-      # cover is kept in the repository. Without the network the
-      # demo keeps its made-up songs, and the pictures say so in songs.txt.
-      - name: Fetch the demo's song
-        run: |
-          mkdir -p "$RUNNER_TEMP/demo-songs/covers"
-          python3 - "$RUNNER_TEMP/demo-songs" <<'EOF' || echo "::warning::Couldn't fetch the demo's song, so the pictures show made-up ones."
-          import json, sys, urllib.request
-          folder = sys.argv[1]
-          with urllib.request.urlopen("https://itunes.apple.com/lookup?id=6844090503", timeout=30) as r:
-              song = json.load(r)["results"][0]
-          cover = song["artworkUrl100"].replace("100x100bb", "600x600bb")
-          urllib.request.urlretrieve(cover, folder + "/covers/cover.jpg")
-          entry = {"title": song["trackName"], "artist": song["artistName"], "album": song["collectionName"],
-                   "duration": song["trackTimeMillis"] / 1000, "storeId": str(song["trackId"]),
-                   "explicit": song.get("trackExplicitness") == "explicit", "cover": "cover.jpg"}
-          json.dump([entry], open(folder + "/songs.json", "w", encoding="utf-8"), ensure_ascii=False)
-          print(json.dumps(entry, ensure_ascii=False))
-          EOF
-          cp "$RUNNER_TEMP/demo-songs/songs.json" out/songs.txt 2>/dev/null || echo "made-up songs" > out/songs.txt
-
       # One build, of the Release configuration people download, for both
       # kinds of Mac. The UI tests below run this same build (the scheme's test
       # configuration is Release), and it's the one zipped.
@@ -351,16 +328,12 @@ jobs:
       # The tests check that the menu has the receiver's lines, so a receiver
       # that doesn't run inside the app fails the job.
       - name: Pictures in dark mode
-        env:
-          TEST_RUNNER_ISSUN_DEMO_SONGS: ${{ runner.temp }}/demo-songs
         run: |
           bash src/Issun.Mac/run-mode.sh dark src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
           grep -q "TEST EXECUTE SUCCEEDED" out/dark/xcodebuild-test.log
 
       - name: Pictures in light mode
         if: always()
-        env:
-          TEST_RUNNER_ISSUN_DEMO_SONGS: ${{ runner.temp }}/demo-songs
         run: bash src/Issun.Mac/run-mode.sh light src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
 
       # ditto keeps what a zip from Finder keeps, the signature among it.

@@ -6,9 +6,8 @@
 #   pwsh tools/sandbox/run.ps1                 # build, test, close the sandbox
 #   pwsh tools/sandbox/run.ps1 -Keep           # leave the sandbox open after
 #   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, again, tray, update, uninstall
-#   pwsh tools/sandbox/run.ps1 -Steps shots -Songs <folder>
-#                                              # pictures with the demo song list in <folder>
-#   pwsh tools/sandbox/run.ps1 -Steps listing -Songs <folder> -Screen 1440x900
+#   pwsh tools/sandbox/run.ps1 -Steps shots    # pictures of every screen, with the demo's songs
+#   pwsh tools/sandbox/run.ps1 -Steps listing -Screen 1440x900
 #                                              # the listing's pictures: the demo's windows on a 16:10 desktop
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
@@ -24,8 +23,8 @@ param(
     [string[]]$Steps = @("first", "again", "tray", "update", "uninstall"),
     [switch]$Keep,
     [switch]$NoBuild,
-    # A folder with songs.json and covers\, as DemoSongs reads one. The shots
-    # step's demo shows its songs, for pictures with real songs in them.
+    # A song list for the demo in place of the one tools\demo_songs.py
+    # fetches: a folder with songs.json and covers\, as DemoSongs reads one.
     [string]$Songs,
     # The sandbox's screen size, such as 1440x900. The sandbox draws its screen
     # in its window on this PC, so the window is sized to give that much inside.
@@ -57,10 +56,14 @@ if (-not $NoBuild) {
 }
 Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-b$build-$sha$dirty.exe")
 Copy-Item (Join-Path $PSScriptRoot "test.ps1") $in
+# The steps that start the demo get its songs' covers, fetched from Apple's
+# catalog, unless -Songs names another list.
 if ($Songs) {
     if (-not (Test-Path (Join-Path $Songs "songs.json"))) { throw "no songs.json in $Songs" }
     Copy-Item $Songs (Join-Path $in "songs") -Recurse
     Note "demo songs from $Songs"
+} elseif ($Steps | Where-Object { $_ -in "shots", "listing" }) {
+    Note (python -I (Join-Path $repo "tools\demo_songs.py") (Join-Path $in "songs") | Select-Object -Last 1)
 }
 
 $wsb = Join-Path $work "issun-test.wsb"

@@ -6,19 +6,15 @@ import XCTest
 /// run-mode.sh runs it once in each appearance. The menu's song comes from the
 /// receiver, so a menu without it means the receiver inside the app didn't run.
 final class IssunUITests: LabTestCase {
-    /// The demo's songs, from the workflow, which passes them on as the app's.
-    private var songs: String? {
-        ProcessInfo.processInfo.environment["ISSUN_DEMO_SONGS"]
-    }
+    /// Phase 6 of the demo's script plays "Ubiquitous", the song the Mac's pictures
+    /// show, as Windows' show "Some Years" from phase 0.
+    private let demoPhase = 6
 
     /// Issun on its demo. -setupShown overrides the saved setting for this launch only.
     private func launch(setupShown: Bool, tailscale: Int) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--demo", "--demo-phase", "0", "--demo-tailscale", String(tailscale),
+        app.launchArguments = ["--demo", "--demo-phase", String(demoPhase), "--demo-tailscale", String(tailscale),
                                "-setupShown", setupShown ? "YES" : "NO"]
-        if let songs {
-            app.launchEnvironment["ISSUN_DEMO_SONGS"] = songs
-        }
         app.launch()
         return app
     }
@@ -86,7 +82,7 @@ final class IssunUITests: LabTestCase {
     /// The first run's setup window, with Tailscale's Funnel off, as on a Mac
     /// that has Tailscale but hasn't set up Funnel yet.
     func testSetup() {
-        log("setup: songs \(songs ?? "none")")
+        log("setup: demo phase \(demoPhase)")
         let app = launch(setupShown: false, tailscale: 2)
         defer { app.terminate() }
         let window = app.windows["Set Up Issun"]
@@ -189,13 +185,13 @@ final class IssunUITests: LabTestCase {
     /// The menu, then each pane of the settings window, then About Issun.
     func testMenuAndSettings() {
         let screen = NSScreen.main
-        log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), songs \(songs ?? "none")")
+        log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), demo phase \(demoPhase)")
         let app = launch(setupShown: true, tailscale: 3)
         defer { app.terminate() }
         guard let opened = openMenu(app, "menu") else { return }
         let titles = opened.titles
         saveText(app.debugDescription, "menu-tree")
-        // The demo's first phase plays a song, "title · artist" in the menu.
+        // Phase 6 plays a song, "title · artist" in the menu.
         XCTAssertTrue(titles.contains { $0.contains(" · ") },
                       "the menu has no song from the receiver: \(titles)")
         // With Tailscale's demo all on, nothing is wrong, so no problem shows.

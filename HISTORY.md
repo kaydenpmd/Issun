@@ -815,3 +815,36 @@ These were left, with the reason:
 `Problems` stays Equatable. The efficiency review said an `@Observable` class doesn't send a change notice when an Equatable property is set to an equal value. Swift's source agrees: the `ObservableMacro.swift` of Swift's release/6.2 branch generates `shouldNotifyObservers` with an Equatable overload, and release/6.1's has no such function. Nil Coalescing's post "Equatable properties in Observable classes" (July 13, 2026) describes the behavior without a version.
 
 **Checks.** On Windows, `dotnet build Issun.sln` had no warnings or errors, and `dotnet test` passed 1,236 of 1,236. Run 49936727665 (09f6417, build 239) built the Mac app and passed its UI tests in dark and light.
+
+## Dec 16, 2026: the demo's songs are real
+
+The owner, after the demo's made-up songs turned up in pictures and test runs again: "you keep using that damn paper lanterns and brush gods during your tests i am begging you to use the real songs we've established".
+
+Until then the demo played "i" by Kendrick Lamar and invented releases with covers drawn in code (`DemoCovers`): "Paper Lanterns" by Kiri & the Brushstrokes, "Brush Gods" by The Celestial Envoys, "Konohana" by Sakuya, and a long made-up title with no cover. A song list put real songs in three of the places, on the owner's PC only. The sandbox's `-Songs` and the Mac job's one fetched song filled the first place alone, so every other phase still showed invented songs.
+
+Now all five are real: the songs the owner offered for the pictures that day, and "i".
+
+| Place | Song | Catalog ID | For |
+|---|---|---|---|
+| 0 | "Some Years" by GABUISLOST | 6785932399 | Windows' pictures, at `--demo-phase 0` |
+| 1 | "i" by Kendrick Lamar | 1444846349 | A one-character title |
+| 2 | "Don't Chart" by Cardi B | 6812477308 | An explicit song |
+| 3 | "𒅐𒅨𒆙𒈙𒎑𒑧" by Hylen, Hatsune Miku & Aoide | none | The placeholder, with no cover |
+| 4 | "Ubiquitous" by r-906, Mirin Sheeno, Hatsune Miku & Aoide | 6844090503 | The Mac's pictures, at `--demo-phase 6` |
+
+The repository doesn't keep covers. `tools/demo_songs.py` fetches the four songs that have a catalog ID, with their covers, from Apple's iTunes Lookup into a song list, and a song in the list gives the demo's song with the same catalog ID its cover. The sandbox runs it for its shots and listing steps, unless `-Songs` names another list. The Mac app draws no cover, so the Mac job no longer fetches a song. The owner's list still puts its own songs in places 0, 2 and 4.
+
+The long made-up title was the only song that showed the title's two-line clamp. No song the owner offered is that long, so the demo no longer shows the clamp.
+
+/simplify's four reviews brought these changes:
+- The Mac test chooses "Ubiquitous" with `--demo-phase 6`. The first version swapped the songs under `#if !WINDOWS` in the demo both apps share.
+- One local function finds and removes a song from the list, for the covers and for the owner's songs.
+- `DemoTrack` takes `Explicit` and `Cover` last, with defaults.
+- The Mac job no longer fetches the list, which only made each snapshot line about 190 KB longer.
+
+These suggestions were left as they are:
+- Reading the catalog IDs out of `DemoHost.cs` in the script would tie the script to the C# file's layout. Both files say instead that a song changed in one changes in the other.
+- Fetching the four songs at once would save about a second a run.
+- Encoding only the covers the demo keeps, of the owner's 227 songs, would save 37 to 285 ms when the demo starts, which happens only for pictures.
+
+**Checks.** `dotnet build` of Issun.Core and the Windows app had no warnings or errors, and `dotnet test` passed 1,236 of 1,236. The sandbox run of 20:30 on Dec 16, 2026, before the review's changes, which don't change what Windows shows, fetched 4 of 4 songs. Every render of its shots and listing steps shows "Some Years" by GABUISLOST, with no invented song in their text.

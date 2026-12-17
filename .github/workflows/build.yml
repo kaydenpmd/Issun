@@ -263,6 +263,17 @@ jobs:
           defaults write com.apple.dock autohide -bool true
           killall Dock
 
+      # The listing's pictures show the whole screen, as the Mac App Store's
+      # do, and the runner's desktop is black. This sets the desktop picture
+      # macOS starts with, which DefaultDesktop.heic points to.
+      - name: Set the desktop picture
+        run: |
+          ls -l /System/Library/CoreServices/DefaultDesktop.heic || true
+          osascript -l JavaScript -e '
+            ObjC.import("AppKit");
+            const url = $.NSURL.fileURLWithPath("/System/Library/CoreServices/DefaultDesktop.heic");
+            $.NSWorkspace.sharedWorkspace.setDesktopImageURLForScreenOptionsError(url, $.NSScreen.mainScreen, $.NSDictionary.dictionary, null) ? "set" : "not set"' || echo "::warning::The desktop picture wasn't set."
+
       # The pictures show a real song from Apple's catalog, one the owner
       # offered for the Mac's pictures on Dec 16, 2026, "Ubiquitous" from
       # "U (:1.0)", with its cover fetched from Apple as the run goes, so no

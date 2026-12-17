@@ -126,6 +126,40 @@ final class IssunUITests: LabTestCase {
         window.typeKey("w", modifierFlags: .command)
     }
 
+    /// The listing's picture, of the whole screen as the Mac App Store's are:
+    /// the menu open over the Source pane, with the QR code showing. The
+    /// workflow sets the desktop picture first, and the picture is cut to
+    /// 16:10 afterward.
+    func testListing() {
+        let app = launch(setupShown: true, tailscale: 3)
+        defer { app.terminate() }
+        guard let opened = openMenu(app, "listing-menu"),
+              let window = openSettings(from: opened.menu, of: app)
+        else { return }
+        if choosePane(window, "Source") {
+            let show = window.buttons["Show"].firstMatch
+            if show.exists {
+                show.click()
+                settle(window)
+            } else {
+                log("no Show button in Source")
+            }
+        }
+        log("listing: settings window at \(NSStringFromRect(window.frame))")
+        opened.item.click()
+        if appears(opened.menu, timeout: 5) {
+            // A menu fades in, as in openMenu.
+            usleep(500_000)
+            save(XCUIScreen.main.screenshot(), "listing-screen")
+            opened.menu.typeKey(.escape, modifierFlags: [])
+        } else {
+            log("listing: the menu didn't open over the settings window")
+        }
+        // The pane people saw last opens next time, so the next run starts on General.
+        _ = choosePane(window, "General")
+        window.typeKey("w", modifierFlags: .command)
+    }
+
     /// The menu, then each pane of the settings window, then About Issun.
     func testMenuAndSettings() {
         let screen = NSScreen.main

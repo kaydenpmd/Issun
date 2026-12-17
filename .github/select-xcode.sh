@@ -3,7 +3,7 @@
 #
 # Usage: select-xcode.sh MAJOR
 #
-# Ammy, Albums and Issun each have a copy, for their workflows. A fix to one goes to all three.
+# Ammy, Albums, Issun and Nuzzle each have a copy, for their workflows. A fix to one goes to all four.
 set -euo pipefail
 X=$(ls -d /Applications/Xcode_"$1"*.app 2>/dev/null | grep -E "/Xcode_$1(\.[0-9]+)*\.app\$" | sort -V | tail -1 || true)
 if [ -z "$X" ]; then

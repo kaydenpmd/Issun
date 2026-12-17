@@ -15,6 +15,13 @@ $report = Join-Path $out "report.txt"
 function Say($m) { $line = "{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m; Add-Content -Path $report -Value $line -Encoding UTF8 }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+# Real pixels throughout, as UI Automation and CopyFromScreen give them.
+# Windows PowerShell isn't DPI aware, so on a sandbox at 150% the screen read
+# 1440x900 while it was 2160x1350. The screen pictures were its top-left
+# corner, and CheckFits failed windows that fit (run 20261217-033823). -4 is
+# DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2.
+Add-Type -Namespace IssunTest -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value); [DllImport("user32.dll")] public static extern uint GetDpiForSystem();'
+[IssunTest.Dpi]::SetProcessDpiAwarenessContext([IntPtr]-4) | Out-Null
 $AE = [System.Windows.Automation.AutomationElement]
 $Tree = [System.Windows.Automation.TreeScope]
 
@@ -741,7 +748,7 @@ if ($Step -eq "listing") {
     if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 6 }
     Say "restarted Explorer with the desktop's icons hidden"
     $screen = [System.Windows.Forms.Screen]::PrimaryScreen
-    Say "screen $($screen.Bounds.Width)x$($screen.Bounds.Height), work area $($screen.WorkingArea.Width)x$($screen.WorkingArea.Height)"
+    Say "screen $($screen.Bounds.Width)x$($screen.Bounds.Height), work area $($screen.WorkingArea.Width)x$($screen.WorkingArea.Height), at $([IssunTest.Dpi]::GetDpiForSystem() * 100 / 96)%"
     # run.ps1 puts the demo's song list here, with the songs' covers.
     if (Test-Path "C:\IssunIn\songs\songs.json") { $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"; Say "demo songs from C:\IssunIn\songs" }
     $p = Start-Process $download.FullName -ArgumentList @("--demo", "--demo-tailscale", "3") -PassThru

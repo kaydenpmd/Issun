@@ -28,6 +28,8 @@ param(
     [string]$Songs,
     # The sandbox's screen size, such as 1440x900. The sandbox draws its screen
     # in its window on this PC, so the window is sized to give that much inside.
+    # The size is in view pixels, because the sandbox takes this PC's scale:
+    # at 150% the screen is 2160x1350 and so are the pictures.
     [string]$Screen
 )
 $ErrorActionPreference = "Stop"
@@ -113,6 +115,9 @@ public struct RECT { public int Left, Top, Right, Bottom; }
             Start-Sleep 5
             $sizeFile = Join-Path $out "screen.txt"
             Remove-Item $sizeFile -ErrorAction SilentlyContinue
+            # This probe stays DPI unaware on purpose, so it reads the screen in
+            # view pixels, the unit $Screen is given in. test.ps1 is DPI aware
+            # and works in the screen's real pixels.
             wsb exec --id $id -r ExistingLogin -c "cmd /c powershell.exe -NoProfile -Command `"Add-Type -AssemblyName System.Windows.Forms; `$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$b.Width.ToString() + 'x' + `$b.Height | Out-File C:\IssunOut\screen.txt -Encoding ascii`"" | Out-Null
             $got = (Get-Content $sizeFile -ErrorAction SilentlyContinue | Select-Object -First 1)
             Note "try ${try}: the sandbox's screen is $got for $Screen"

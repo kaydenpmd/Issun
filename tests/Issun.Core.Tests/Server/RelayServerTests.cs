@@ -489,11 +489,7 @@ public class RelayServerTests
             async () =>
             {
                 using var client = new TcpClient();
-                await client.ConnectAsync(IPAddress.Loopback, h.Port);
-                var head = $"POST /now-playing HTTP/1.1\r\nHost: localhost\r\nX-Relay-Key: {Key}\r\n" +
-                           "Content-Type: application/json\r\nContent-Length: 5000\r\n\r\n{\"playing\": tr";
-                await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(head));
-                await Task.Delay(100);
+                await h.StartBodyAsync(client);
                 client.Client.LingerState = new LingerOption(true, 0);   // reset, as a dying tunnel does
                 client.Close();
             });
@@ -506,17 +502,13 @@ public class RelayServerTests
     public async Task A_client_that_half_closes_mid_body_is_logged_as_normal()
     {
         await using var h = await ServerHarness.StartAsync();
+        using var client = new TcpClient();   // half-open until the line arrives
         var line = await ServerHarness.WaitForLogAsync(
             l => l.StartsWith("[http] client disconnected", StringComparison.Ordinal) || l.Contains("POST /now-playing"),
             async () =>
             {
-                using var client = new TcpClient();
-                await client.ConnectAsync(IPAddress.Loopback, h.Port);
-                var head = $"POST /now-playing HTTP/1.1\r\nHost: localhost\r\nX-Relay-Key: {Key}\r\n" +
-                           "Content-Length: 5000\r\n\r\n{\"playing\"";
-                await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(head));
+                await h.StartBodyAsync(client);
                 client.Client.Shutdown(SocketShutdown.Send);
-                await Task.Delay(500);
             });
 
         Assert.Equal("[http] client disconnected mid-request (normal on tunnel restart)", line);

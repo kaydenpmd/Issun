@@ -22,7 +22,7 @@ iPhone (Ammy) ──https──▶ <machine>.<tailnet>.ts.net (Tailscale Funnel)
 
 `main` is released through 2026.12.17-dev (894f553, Dec 17, 2026), the first release with a date for its version and the first with the Mac app. It has been installed on the owner's PC since 03:10 that day, in place of build 225, which is kept as `Issun.exe.b225.bak`. Build 222 has the recheck's changes the owner said yes to, the code comments by the writing rules, and the log written from a thread of its own. Build 224 makes the "Couldn't start" card's words selectable, and build 225 takes the page title out and makes the section headers and setup's titles headings for Narrator (HISTORY.md, Dec 12, 2026). Build 227 shows what's wrong as InfoBars in place of the Status section. Its Connect your relay starts with the Status card and has a Port card under Key, and Settings has no Port field, because new settings choose a free port (HISTORY.md, Dec 16, 2026). The text in the window is the owner's from the wording page (claude.ai/artifact/BKtxXmKxc3ot9CSi7D2xRJ), with build 219's words where the placeholders were and build 222's changes. "New key" is the owner's word.
 
-Issun for the Mac (The Mac app, below) has been on `main` since 894f553, and each release has a Mac download. Nobody has opened it on a Mac, because the owner has none ("nope", Dec 17, 2026).
+Issun for the Mac (The Mac app, below) has been on `main` since 894f553. Every release has a Mac download but 2026.12.17.1-dev, whose Mac job failed the half-close test (HISTORY.md, Dec 17, 2026, "Why the half-close test failed"). Nobody has opened it on a Mac, because the owner has none ("nope", Dec 17, 2026).
 
 Tailscale Funnel passed nothing from Dec 4, 2026, until Dec 11, 2026, at 15:57, because Cloudflare WARP dropped Tailscale's full-size packets. WARP stays off (Ammy's CLAUDE.md, "The receiver on the PC"). Ammy build 296 checked in with build 219 at 15:58:40 that day.
 
@@ -311,7 +311,7 @@ Issun's page on apps.kaydenpmd.net shows the Windows desktop and the Mac window,
 4. Stop the old process **by the process ID noted before the rename** (`Get-Process` still reports the old path afterwards), then start the new one with `--background`.
 5. Ask `/version`, and check `[rpc] connected to Discord` and the phone's next check-in in the log.
 
-If the script stops at "tests did not pass", run `dotnet test` at normal verbosity. A flaky test has failed twice there, name unknown, and the script reads only "Passed!". In CI on Nov 15, 2026, `RelayServerTests.A_client_that_half_closes_mid_body_is_logged_as_normal` timed out waiting for its log line and a re-run passed. Whether it's the same test isn't known. Record each install as a line at the end of `HISTORY.md`. Deleting old `.bak` files is the owner's call.
+If the script stops at "tests did not pass", run `dotnet test` at normal verbosity. A flaky test failed twice there before Dec 17, 2026, name unknown, and the script reads only "Passed!". It may have been `RelayServerTests.A_client_that_half_closes_mid_body_is_logged_as_normal`, which timed out in CI from November until its fix of Dec 17, 2026 (HISTORY.md, "Why the half-close test failed"). Record each install as a line at the end of `HISTORY.md`. Deleting old `.bak` files is the owner's call.
 
 ## Distribution: the Microsoft Store (decided Nov 12, 2026)
 

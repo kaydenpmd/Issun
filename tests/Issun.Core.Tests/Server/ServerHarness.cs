@@ -79,6 +79,33 @@ internal sealed class ServerHarness : IAsyncDisposable
     }
 
     /// <summary>
+    /// Connects <paramref name="client"/>, sends a push's head and the start of
+    /// its body, and returns once the handler is reading the body, for tests
+    /// that end the connection partway through it. The head asks for
+    /// "100 Continue", which Kestrel sends when a read of the body has to wait
+    /// for it, so here at the handler's first read. A client that ended the
+    /// connection any sooner might test nothing. When Kestrel reads a FIN before
+    /// it has started the request, it closes the connection and starts no
+    /// request (Dec 17, 2026).
+    /// </summary>
+    public async Task StartBodyAsync(TcpClient client)
+    {
+        await client.ConnectAsync(IPAddress.Loopback, Port);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(
+            $"POST /now-playing HTTP/1.1\r\nHost: localhost\r\nX-Relay-Key: {Key}\r\n" +
+            "Content-Type: application/json\r\nContent-Length: 5000\r\nExpect: 100-continue\r\n\r\n"));
+
+        var expected = "HTTP/1.1 100 Continue\r\n\r\n";
+        var received = new byte[expected.Length];
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await stream.ReadExactlyAsync(received, timeout.Token);
+        Assert.Equal(expected, Encoding.ASCII.GetString(received));
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("{\"playing\""));
+    }
+
+    /// <summary>
     /// Runs <paramref name="action"/> and waits for a matching log line from
     /// any thread, because Kestrel's request threads are outside Log.Capture's reach.
     /// A wait that times out lists the server lines logged meanwhile, from every
@@ -104,11 +131,8 @@ internal sealed class ServerHarness : IAsyncDisposable
         }
         catch (TimeoutException)
         {
-            // The half-close test timed out here in CI on Windows on Nov 16, 2026,
-            // and on the Mac on Dec 16, 2026, and the exception said nothing more.
-            // On the Mac on Dec 17, 2026, it listed no server line at all, so the
-            // handler most likely never ran. The thread pool's numbers say whether
-            // it was too busy to run it.
+            // The server's lines say whether the handler ran, and the thread
+            // pool's numbers whether it was too busy to.
             string lines;
             lock (server) lines = server.Count == 0 ? "none" : string.Join(Environment.NewLine, server);
             throw new TimeoutException(

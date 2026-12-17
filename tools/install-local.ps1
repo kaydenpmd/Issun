@@ -5,7 +5,7 @@
 # for a build from before Dec 17, 2026, which had a build number. This is how builds
 # 109 to 127 were installed on Nov 12 to 13, 2026, without a release (CLAUDE.md,
 # "Updating the installed copy"). Updating stops the live receiver for a few
-# seconds, so get the owner's yes first.
+# seconds, which the owner accepts without being asked (Dec 17, 2026).
 #
 #   pwsh -NoProfile -File tools/install-local.ps1
 #

@@ -892,3 +892,9 @@ The owner answered the Mac app's questions on Dec 17, 2026. "yes to all except 6
 ## Dec 17, 2026: every platform on the site, and Linux
 
 The global rule "App screenshots stay current" changed that day, so that an app's page on apps.kaydenpmd.net shows pictures of each platform the app runs on, as the owner asked: "just include all platforms for every app in general". Issun's page already showed its Windows and Mac apps, so nothing changed. The owner's list of changes that day also asked for a "linux version!" of Issun, which is Queued work item 5 until the owner says how people would install it.
+
+## Dec 17, 2026: updates without asking
+
+Claude's report that day said the owner's PC still ran 2026.12.17-dev, which has the check mark, and asked whether to update it. The owner answered: "i really don't care if you interrupt my superfluous discord status for 2 seconds instead of making me manually type yes every time claude". So Claude updates the installed copy without asking first, and CLAUDE.md's "Updating the installed copy" and its "Confirm first" list say so.
+
+2026.12.17.2-dev went on the owner's PC at 16:16:18 with `tools/install-local.ps1`, run from a worktree at 7930853, which built it after all 1,239 tests passed (SHA-256 4C005B6B…E26F5E8, its own build, not CI's). The receiver was down 8.3 s, 2026.12.17-dev is kept as `Issun.exe.894f553.bak`, and `/version` answered `issun 2026.12.17.2-dev (7930853)`. The log has `[rpc] connected to Discord` at 16:16:20, and the phone checked in at 16:16:31 with Ammy 2026.12.17.2-dev.

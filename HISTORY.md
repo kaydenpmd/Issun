@@ -773,3 +773,45 @@ The WinUI plugin's analyzer isn't installed in Issun. Its checks didn't run on t
 **The release.** Build 227 is 0c43501, and CI run 49932785420 released it as v0.1.0-b227, with `Issun-0.1.0-b227-0c43501.exe`. Build 225 stays installed on the owner's PC until the owner says yes to an update.
 
 **The Mac app.** The Mac app on the `mac-app` branch takes the same changes, laid out as a Mac app lays them out. It stays off `main` until the owner says to merge it.
+
+## Dec 16, 2026: Issun for the Mac, on branch `mac-app`
+
+The owner asked for a mockup first, "go head and show me an issun macos version mockup pls", and then for the app, "proceed with building and distribute with method 1". The app is on the branch `mac-app`, which has main's commits through build 227's notes and isn't merged back, because a merge into `main` releases it. The mockup is on the orphan branches `mac-mockup-lab` (e25fd52) and `mac-mockup-before`, and on the design canvas "Issun for Mac mockup" (claude.ai/artifact/GzbKGG9Yvf6ZkXSnUoaJvt).
+
+**The owner's choices.** The layout stayed as the mockup had it: "i'll just go with the layout you made since i don't really know macos app etiquette". The mockup shows a real song, after "USE REAL SONGS PLEASE". The QR code has hard edges and is white on black in dark mode. Method 1 is a free download from the GitHub Release, ad hoc signed and not notarized, which macOS opens the first time after Open Anyway in Privacy & Security.
+
+**How it's built.** Issun.Core builds as net9.0 for the Mac as well as net9.0-windows (c02e5ce). Files named `.Windows.cs` and `.Mac.cs` have each platform's code, and `#if WINDOWS` covers the smaller differences. settings.json is read and written by JSON code generated at build time, as Native AOT needs. .NET 9's generator built the settings record in one object initializer, so a setting missing from the file came back as 0 or false, and the store now adds each missing setting's default before reading. The receiver, `issun-receiver`, talks to the app in JSON lines over standard input and output (7dd191c), and the demo host moved into Issun.Core so both apps show the same made-up data.
+
+**The Mac builds in CI**, each started with `gh workflow run` on the branch:
+
+- Run 49910246408 (7dd191c) failed. The log writer's tests split lines on CRLF, and on the Mac the writer ends lines with LF. 4a93c7c splits on the system's line ending, and also sends the snapshot when the clock alone changes it, as Windows' window reads it every second.
+- Run 49911673809 (4a93c7c) passed.
+- Run 49915651048 (72ee268) failed. In build 230, setup didn't open on the first run, and closing the settings window quit Issun. 79d5a06 makes setup an AppKit window that Issun opens itself, and Issun keeps running with every window closed.
+- Run 49919707684 (79d5a06) passed.
+- The half-close test, which timed out in CI on Windows on Nov 16, 2026, timed out on the Mac too. Since f786c22 its wait lists the server's `[http]` lines when it times out.
+
+**Problems only while they last.** The owner's message about the Windows window ended "these instructions are all with the windows app in mind. adapt as needed for the macos app". On the Mac (2fce8b5 and a2b7b36), Settings has no Status pane. General starts with a row for each problem, and the menu bar's menu lists each under what's playing. Source starts with Status, and a Port row under Key can't be edited. The receiver sends `portUnavailable` and the settings file's path, and the receiver's row then ends with how to use another port, as Windows' InfoBar does. Run 49933935599 (a2b7b36, build 238) passed, and its pictures showed General's Tailscale row with Turn On Funnel and Check Again, and Source with Status first and Port 8787 under Key.
+
+**Reviews.** Commit a2b7b36 has SwiftUI Pro's fixes: a type for the Settings window's panes, `URL(filePath:)` for Open Log, a log line when no app opens the log, and one Core Image context for every QR code, with `PairingCode` on the main actor. Swift Concurrency Pro found nothing. `/simplify`'s four angles found these, and 09f6417 fixes them:
+
+- General and the menu read one list of problems, which puts the app's own reason in place of the receiver's while the receiver isn't running. After the receiver stops, the menu now has "Receiver: Not Listening on Port 8787", where it had no line.
+- The menu's lines come from one function, `MenuText.problems`, which can't be called without a problem.
+- The rule for Funnel reaching Issun is written once, `funnelReachesIssun` and `clean`, as Windows' `FunnelReachesIssun` and `Clean`.
+- The UI tests open the menu and Settings through `openMenu` and `openSettings`.
+- The receiver no longer sends the Discord user name, which nothing shows. Core's `DiscordStatus.User` stays, because `DiscordIpcClient` fills it.
+- `portUnavailable` and `settingsFile` aren't optional, because the app's bundle has the receiver built from the same commit, which always writes both.
+- The settings command lost its own catch, because the command loop's catch logs and answers the same way.
+- A save keeps the port Issun started with, in `IssunHost` and in the demo host, and `Validate` no longer checks the port. The settings file's loader already replaces a port out of range. Build 227's `/simplify` left the port check and the user name (its entry above), and with the port kept by the host, the check can't fail.
+- The parser tests no longer send a port.
+- `TailscaleControls` takes only Tailscale's state and the port, and a check-in that changes neither doesn't redraw it.
+
+These were left, with the reason:
+
+- Moving the problem rules into Issun.Core, because it would change released Windows code, and the reuse review judged facts in the Core with words per platform the right split. `StatusText.swift` and `StatusText.cs` are kept in step by hand.
+- Nesting `SettingsPane` inside `SettingsView`, because SwiftUI Pro asks for one type per file.
+- Running the problem test at the end of the setup test. It would save one launch of Issun in each appearance, a few seconds on a free runner. A failure in setup would then hide the problem checks.
+- General's body still reads the snapshot while the Tailscale row shows, so it runs again with each snapshot the receiver sends, because a view type of its own for the row would cost more code than it saves.
+
+`Problems` stays Equatable. The efficiency review said an `@Observable` class doesn't send a change notice when an Equatable property is set to an equal value. Swift's source agrees: the `ObservableMacro.swift` of Swift's release/6.2 branch generates `shouldNotifyObservers` with an Equatable overload, and release/6.1's has no such function. Nil Coalescing's post "Equatable properties in Observable classes" (July 13, 2026) describes the behavior without a version.
+
+**Checks.** On Windows, `dotnet build Issun.sln` had no warnings or errors, and `dotnet test` passed 1,236 of 1,236. Run 49936727665 (09f6417, build 239) built the Mac app and passed its UI tests in dark and light.

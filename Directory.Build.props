@@ -1,17 +1,19 @@
 <Project>
   <PropertyGroup>
     <!-- The version is the date of the commit being built, with this dev
-         label, such as 2026.12.17-dev, the owner's choice of Dec 17, 2026. CI,
-         tools/install-local.ps1 and tools/sandbox/run.ps1 pass the date as
-         VersionPrefix, and a build without one is 0.0.0-dev. There's no build
-         number, as the owner asked. They also pass IssunCommit, the short SHA,
-         which tells two builds of one day apart, and a build without one is
-         "local". Read back by IssunInfo. Windows wants four numbers in a file
-         version, so the date's is followed by 0. -->
+         label, such as 2026.12.17-dev, the owner's choice of Dec 17, 2026, and
+         a day's later releases have their number after the date, such as
+         2026.12.17.1-dev. CI, tools/install-local.ps1 and
+         tools/sandbox/run.ps1 pass the date and that number as VersionPrefix
+         (.github/version.sh), and a build without one is 0.0.0-dev. There's
+         no build number, as the owner asked. They also pass IssunCommit, the
+         short SHA, which ties a build to its commit, and a build without one
+         is "local". Read back by IssunInfo. Windows wants four numbers in a
+         file version, and the SDK makes it from the version, 2026.12.17.0 for
+         a day's first release and 2026.12.17.1 for its second. -->
     <VersionPrefix>0.0.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
     <IssunCommit Condition="'$(IssunCommit)' == ''">local</IssunCommit>
-    <FileVersion>$(VersionPrefix).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <Authors>kaydenpmd</Authors>

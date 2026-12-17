@@ -96,8 +96,8 @@ public sealed class PairingViewModel : Observable
 
     /// <summary>
     /// A source is checking in now. Until it is, the Status card shows a
-    /// ProgressRing and the owner's "Waiting..."; then Windows' success mark
-    /// and "Connected" (the owner, Nov 12, 2026).
+    /// ProgressRing and the owner's "Waiting..." (Nov 12, 2026), then
+    /// "Connected", with no mark since Dec 17, 2026.
     /// </summary>
     public bool SourceConnected { get => _sourceConnected; private set => Set(ref _sourceConnected, value); }
     private bool _sourceConnected;

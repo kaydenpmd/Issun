@@ -102,8 +102,8 @@
                  so the glyph shows in every theme. Screen readers skip the
                  glyphs: the words beside the icon say what it means. The
                  style also keeps a card description's Caption style off them.
-                 Used for Connected's mark, error lines (Views/ErrorLine) and
-                 Public now playing's warning. -->
+                 Used for error lines (Views/ErrorLine) and Public now
+                 playing's warning. -->
             <Style x:Key="SeverityGlyph" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
                 <Setter Property="FontSize" Value="{StaticResource InfoBarIconFontSize}" />

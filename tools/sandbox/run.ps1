@@ -46,13 +46,13 @@ $running = (wsb list) | Where-Object { $_ -match '^[0-9a-f-]{36}$' }
 if ($running) { throw "A sandbox is already running ($running). Close it first: Windows Sandbox runs one at a time." }
 
 $sha = (git -C $repo rev-parse --short HEAD).Trim()
-$date = (git -C $repo log -1 --format=%cd --date=format:%Y.%m.%d HEAD).Trim()
 $dirty = if (git -C $repo status --porcelain) { "-dirty" } else { "" }
 if (-not $NoBuild) {
-    Note "publishing $date ($sha$dirty)"
+    $prefix = & (Join-Path $repo "tools\version-prefix.ps1")
+    Note "publishing $prefix ($sha$dirty)"
     $said = dotnet publish (Join-Path $repo "src\Issun\Issun.csproj") -c Release -r win-x64 --self-contained `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-        -p:VersionPrefix=$date -p:IssunCommit="$sha$dirty" -o $pub
+        -p:VersionPrefix=$prefix -p:IssunCommit="$sha$dirty" -o $pub
     if ($LASTEXITCODE) { $said | Where-Object { $_ -match "error" } | ForEach-Object { Write-Host $_ }; throw "dotnet publish failed" }
     $said | Select-Object -Last 1
 }

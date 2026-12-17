@@ -8,9 +8,9 @@ name: Build and release Issun
 #
 # No human sets a version. Since Dec 17, 2026, it is the date of the commit
 # being built, with the dev label Directory.Build.props sets, such as
-# 2026.12.17-dev. A day's first release is a new version, and each later one
-# that day is another build of it, told apart by its commit alone. There's no
-# build number, as the owner asked on Dec 17, 2026.
+# 2026.12.17-dev, and a day's later releases add their number after the date,
+# such as 2026.12.17.1-dev (.github/version.sh). There's no build number, as
+# the owner asked on Dec 17, 2026.
 
 on:
   push:
@@ -43,6 +43,17 @@ defaults:
     # version logic reads the same in both repos.
     shell: bash
 
+# One run on main at a time, in push order, as Ammy's, Albums' and Nuzzle's
+# publish-source.yml. Each release pushes the site's site.json, and since
+# Dec 17, 2026, a build numbers a day's later releases from the tags the
+# releases before it made (.github/version.sh), so a build waits until the run
+# before it has released. A run waiting behind another is replaced by a newer
+# one, which has its commits. A run on another branch releases nothing, so it
+# has a group of its own and waits for nothing.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   build:
     # WinUI 3 and the tests both need Windows. The autostart tests write a
@@ -52,6 +63,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
       sha: ${{ steps.ver.outputs.sha }}
+      tag: ${{ steps.ver.outputs.tag }}
       name: ${{ steps.ver.outputs.name }}
 
     steps:
@@ -72,7 +84,7 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          # The date, the version and the short SHA, the same way in both jobs.
+          # The version, its prefix, the short SHA and the release's tag, the same way in both jobs.
           source .github/version.sh src/Issun/Issun.csproj
 
           # The .exe takes its name from <AssemblyName>, so a rename changes
@@ -105,7 +117,8 @@ jobs:
       # WPF build's .exe was 86 MB; the WinUI one is about 103 (the whole
       # Windows App SDK, for the toolkit's SettingsCard).
       #
-      # VersionPrefix is the commit's date. IssunCommit feeds
+      # VersionPrefix is the commit's date, with a day's later release's
+      # number after it (.github/version.sh). IssunCommit feeds
       # Directory.Build.props, which stamps it into assembly metadata for
       # IssunInfo to read back. It's a global property, so it reaches
       # Issun.Core through the project reference, and Issun.Core is where
@@ -122,7 +135,7 @@ jobs:
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
             -p:EnableCompressionInSingleFile=true \
-            -p:VersionPrefix=${{ steps.ver.outputs.date }} \
+            -p:VersionPrefix=${{ steps.ver.outputs.prefix }} \
             -p:IssunCommit=${{ steps.ver.outputs.sha }} \
             -o publish
           mv "publish/${{ steps.ver.outputs.app }}.exe" "${{ steps.ver.outputs.name }}.exe"
@@ -188,7 +201,7 @@ jobs:
           set -euo pipefail
           for RID in osx-arm64 osx-x64; do
             dotnet publish src/Issun.Receiver/Issun.Receiver.csproj -c Release -r "$RID" \
-              -p:VersionPrefix=${{ steps.ver.outputs.date }} \
+              -p:VersionPrefix=${{ steps.ver.outputs.prefix }} \
               -p:IssunCommit=${{ steps.ver.outputs.sha }} \
               -o "receiver/$RID"
           done
@@ -272,7 +285,7 @@ jobs:
           xcodebuild build-for-testing -project src/Issun.Mac/Issun.xcodeproj -scheme Issun \
             -configuration Release -destination "platform=macOS" -derivedDataPath lab/dd \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-            MARKETING_VERSION=${{ steps.ver.outputs.version }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.date }} \
+            MARKETING_VERSION=${{ steps.ver.outputs.version }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.prefix }} \
             CODE_SIGN_IDENTITY="-" > out/build.log 2>&1 || { grep -E "error|warning: |BUILD" out/build.log | head -80; exit 1; }
           grep -E "warning: " out/build.log | sort -u | head -40 || true
           tail -3 out/build.log
@@ -327,16 +340,11 @@ jobs:
     needs: [build, mac]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    # One release at a time, in push order, as Ammy's, Albums' and Nuzzle's
-    # publish-source.yml, because each pushes the site's site.json. A release
-    # waiting behind another is replaced by a newer one, which has its commits.
-    concurrency:
-      group: release
-      cancel-in-progress: false
     env:
-      # GitHub Releases need a tag; nothing reads it back. The short SHA makes
-      # each unique, because two releases of one day share a version.
-      TAG: v${{ needs.build.outputs.version }}-${{ needs.build.outputs.sha }}
+      # GitHub Releases need a tag, which the build job works out
+      # (.github/version.sh). .github/day-number.sh reads the tags back to
+      # number a day's releases.
+      TAG: ${{ needs.build.outputs.tag }}
       # The files the release attaches, which the notes and the site name too.
       # Without the Mac job's output, ZIP is ".zip", which no file matches.
       EXE: ${{ needs.build.outputs.name }}.exe
@@ -400,8 +408,8 @@ jobs:
           if [ -f "$ZIP" ]; then mv "$ZIP" release/; fi
           ls -l release
 
-      # The tag exists purely so GitHub has somewhere to attach the files;
-      # nothing reads it back. target_commitish pins it to the commit that was
+      # GitHub attaches the files to the tag, and .github/day-number.sh reads
+      # the tags back. target_commitish pins it to the commit that was
       # built, because without it, GitHub creates the tag at main's current tip,
       # which a push during this run will already have moved past.
       #

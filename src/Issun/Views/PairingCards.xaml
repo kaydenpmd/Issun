@@ -16,13 +16,13 @@
     <StackPanel>
 
         <!-- Whether a source is connected (the owner, Nov 12, 2026): Windows
-             11's ProgressRing and "Waiting..." until one checks in, then the
-             InfoBar's success mark (App.xaml's SeverityGlyph says how it's
-             drawn) and "Connected". Laid out as PowerToys lays out its
-             requirement rows (Command Not Found, 0.102.3101; design library
-             microsoft/fluent-command-buttons): the thing's name as the card's
-             header, and at its right the words in Body and the secondary text
-             color, then the glyph, 8 apart. It was Caption text alone in an
+             11's ProgressRing and "Waiting..." until one checks in, then
+             "Connected", with no mark since Dec 17, 2026 (the owner: "remove
+             the checkmark from the "status" card"). Laid out as PowerToys lays
+             out its requirement rows (Command Not Found, 0.102.3101; design
+             library microsoft/fluent-command-buttons): the thing's name as the
+             card's header, and at its right the words in Body and the
+             secondary text color. It was Caption text alone in an
              untitled card (the look audit's M5, Nov 27, 2026). First, and
              called Status, since Dec 16, 2026 (the owner: "move the "source"
              card to the top of the section, and rename said card to
@@ -36,17 +36,9 @@
                     <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
                                   MinWidth="16" MinHeight="16" VerticalAlignment="Center" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
-                    <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <Grid VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarIconBackgroundGlyph}"
-                                   Foreground="{ThemeResource InfoBarSuccessSeverityIconBackground}" />
-                        <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarSuccessIconGlyph}"
-                                   Foreground="{ThemeResource InfoBarSuccessSeverityIconForeground}" />
-                    </Grid>
-                </StackPanel>
+                <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                           Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}" />
             </Grid>
         </tk:SettingsCard>
 

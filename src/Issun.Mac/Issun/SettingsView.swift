@@ -260,14 +260,11 @@ struct SourceRows: View {
         // card to the top of the section, and rename said card to "status."").
         LabeledContent("Status:") {
             // Until a source checks in, Windows shows a progress ring and the
-            // owner's "Waiting...", then its success mark and "Connected" (Nov 12, 2026).
+            // owner's "Waiting...", then "Connected" (Nov 12, 2026), with no
+            // mark since Dec 17, 2026 (the owner: "remove the checkmark from
+            // the "status" card").
             if let s = receiver.snapshot, s.lastCheckinAt > 0, !s.phoneSilent {
-                Label {
-                    Text("Connected")
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                }
+                Text("Connected")
             } else {
                 HStack {
                     ProgressView().controlSize(.small)

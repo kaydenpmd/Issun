@@ -1,5 +1,6 @@
 # Builds main's HEAD exactly as CI does (same publish command, VersionPrefix =
-# the commit's date, IssunCommit = its short SHA) and swaps it in for the owner's installed Issun,
+# the commit's date with a day's later release's number after it, from
+# tools/version-prefix.ps1, IssunCommit = its short SHA) and swaps it in for the owner's installed Issun,
 # keeping the old build beside it as Issun.exe.<old commit>.bak, or Issun.exe.b<old build>.bak
 # for a build from before Dec 17, 2026, which had a build number. This is how builds
 # 109 to 127 were installed on Nov 12 to 13, 2026, without a release (CLAUDE.md,
@@ -14,13 +15,13 @@
 # settings.json while Issun is stopped (used once, Nov 13, 2026).
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..'))
-$sha = git rev-parse --short HEAD; $date = git log -1 --format=%cd --date=format:%Y.%m.%d HEAD
+$sha = git rev-parse --short HEAD; $prefix = & (Join-Path $PSScriptRoot 'version-prefix.ps1')
 $o = Join-Path $env:TEMP "issun-publish-$sha"
-"$date ($sha)"
+"$prefix ($sha)"
 $t = dotnet test Issun.sln -v q --nologo 2>&1 | Select-String -Pattern 'Passed!|Failed!'
 "$t"
 if ("$t" -notmatch 'Passed!') { throw 'tests did not pass' }
-dotnet publish src/Issun/Issun.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:VersionPrefix=$date -p:IssunCommit=$sha -o $o -v q --nologo | Out-Null
+dotnet publish src/Issun/Issun.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:VersionPrefix=$prefix -p:IssunCommit=$sha -o $o -v q --nologo | Out-Null
 $new = "$o\Issun.exe"; $want = (Get-FileHash $new).Hash; "sha256 $want"
 $dir = "$env:LOCALAPPDATA\Programs\Issun"; $exe = "$dir\Issun.exe"
 # What /version has in parentheses: the running build's commit, or its build number before Dec 17, 2026.

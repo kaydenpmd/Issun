@@ -1,29 +1,31 @@
-using System.IO;
 using System.Text.Json;
-using Issun.Core;
 
-namespace Issun.Demo;
+namespace Issun.Core.Demo;
 
 /// <summary>
-/// Real songs for the demo, from a list kept only on this PC:
-/// %LOCALAPPDATA%\Issun demo songs\songs.json, with each song's cover as a
-/// JPEG in covers\ beside it. The list is picked from the owner's own
-/// listening, and this repository is public, so it is kept outside it (the
-/// owner's choice, Nov 12, 2026: "On this PC only"). Without the folder, as on
-/// any other PC, in the sandbox and in CI, the demo keeps its made-up songs.
+/// A song list for the demo: songs.json, with each song's cover as a JPEG in
+/// covers\ beside it. A song with the catalog ID of one of the demo's own
+/// songs (DemoHost) gives it its cover, which this public repository doesn't
+/// keep. The Windows sandbox fetches such a list from Apple's catalog as it
+/// starts (tools/demo_songs.py) and names it in ISSUN_DEMO_SONGS. The Mac's
+/// tests run without a list, because the Mac app shows only a song's title and
+/// artist. On the owner's PC the list is %LOCALAPPDATA%\Issun demo songs,
+/// picked from the owner's own listening and kept outside this repository (the
+/// owner's choice, Nov 12, 2026: "On this PC only"), and its other songs take
+/// some of the demo's places. Without a list, the demo's songs show the
+/// placeholder.
 ///
 /// songs.json is an array of { "title", "artist", "album", "duration"
 /// (seconds), "storeId", "explicit", "cover" (a file name under covers\) }.
-/// Covers become data URLs, like the made-up ones, so nothing is fetched.
+/// Covers become data URLs, so the demo itself fetches nothing.
 /// </summary>
 internal static class DemoSongs
 {
     public sealed record Song(string Title, string Artist, string Album, double Duration, string? StoreId, bool Explicit, string? Cover);
 
     /// <summary>
-    /// The list's folder. ISSUN_DEMO_SONGS names another, for a render of
-    /// chosen songs (a one-song list shows that song every time), without
-    /// touching the owner's list.
+    /// The list's folder. ISSUN_DEMO_SONGS names another, such as the list
+    /// tools/demo_songs.py fetches, without touching the owner's list.
     /// </summary>
     public static string Folder =>
         Environment.GetEnvironmentVariable("ISSUN_DEMO_SONGS") is { Length: > 0 } folder ? folder :
@@ -51,12 +53,12 @@ internal static class DemoSongs
                     isExplicit, Cover(Text(e, "cover"))));
             }
             Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(songs));
-            Log.Write($"[demo] {songs.Count} songs from the list on this PC ({Folder})");
+            Log.Write($"[demo] {songs.Count} songs from the list in {Folder}");
             return songs;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            Log.Write($"[demo] couldn't read the song list in {Folder}, so the demo keeps its made-up songs: {ex.Message}");
+            Log.Write($"[demo] couldn't read the song list in {Folder}, so the demo's songs have no covers: {ex.Message}");
             return [];
         }
     }

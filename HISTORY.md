@@ -773,3 +773,92 @@ The WinUI plugin's analyzer isn't installed in Issun. Its checks didn't run on t
 **The release.** Build 227 is 0c43501, and CI run 49932785420 released it as v0.1.0-b227, with `Issun-0.1.0-b227-0c43501.exe`. Build 225 stays installed on the owner's PC until the owner says yes to an update.
 
 **The Mac app.** The Mac app on the `mac-app` branch takes the same changes, laid out as a Mac app lays them out. It stays off `main` until the owner says to merge it.
+
+## Dec 16, 2026: Issun for the Mac, on branch `mac-app`
+
+The owner asked for a mockup first, "go head and show me an issun macos version mockup pls", and then for the app, "proceed with building and distribute with method 1". The app is on the branch `mac-app`, which has main's commits through build 227's notes and isn't merged back, because a merge into `main` releases it. The mockup is on the orphan branches `mac-mockup-lab` (e25fd52) and `mac-mockup-before`, and on the design canvas "Issun for Mac mockup" (claude.ai/artifact/GzbKGG9Yvf6ZkXSnUoaJvt).
+
+**The owner's choices.** The layout stayed as the mockup had it: "i'll just go with the layout you made since i don't really know macos app etiquette". The mockup shows a real song, after "USE REAL SONGS PLEASE". The QR code has hard edges and is white on black in dark mode. Method 1 is a free download from the GitHub Release, ad hoc signed and not notarized, which macOS opens the first time after Open Anyway in Privacy & Security.
+
+**How it's built.** Issun.Core builds as net9.0 for the Mac as well as net9.0-windows (c02e5ce). Files named `.Windows.cs` and `.Mac.cs` have each platform's code, and `#if WINDOWS` covers the smaller differences. settings.json is read and written by JSON code generated at build time, as Native AOT needs. .NET 9's generator built the settings record in one object initializer, so a setting missing from the file came back as 0 or false, and the store now adds each missing setting's default before reading. The receiver, `issun-receiver`, talks to the app in JSON lines over standard input and output (7dd191c), and the demo host moved into Issun.Core so both apps show the same made-up data.
+
+**The Mac builds in CI**, each started with `gh workflow run` on the branch:
+
+- Run 49910246408 (7dd191c) failed. The log writer's tests split lines on CRLF, and on the Mac the writer ends lines with LF. 4a93c7c splits on the system's line ending, and also sends the snapshot when the clock alone changes it, as Windows' window reads it every second.
+- Run 49911673809 (4a93c7c) passed.
+- Run 49915651048 (72ee268) failed. In build 230, setup didn't open on the first run, and closing the settings window quit Issun. 79d5a06 makes setup an AppKit window that Issun opens itself, and Issun keeps running with every window closed.
+- Run 49919707684 (79d5a06) passed.
+- The half-close test, which timed out in CI on Windows on Nov 16, 2026, timed out on the Mac too. Since f786c22 its wait lists the server's `[http]` lines when it times out.
+
+**Problems only while they last.** The owner's message about the Windows window ended "these instructions are all with the windows app in mind. adapt as needed for the macos app". On the Mac (2fce8b5 and a2b7b36), Settings has no Status pane. General starts with a row for each problem, and the menu bar's menu lists each under what's playing. Source starts with Status, and a Port row under Key can't be edited. The receiver sends `portUnavailable` and the settings file's path, and the receiver's row then ends with how to use another port, as Windows' InfoBar does. Run 49933935599 (a2b7b36, build 238) passed, and its pictures showed General's Tailscale row with Turn On Funnel and Check Again, and Source with Status first and Port 8787 under Key.
+
+**Reviews.** Commit a2b7b36 has SwiftUI Pro's fixes: a type for the Settings window's panes, `URL(filePath:)` for Open Log, a log line when no app opens the log, and one Core Image context for every QR code, with `PairingCode` on the main actor. Swift Concurrency Pro found nothing. `/simplify`'s four angles found these, and 09f6417 fixes them:
+
+- General and the menu read one list of problems, which puts the app's own reason in place of the receiver's while the receiver isn't running. After the receiver stops, the menu now has "Receiver: Not Listening on Port 8787", where it had no line.
+- The menu's lines come from one function, `MenuText.problems`, which can't be called without a problem.
+- The rule for Funnel reaching Issun is written once, `funnelReachesIssun` and `clean`, as Windows' `FunnelReachesIssun` and `Clean`.
+- The UI tests open the menu and Settings through `openMenu` and `openSettings`.
+- The receiver no longer sends the Discord user name, which nothing shows. Core's `DiscordStatus.User` stays, because `DiscordIpcClient` fills it.
+- `portUnavailable` and `settingsFile` aren't optional, because the app's bundle has the receiver built from the same commit, which always writes both.
+- The settings command lost its own catch, because the command loop's catch logs and answers the same way.
+- A save keeps the port Issun started with, in `IssunHost` and in the demo host, and `Validate` no longer checks the port. The settings file's loader already replaces a port out of range. Build 227's `/simplify` left the port check and the user name (its entry above), and with the port kept by the host, the check can't fail.
+- The parser tests no longer send a port.
+- `TailscaleControls` takes only Tailscale's state and the port, and a check-in that changes neither doesn't redraw it.
+
+These were left, with the reason:
+
+- Moving the problem rules into Issun.Core, because it would change released Windows code, and the reuse review judged facts in the Core with words per platform the right split. `StatusText.swift` and `StatusText.cs` are kept in step by hand.
+- Nesting `SettingsPane` inside `SettingsView`, because SwiftUI Pro asks for one type per file.
+- Running the problem test at the end of the setup test. It would save one launch of Issun in each appearance, a few seconds on a free runner. A failure in setup would then hide the problem checks.
+- General's body still reads the snapshot while the Tailscale row shows, so it runs again with each snapshot the receiver sends, because a view type of its own for the row would cost more code than it saves.
+
+`Problems` stays Equatable. The efficiency review said an `@Observable` class doesn't send a change notice when an Equatable property is set to an equal value. Swift's source agrees: the `ObservableMacro.swift` of Swift's release/6.2 branch generates `shouldNotifyObservers` with an Equatable overload, and release/6.1's has no such function. Nil Coalescing's post "Equatable properties in Observable classes" (July 13, 2026) describes the behavior without a version.
+
+**Checks.** On Windows, `dotnet build Issun.sln` had no warnings or errors, and `dotnet test` passed 1,236 of 1,236. Run 49936727665 (09f6417, build 239) built the Mac app and passed its UI tests in dark and light.
+
+## Dec 16, 2026: the demo's songs are real
+
+The owner, after the demo's made-up songs turned up in pictures and test runs again: "you keep using that damn paper lanterns and brush gods during your tests i am begging you to use the real songs we've established".
+
+Until then the demo played "i" by Kendrick Lamar and invented releases with covers drawn in code (`DemoCovers`): "Paper Lanterns" by Kiri & the Brushstrokes, "Brush Gods" by The Celestial Envoys, "Konohana" by Sakuya, and a long made-up title with no cover. A song list put real songs in three of the places, on the owner's PC only. The sandbox's `-Songs` and the Mac job's one fetched song filled the first place alone, so every other phase still showed invented songs.
+
+Now all five are real: the songs the owner offered for the pictures that day, and "i".
+
+| Place | Song | Catalog ID | For |
+|---|---|---|---|
+| 0 | "Some Years" by GABUISLOST | 6785932399 | Windows' pictures, at `--demo-phase 0` |
+| 1 | "i" by Kendrick Lamar | 1444846349 | A one-character title |
+| 2 | "Don't Chart" by Cardi B | 6812477308 | An explicit song |
+| 3 | "𒅐𒅨𒆙𒈙𒎑𒑧" by Hylen, Hatsune Miku & Aoide | none | The placeholder, with no cover |
+| 4 | "Ubiquitous" by r-906, Mirin Sheeno, Hatsune Miku & Aoide | 6844090503 | The Mac's pictures, at `--demo-phase 6` |
+
+The repository doesn't keep covers. `tools/demo_songs.py` fetches the four songs that have a catalog ID, with their covers, from Apple's iTunes Lookup into a song list, and a song in the list gives the demo's song with the same catalog ID its cover. The sandbox runs it for its shots and listing steps, unless `-Songs` names another list. The Mac app draws no cover, so the Mac job no longer fetches a song. The owner's list still puts its own songs in places 0, 2 and 4.
+
+The long made-up title was the only song that showed the title's two-line clamp. No song the owner offered is that long, so the demo no longer shows the clamp.
+
+/simplify's four reviews brought these changes:
+- The Mac test chooses "Ubiquitous" with `--demo-phase 6`. The first version swapped the songs under `#if !WINDOWS` in the demo both apps share.
+- One local function finds and removes a song from the list, for the covers and for the owner's songs.
+- `DemoTrack` takes `Explicit` and `Cover` last, with defaults.
+- The Mac job no longer fetches the list, which only made each snapshot line about 190 KB longer.
+
+These suggestions were left as they are:
+- Reading the catalog IDs out of `DemoHost.cs` in the script would tie the script to the C# file's layout. Both files say instead that a song changed in one changes in the other.
+- Fetching the four songs at once would save about a second a run.
+- Encoding only the covers the demo keeps, of the owner's 227 songs, would save 37 to 285 ms when the demo starts, which happens only for pictures.
+
+**Checks.** `dotnet build` of Issun.Core and the Windows app had no warnings or errors, and `dotnet test` passed 1,236 of 1,236. The sandbox run of 20:30 on Dec 16, 2026, before the review's changes, which don't change what Windows shows, fetched 4 of 4 songs. Every render of its shots and listing steps shows "Some Years" by GABUISLOST, with no invented song in their text.
+
+## Dec 17, 2026: versions are dates, the WinUI analyzer, and Issun on the site
+
+The owner answered the Mac app's questions on Dec 17, 2026. "yes to all except 6" said yes to merging `mac-app` into `main`, which releases the Mac app, to a deploy key that lets Issun's releases update apps.kaydenpmd.net, and to installing that release on this PC. Asked whether there's a Mac to try the Mac app on, the owner said "nope", so nobody has opened the Mac app on a Mac, and the release notes' Open Anyway steps are untried. The same message asked for dates as versions: "change all my versioning to yyyy.mm.dd with a dev label on all my apps. no build number, at least not right there in the version number". The global CLAUDE.md has the rule as "Versions are dates".
+
+**The version.** `Directory.Build.props` sets `<VersionPrefix>0.0.0</VersionPrefix>` and `<VersionSuffix>dev</VersionSuffix>`, and CI passes the commit's date in its committer's time zone as `-p:VersionPrefix=`, so a release is `2026.12.17-dev`. `tools/install-local.ps1` and `tools/sandbox/run.ps1` pass the date too. `IssunInfo.Display`, which put the build in parentheses, is now `VersionAndBuild`, for the log and `/version` only. The window's Version row and Settings › Apps show `IssunInfo.Version`. The Mac app's About panel shows the version with an empty build, `orderFrontStandardAboutPanel(options: [.version: ""])`, because the panel otherwise adds "(229)". The file version is `2026.12.17.229`, and the release is named `Issun 2026.12.17-dev`, with the tag `v2026.12.17-dev-b229`. A version with the dev label is a pre-release, as a 0.x version was.
+
+**Telling two builds of one day apart.** Self-install wrote `IssunInfo.Display` to `DisplayVersion` and compared it to see whether the registration was current. It now writes the version there and the build to a value of its own, `IssunBuild`, and compares both. Ammy's pushes carry the build as `app_build` since the same day, and `PhoneDiagnostics.RecordBuild` puts it beside the version, so the uptime log's stamp reads `[issun 2026.12.17-dev (229) / app 2026.12.17-dev (316)]`, and an update between two builds of one day still shows. A push without `app_build`, from an older Ammy, keeps the version it sends, which has the build in it. `dotnet test` passed 1,238 of 1,238.
+
+**The build number out.** Later that day, before any of this was committed, the owner wrote "take the build number OUT", so Issun has none now, not even beside the version. The short commit takes its place wherever two builds of one day have to be told apart. `IssunInfo.Wire` is `issun 2026.12.17-dev (a1b2c3d)`, self-install keeps `IssunCommit` beside `DisplayVersion`, the tag is `v2026.12.17-dev-a1b2c3d`, and the files are named `Issun-2026.12.17-dev-a1b2c3d.exe` and `-mac.zip`. The file version is the date followed by 0, `2026.12.17.0`, because Windows wants four numbers, and the Mac app's bundle version is the date, `2026.12.17`. A local build is one whose commit is "local", where it was build 0 (`IssunInfo.IsRelease`). Ammy's pushes include `app_commit` in place of `app_build`, and `PhoneDiagnostics.RecordCommit` puts it beside the version in the logs. The uptime stamp reads `[issun 2026.12.17-dev (a1b2c3d) / app 2026.12.17-dev (e4f5a6b)]`, and the window shows the phone's version alone. `version.sh` no longer counts commits, so the checkouts are shallow again. `tools/install-local.ps1` names the backup after the old build's commit, or `b` and its build number for a build from before Dec 17, 2026. `dotnet test` passed 1,238 of 1,238 again.
+
+**The WinUI analyzer.** The WinUI plugin's code review reads the warnings of Microsoft's analyzer package, which Issun didn't have, so its checks hadn't run in the review of Dec 16, 2026. The owner asked "fix?". `src/Issun/Issun.csproj` has Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer 0.8.0 since, with `PrivateAssets` set to all, so the .exe ships none of it. Its first build gave five WUI2010 warnings, for nested x:Bind paths with no FallbackValue: `SettingsSaved.Text`, `LogCopied.Text`, `TailscaleStatus.Text`, `UnattendedStatus.Text` and `NextCommand.IsRunning`. Each has a FallbackValue now, and the build has no warnings. Kayden's PC's `upstreams\upstreams.json` lists the package, and its `check.py` compares the version with NuGet's.
+
+**Issun on apps.kaydenpmd.net.** The owner asked on Dec 16, 2026, for "an issun entry on apps.kaydenpmd.net with screenshots for both windows and macos". `site.config.json` is Issun's listing, with its name, subtitle, description, icon and the system each download needs. After the GitHub Release, the release job checks out kaydenpmd/apps, runs that repository's `scripts/build_site_app.py`, which writes the release's version, What's New and downloads into `public/site.json`, and pushes. What's New is the commit message alone, without the release notes' hashes and instructions. The push uses the `SOURCE_DEPLOY_KEY` secret, the private half of a deploy key named "Issun CI: publish to site.json", made at 07:12 UTC on Dec 17, 2026, which can write to kaydenpmd/apps and nothing else. The private half was made in a temporary folder, put into the secret and deleted, and was never printed.

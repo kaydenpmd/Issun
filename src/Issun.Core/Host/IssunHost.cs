@@ -65,7 +65,11 @@ public sealed class IssunHost : IIssunHost
     private readonly PresenceWorker _worker;
     private readonly RelayServer _server;
     private readonly ITailscale _tailscale;
+#if WINDOWS
+    // The Mac app starts at login through the Mac's login items, which its own
+    // code turns on and off, so its receiver has no part in that.
     private readonly IAutostart _autostart;
+#endif
 
     private CancellationTokenSource? _cts;
     private Task? _workerTask;
@@ -99,7 +103,9 @@ public sealed class IssunHost : IIssunHost
         _server = new RelayServer(_config, _checkins, _state, _diag, _art, _clock);
 
         _tailscale = new TailscaleCli();
+#if WINDOWS
         _autostart = new Autostart();
+#endif
 
         _worker.Changed += RaiseChanged;
         _server.Changed += RaiseChanged;
@@ -149,16 +155,18 @@ public sealed class IssunHost : IIssunHost
 
         // The equivalent of relay.py's "[init] relay <version>". The first line
         // of every run says which build wrote the lines after it.
-        Log.Write($"[init] issun {IssunInfo.Display} ({IssunInfo.Commit})");
+        Log.Write($"[init] {IssunInfo.Wire}");
         Log.Write($"[init] data in {Paths.DataDir}, settings in {Paths.ConfigDir}");
 
         _uptime.Line("issun started");
 
+#if WINDOWS
         try { _autostart.RepairIfMoved(); }
         catch (Exception ex) { Log.Write($"[autostart] could not check the startup entry: {ex.Message}"); }
 
         // No installer, so the first run adds the Start menu entry one would have.
         new StartMenuShortcut().Ensure();
+#endif
 
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = _cts.Token;
@@ -172,7 +180,9 @@ public sealed class IssunHost : IIssunHost
 
     public async Task UpdateSettingsAsync(Settings updated)
     {
-        updated = Locked(updated);
+        // Only the settings file changes the port (Dec 16, 2026), so a save keeps
+        // the port Issun started with, which the server listens on.
+        updated = Locked(updated) with { Port = _config.Settings.Port };
         var problem = Validate(updated);
         if (problem is not null)
             throw new ArgumentException(problem);
@@ -245,6 +255,7 @@ public sealed class IssunHost : IIssunHost
         return result;
     }
 
+#if WINDOWS
     public bool StartWithWindows
     {
         get
@@ -264,6 +275,7 @@ public sealed class IssunHost : IIssunHost
             RaiseChanged();
         }
     }
+#endif
 
     public string UptimeSummary() => _uptime.Summarize();
 
@@ -395,8 +407,6 @@ public sealed class IssunHost : IIssunHost
 
     private static string? Validate(Settings s)
     {
-        if (s.Port is < 1 or > 65535)
-            return "Port must be between 1 and 65535.";
         if (s.Key.Length == 0)
             return "The key can't be empty. Without one, nothing could authenticate.";
         if (s.StatusLine is not ("name" or "state" or "details"))

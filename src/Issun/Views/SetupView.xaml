@@ -130,7 +130,7 @@
                                      Visibility="{x:Bind v:Bind.Hidden(ViewModel.OfferInstall)}">
                         <tk:SettingsCard.Description>
                             <StackPanel>
-                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text}" />
+                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text, FallbackValue=''}" />
                                 <Border Style="{StaticResource OutputBox}"
                                         Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
                                     <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
@@ -146,7 +146,7 @@
                         </StackPanel>
                     </tk:SettingsCard>
 
-                    <tk:SettingsCard Header="Run unattended" Description="{x:Bind ViewModel.UnattendedStatus.Text}" Style="{StaticResource Row}"
+                    <tk:SettingsCard Header="Run unattended" Description="{x:Bind ViewModel.UnattendedStatus.Text, FallbackValue=''}" Style="{StaticResource Row}"
                                      Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowUnattended)}">
                         <Button Content="Turn on" Command="{x:Bind ViewModel.EnableUnattendedCommand}"
                                 Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferUnattended)}" />
@@ -210,7 +210,7 @@
                 <Grid>
                     <TextBlock Text="{x:Bind ViewModel.NextLabel}"
                                Visibility="{x:Bind v:Bind.Hidden(ViewModel.NextCommand.IsRunning)}" />
-                    <ProgressRing IsActive="{x:Bind ViewModel.NextCommand.IsRunning}" Width="16" Height="16" MinWidth="16" MinHeight="16"
+                    <ProgressRing IsActive="{x:Bind ViewModel.NextCommand.IsRunning, FallbackValue=False}" Width="16" Height="16" MinWidth="16" MinHeight="16"
                                   Foreground="{ThemeResource AccentButtonForegroundDisabled}"
                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.NextCommand.IsRunning)}" />
                 </Grid>

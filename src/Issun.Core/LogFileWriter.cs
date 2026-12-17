@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+#if WINDOWS
 using System.Security.AccessControl;
+#endif
 using System.Text;
 
 namespace Issun.Core;
@@ -123,6 +125,7 @@ internal sealed class LogFileWriter : IDisposable
             // Something else has the file open and won't let it move. Lines go
             // on at the end of it, and the next open tries the move again.
         }
+#if WINDOWS
         // Opened for appending and nothing else, so Windows puts every write at
         // the end of the file whoever else has added to it. Two copies of
         // Issun, such as a download installing itself and the copy it replaces,
@@ -131,6 +134,14 @@ internal sealed class LogFileWriter : IDisposable
         // lost half of 10,000 lines that way in Tuner's test of Nov 29, 2026.
         var stream = info.Create(FileMode.Append, FileSystemRights.AppendData, FileShare.ReadWrite | FileShare.Delete,
             4096, FileOptions.None, null);
+#else
+        // .NET has no append-only open on the Mac: FileMode.Append finds the
+        // end once, and then writes where it last left off. So the Mac's
+        // receiver is the log's one writer, and the app sends its own lines
+        // through the receiver while it runs.
+        var stream = new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete,
+            4096, FileOptions.None);
+#endif
         // AutoFlush: a line is with Windows as soon as it's written, and in one piece.
         return new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true };
     }

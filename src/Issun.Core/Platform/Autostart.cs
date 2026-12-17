@@ -36,7 +36,7 @@ namespace Issun.Core.Platform;
 /// the switch. Ignoring the value altogether would show "Start with Windows"
 /// ticked for an app Windows will not start.
 ///
-/// Local builds (build 0, "dev") never point the entry at themselves, neither
+/// Local builds never point the entry at themselves, neither
 /// by <see cref="Enable"/> nor by <see cref="RepairIfMoved"/>. They run out of
 /// a bin folder, and the entry belongs to the installed copy. The same rule as
 /// the Start menu entry and the self-install. Until Nov 16, 2026, any local run
@@ -77,7 +77,7 @@ public sealed class Autostart : IAutostart
         _approvedKeyPath = approvedKeyPath;
         _valueName = valueName;
         ExePath = exePath ?? Environment.ProcessPath ?? "";
-        _releaseBuild = releaseBuild ?? IssunInfo.Build > 0;
+        _releaseBuild = releaseBuild ?? IssunInfo.IsRelease;
     }
 
     public string ExePath { get; }

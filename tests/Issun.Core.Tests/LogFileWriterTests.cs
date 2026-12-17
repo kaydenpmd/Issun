@@ -17,11 +17,12 @@ public sealed class LogFileWriterTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     // As PowerShell's Get-Content reads it: sharing with the writer, which keeps the file open.
+    // Lines end as the system's do, CRLF on Windows and LF on the Mac.
     private static string[] ReadLines(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
     }
 
     [Fact]
@@ -90,6 +91,9 @@ public sealed class LogFileWriterTests : IDisposable
         Assert.Equal(["first"], ReadLines(_path));
     }
 
+#if WINDOWS
+    // Windows only. The Mac has no append-only open, so its receiver is the
+    // log's one writer (LogFileWriter.Open).
     [Fact]
     public void Two_writers_on_one_file_share_it_line_by_line()
     {
@@ -110,6 +114,7 @@ public sealed class LogFileWriterTests : IDisposable
         Assert.Equal(Enumerable.Range(0, 2000).Select(i => "a " + i.ToString(CultureInfo.InvariantCulture)), lines.Where(l => l[0] == 'a'));
         Assert.Equal(Enumerable.Range(0, 2000).Select(i => "b " + i.ToString(CultureInfo.InvariantCulture)), lines.Where(l => l[0] == 'b'));
     }
+#endif
 
     [Fact]
     public void Lines_that_cannot_be_written_are_counted_in_the_next_line_that_can()

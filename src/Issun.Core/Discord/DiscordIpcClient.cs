@@ -1,10 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Win32.SafeHandles;
 
 namespace Issun.Core.Discord;
 
@@ -21,8 +18,13 @@ namespace Issun.Core.Discord;
 ///
 /// One request at a time: a second caller waits for the first to finish, so
 /// frames from two requests can never interleave on the pipe.
+///
+/// Discord listens on a named pipe on Windows and on a socket file on the Mac.
+/// The frames are the same on both. DiscordIpcClient.Windows.cs and
+/// DiscordIpcClient.Mac.cs find, open and check the connection, and everything
+/// here works on the stream either one opens.
 /// </summary>
-public sealed class DiscordIpcClient : IDiscordClient
+public sealed partial class DiscordIpcClient : IDiscordClient
 {
     public const string DefaultPipePrefix = "discord-ipc-";
 
@@ -44,13 +46,6 @@ public sealed class DiscordIpcClient : IDiscordClient
     // allocate whatever garbage the header claims.
     private const int MaxFrameBytes = 1 << 20;
 
-    // What PeekNamedPipe reports once the other end has gone.
-    private const int ErrorBrokenPipe = 109;
-    private const int ErrorNoData = 232;
-    private const int ErrorPipeNotConnected = 233;
-
-    private static int _enumerationFailureLogged;
-
     private readonly string _pipePrefix;
     private readonly TimeSpan _connectTimeout;
     private readonly TimeSpan _responseTimeout;
@@ -60,12 +55,16 @@ public sealed class DiscordIpcClient : IDiscordClient
     // unblocks instead of holding the pipe open.
     private readonly CancellationTokenSource _lifetime = new();
 
-    private NamedPipeClientStream? _pipe;
+    private Stream? _pipe;
     private string _clientId = "";
     private volatile bool _connected;
     private int _disposed;
 
-    /// <param name="pipePrefix">Pipes \\.\pipe\{prefix}0..9 are tried in order. Tests pass their own prefix, never the real one.</param>
+    /// <param name="pipePrefix">
+    /// Pipes \\.\pipe\{prefix}0..9 on Windows, and sockets {prefix}0..9 in the
+    /// temporary folder on the Mac, are tried in order. A prefix that is a full
+    /// path names the Mac's folder too. Tests pass their own prefix, never the real one.
+    /// </param>
     /// <param name="connectTimeout">Per pipe. Default 1 s, because a pipe that exists but will not accept is not worth waiting on.</param>
     /// <param name="responseTimeout">
     /// Per request, handshake included. Default 10 s, pypresence's
@@ -107,7 +106,7 @@ public sealed class DiscordIpcClient : IDiscordClient
     }
 
     /// <summary>
-    /// Opens the first of \\.\pipe\{prefix}0..9 that accepts, then handshakes.
+    /// Opens the first of the pipes {prefix}0..9 that accepts, then handshakes.
     /// Throws <see cref="DiscordUnavailableException"/> when no pipe accepts or
     /// the one that did never finished the handshake, and
     /// <see cref="DiscordHandshakeException"/> when Discord refuses the client ID.
@@ -253,20 +252,17 @@ public sealed class DiscordIpcClient : IDiscordClient
         }
     }
 
-    private async Task<NamedPipeClientStream> OpenFirstPipeAsync(CancellationToken ct)
+    private async Task<Stream> OpenFirstPipeAsync(CancellationToken ct)
     {
         string? refusal = null;
         foreach (var name in CandidatePipeNames())
         {
-            var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             try
             {
-                await pipe.ConnectAsync((int)_connectTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
-                return pipe;
+                return await OpenPipeAsync(name, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                await pipe.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
             catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
@@ -274,48 +270,11 @@ public sealed class DiscordIpcClient : IDiscordClient
                 // A pipe that exists but will not take a connection, because every
                 // instance is busy, or Discord is still starting. Try the
                 // next, and say which one refused if none work.
-                await pipe.DisposeAsync().ConfigureAwait(false);
                 refusal ??= $"{name} did not accept a connection: {ex.Message}";
             }
         }
 
         throw new DiscordUnavailableException(refusal ?? NotFoundMessage);
-    }
-
-    /// <summary>
-    /// The pipe names worth trying, in order. pypresence listed \\?\pipe\ too
-    /// and only tried names that were there. Asking for a pipe that does not
-    /// exist costs the full connect timeout in .NET, which keeps retrying in case
-    /// the pipe appears. With Discord closed that would be ten seconds a
-    /// retry, so absent names are skipped. If the listing itself fails, every
-    /// name is tried rather than none.
-    /// </summary>
-    private IEnumerable<string> CandidatePipeNames()
-    {
-        HashSet<string>? present = null;
-        try
-        {
-            present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var path in Directory.EnumerateFiles(@"\\.\pipe\"))
-            {
-                var name = Path.GetFileName(path);
-                if (name.StartsWith(_pipePrefix, StringComparison.OrdinalIgnoreCase))
-                    present.Add(name);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            present = null;
-            if (Interlocked.Exchange(ref _enumerationFailureLogged, 1) == 0)
-                Log.Write($"[rpc] couldn't list named pipes ({ex.Message}); trying each Discord pipe in turn");
-        }
-
-        for (var i = 0; i < PipeCount; i++)
-        {
-            var name = _pipePrefix + i.ToString(CultureInfo.InvariantCulture);
-            if (present is null || present.Contains(name))
-                yield return name;
-        }
     }
 
     /// <summary>
@@ -499,31 +458,4 @@ public sealed class DiscordIpcClient : IDiscordClient
         if (pipe is not null)
             await pipe.DisposeAsync().ConfigureAwait(false);
     }
-
-    /// <summary>
-    /// False once Discord's end of the pipe has closed. Only the three errors
-    /// that mean exactly that count; anything else reads as still open, because
-    /// a false "closed" here would reconnect a healthy connection every tick.
-    /// </summary>
-    private static bool PipeIsOpen(PipeStream pipe)
-    {
-        try
-        {
-            var handle = pipe.SafePipeHandle;
-            if (handle.IsClosed || handle.IsInvalid)
-                return false;
-            if (PeekNamedPipe(handle, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
-                return true;
-            return Marshal.GetLastPInvokeError() is not (ErrorBrokenPipe or ErrorNoData or ErrorPipeNotConnected);
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PeekNamedPipe(
-        SafePipeHandle pipe, IntPtr buffer, uint bufferSize, IntPtr bytesRead, IntPtr totalBytesAvailable, IntPtr bytesLeftThisMessage);
 }

@@ -9,6 +9,7 @@ namespace Issun.Core.Tests.State;
 internal sealed class FakeDiagnostics : IPhoneDiagnostics
 {
     public string PhoneVersion { get; set; } = "unknown";
+    public string PhoneVersionAndCommit { get; set; } = "unknown";
     public string? SourceName { get; set; }
     public JsonObject? Latest { get; set; }
     public double LatestAt { get; set; }
@@ -226,7 +227,7 @@ public class UptimeLogTests : IDisposable
     public void Only_a_change_between_two_named_builds_is_an_update()
     {
         var clock = new ManualClock(Base);
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (184)" };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (184)" };
         var log = new UptimeLog(_temp.File("update.log"), diag, clock, Base - 100_000);
         var restarted = Dict("{\"app_uptime_s\": 0, \"push_fails\": 0}");
 
@@ -300,7 +301,7 @@ public class UptimeLogTests : IDisposable
     public void A_silence_after_the_goodbye_says_so_and_the_next_push_ends_it()
     {
         var clock = new ManualClock(Base);
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (80)", SummaryText = "engine=yes want=yes" };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (80)", SummaryText = "engine=yes want=yes" };
         var log = new UptimeLog(_temp.File("stop.log"), diag, clock, Base - 100_000);
 
         using var capture = Log.Capture();
@@ -335,7 +336,7 @@ public class UptimeLogTests : IDisposable
     public void Checkin_lines_match_relay()
     {
         var clock = new ManualClock(Base);
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (80)" };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (80)" };
 
         foreach (var (startedOffset, previousOffset, nowOffset, prevJson, diagJson, expected) in RelayParityData.Checkins)
         {
@@ -362,7 +363,7 @@ public class UptimeLogTests : IDisposable
     {
         var clock = new ManualClock(Base);
         var failing = RelayParityData.Summaries.Single(s => s.Name == "failing");
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (80)", SummaryText = failing.Expected };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (80)", SummaryText = failing.Expected };
         var log = new UptimeLog(_temp.File("silence.log"), diag, clock, Base - 100_000);
 
         foreach (var (lastSeenOffset, nowOffset, expected) in RelayParityData.Silences)
@@ -402,23 +403,23 @@ public class UptimeLogTests : IDisposable
     public void Lines_are_stamped_with_issun_and_the_phone_build_and_end_in_crlf()
     {
         var clock = new ManualClock(Base);
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (80)" };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (80)" };
         var path = Path.Combine(_temp.Path, "nested", "folder", "ammy-uptime.log");
         var log = new UptimeLog(path, diag, clock, Base);
 
         using var capture = Log.Capture();
         log.Line("issun started");
-        diag.PhoneVersion = "1.0 (81)";
+        diag.PhoneVersionAndCommit = "1.0 (81)";
         log.Line("second");
 
         Assert.Equal(new[]
         {
-            $"[uptime] issun started  [issun {IssunInfo.Display} / app 1.0 (80)]",
-            $"[uptime] second  [issun {IssunInfo.Display} / app 1.0 (81)]",
+            $"[uptime] issun started  [{IssunInfo.Wire} / app 1.0 (80)]",
+            $"[uptime] second  [{IssunInfo.Wire} / app 1.0 (81)]",
         }, capture.Lines);
 
-        var expected = $"{Stamp(Base)}  issun started  [issun {IssunInfo.Display} / app 1.0 (80)]\r\n"
-                     + $"{Stamp(Base)}  second  [issun {IssunInfo.Display} / app 1.0 (81)]\r\n";
+        var expected = $"{Stamp(Base)}  issun started  [{IssunInfo.Wire} / app 1.0 (80)]\r\n"
+                     + $"{Stamp(Base)}  second  [{IssunInfo.Wire} / app 1.0 (81)]\r\n";
         Assert.Equal(expected, File.ReadAllText(path));
         // No BOM: relay.py wrote plain UTF-8, and an imported history continues in place.
         Assert.NotEqual(0xEF, File.ReadAllBytes(path)[0]);
@@ -480,7 +481,7 @@ public class UptimeLogTests : IDisposable
     public void Summary_reads_back_what_line_wrote()
     {
         var clock = new ManualClock(Base);
-        var diag = new FakeDiagnostics { PhoneVersion = "1.0 (80)" };
+        var diag = new FakeDiagnostics { PhoneVersionAndCommit = "1.0 (80)" };
         var path = _temp.File("roundtrip.log");
         var log = new UptimeLog(path, diag, clock, Base);
 

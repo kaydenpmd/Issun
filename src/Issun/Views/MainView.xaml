@@ -353,7 +353,7 @@
                             Style="{StaticResource AccentButtonStyle}" MinWidth="88" Margin="0,0,8,0" />
                     <Button Content="Undo changes" Command="{x:Bind ViewModel.RevertSettingsCommand}" Margin="0,0,12,0"
                             Visibility="{x:Bind v:Bind.Visible(ViewModel.SettingsDirty)}" />
-                    <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                    <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text, FallbackValue=''}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                v:Announce.Changes="Polite" />
                 </StackPanel>
                 <v:ErrorLine Text="{x:Bind ViewModel.SettingsErrors}" Margin="0,8,0,0" />
@@ -421,7 +421,7 @@
                              AutomationProperties.Name="Log" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Copy log" Command="{x:Bind ViewModel.CopyLogCommand}" Margin="0,0,8,0" />
-                        <TextBlock Text="{x:Bind ViewModel.LogCopied.Text}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                        <TextBlock Text="{x:Bind ViewModel.LogCopied.Text, FallbackValue=''}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                    v:Announce.Changes="Polite" />
                     </StackPanel>
                 </StackPanel>
@@ -445,7 +445,7 @@
                 <tk:SettingsCard.HeaderIcon>
                     <ImageIcon Source="ms-appx:///Assets/issun.ico" />
                 </tk:SettingsCard.HeaderIcon>
-                <TextBlock Text="{x:Bind core:IssunInfo.Display, Mode=OneTime}" IsTextSelectionEnabled="True"
+                <TextBlock Text="{x:Bind core:IssunInfo.Version, Mode=OneTime}" IsTextSelectionEnabled="True"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </tk:SettingsCard>
         </StackPanel>

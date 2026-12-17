@@ -1,13 +1,12 @@
 using System.Globalization;
-using System.IO;
 using System.Security.Cryptography;
+using Issun.Core.Platform;
+using Issun.Core.State;
 
-using Issun.Core;
-
-namespace Issun.Demo;
+namespace Issun.Core.Demo;
 
 /// <summary>
-/// A pretend host for --demo and --screenshot: made-up tracks (or, on the
+/// A pretend host for --demo and --screenshot: real songs (or, on the
 /// owner's PC, songs from a list kept there; see DemoSongs), a phone that
 /// checks in every five seconds, a Discord connection that drops and comes
 /// back, and a phone that goes quiet once per loop. That covers every state the window
@@ -22,20 +21,29 @@ namespace Issun.Demo;
 /// Changed is raised from a timer thread, as the real host raises it from
 /// Kestrel's and the presence worker's, so the window's marshaling onto the
 /// dispatcher is exercised by the demo too.
+///
+/// The Windows app runs it with --demo, and the Mac app's receiver with
+/// --demo, which is how both apps' screenshots are taken.
 /// </summary>
 public sealed class DemoHost : IIssunHost
 {
     private const double CheckinEvery = 5;
+#if WINDOWS
     private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
+#else
+    private const string DemoDnsName = "issun-mac.example-tailnet.ts.net";
+#endif
     private const string DemoUser = "demo-user";
-    private const string PhoneBuild = "1.0 (80)";
+    // What the demo's phone reports. The window shows the version alone, and the log has the commit beside it.
+    private const string DemoVersion = "2026.12.17-dev";
+    private const string DemoCommit = "8291f46";
 
     private enum Kind { Play, Paused, PhoneQuiet }
 
     private sealed record Phase(Kind Kind, double Length, int Track = -1, bool DiscordDrops = false);
 
-    private sealed record DemoTrack(string Title, string Artist, string Album, double Duration, string? StoreId, string? Cover,
-        bool Explicit = false);
+    private sealed record DemoTrack(string Title, string Artist, string Album, double Duration, string? StoreId,
+        bool Explicit = false, string? Cover = null);
 
     private static readonly Phase[] Script =
     [
@@ -57,7 +65,9 @@ public sealed class DemoHost : IIssunHost
     private bool _disposed;
 
     private Settings _settings;
+#if WINDOWS
     private bool _startWithWindows;
+#endif
     private bool _funnelAsked;
     private TailscaleStatus _tailscale;
     private HostSnapshot _snapshot = new();
@@ -82,49 +92,56 @@ public sealed class DemoHost : IIssunHost
         _settings = new Settings { Key = NewKey() };
         _tailscale = new TailscaleStatus(true, true, DemoDnsName, FunnelOn: false, FunnelTargetsPort: false,
             "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, " +
-            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: false);
+            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: OnWindows ? false : null);
         _tailscale = tailscaleState switch
         {
-            0 => new TailscaleStatus(false, false, null, false, false, Core.Platform.TailscaleCli.NotInstalledDetail),
-            1 => new TailscaleStatus(true, false, null, false, false, Core.Platform.TailscaleCli.DescribeBackendState("NeedsLogin")),
-            3 => _tailscale with { FunnelOn = true, FunnelTargetsPort = true, Detail = null, Unattended = true },
+            0 => new TailscaleStatus(false, false, null, false, false, TailscaleCli.NotInstalledDetail),
+            1 => new TailscaleStatus(true, false, null, false, false, TailscaleCli.DescribeBackendState("NeedsLogin")),
+            3 => _tailscale with { FunnelOn = true, FunnelTargetsPort = true, Detail = null, Unattended = OnWindows ? true : null },
             _ => _tailscale,
         };
 
-        // Invented releases, except the one-character title. "i" by Kendrick
-        // Lamar is the track that exposed Discord's two-character minimum, so
-        // the demo keeps it to show a title that short still lays out.
+        // Real songs: the ones the owner offered for Issun's and Ammy's
+        // pictures on Dec 16, 2026, and "i" by Kendrick Lamar. The one-character
+        // title of "i" exposed Discord's two-character minimum, and the demo
+        // keeps it to show that a title that short still lays out. This
+        // repository is public and doesn't keep covers. A song list gives each
+        // song its cover by its catalog ID (DemoSongs), as the list
+        // tools/demo_songs.py fetches from Apple's catalog does in the Windows
+        // sandbox. That script lists the same catalog IDs, so change a song in
+        // both places. Without a list, the songs show the placeholder.
         _tracks =
         [
-            new("Paper Lanterns", "Kiri & the Brushstrokes", "Celestial Ink", 214, "1440000001",
-                DemoCovers.Create(Color.FromRgb(242, 228, 200), Color.FromRgb(222, 196, 160), Color.FromRgb(196, 48, 44), 1)),
-            new("i", "Kendrick Lamar", "i - Single", 231, "1440000002",
-                DemoCovers.Create(Color.FromRgb(214, 226, 236), Color.FromRgb(160, 180, 200), Color.FromRgb(236, 238, 240), 2)),
+            new("Some Years", "GABUISLOST", "Bite Me", 157, "6785932399"),
+            new("i", "Kendrick Lamar", "i - Single", 232, "1444846349"),
             // Explicit, so the demo shows the "E" after a title.
-            new("Brush Gods", "The Celestial Envoys", "Nippon Suite", 243, "1440000003",
-                DemoCovers.Create(Color.FromRgb(232, 220, 236), Color.FromRgb(120, 92, 140), Color.FromRgb(250, 214, 120), 3),
-                Explicit: true),
-            // No cover and no catalog ID, with a title long enough to wrap. The
-            // placeholder and the two-line clamp both need something to draw.
-            new("A Title Long Enough to Need Two Lines, Because Some Releases Carry Every Remix Credit in It (Extended Mix)",
-                "Several Artists & a Featured Guest", "", 412, null, null),
-            new("Konohana", "Sakuya", "Guardian Saplings", 276, "1440000005",
-                DemoCovers.Create(Color.FromRgb(236, 240, 222), Color.FromRgb(170, 200, 150), Color.FromRgb(236, 150, 170), 5)),
+            new("Don't Chart", "Cardi B", "Grand Theft Auto VI: The Album", 164, "6812477308", Explicit: true),
+            // No catalog ID, so no list gives it a cover and the placeholder has
+            // something to draw. Its cuneiform title takes a fallback font.
+            new("𒅐𒅨𒆙𒈙𒎑𒑧", "Hylen, Hatsune Miku & Aoide", "U (:1.0)", 147, null),
+            new("Ubiquitous", "r-906, Mirin Sheeno, Hatsune Miku & Aoide", "U (:1.0)", 180, "6844090503"),
         ];
 
-        // On the owner's PC, real songs picked at random from a list kept
-        // there (DemoSongs) take the plain songs' places, and the explicit
-        // one's when the list has an explicit song. "i" and the long title
+        // A song in the list with one of these songs' catalog IDs gives that
+        // song its cover. On the owner's PC, songs picked at random from their
+        // own list then take the plain songs' places, and the explicit one's
+        // when the list has an explicit song. "i" and the song with no cover
         // stay, because they are there for their edge cases.
         var own = DemoSongs.LoadShuffled();
-        DemoTrack? Take(Func<DemoSongs.Song, bool> fits)
+        DemoSongs.Song? Pull(Func<DemoSongs.Song, bool> fits)
         {
             var song = own.FirstOrDefault(fits);
-            if (song is null)
-                return null;
-            own.Remove(song);
-            return new DemoTrack(song.Title, song.Artist, song.Album, song.Duration, song.StoreId, song.Cover, song.Explicit);
+            if (song is not null)
+                own.Remove(song);
+            return song;
         }
+        for (var i = 0; i < _tracks.Length; i++)
+        {
+            if (_tracks[i].StoreId is { } id && Pull(s => s.StoreId == id) is { } same)
+                _tracks[i] = _tracks[i] with { Cover = same.Cover };
+        }
+        DemoTrack? Take(Func<DemoSongs.Song, bool> fits) =>
+            Pull(fits) is { } song ? new DemoTrack(song.Title, song.Artist, song.Album, song.Duration, song.StoreId, song.Explicit, song.Cover) : null;
         _tracks[0] = Take(_ => true) ?? _tracks[0];
         _tracks[2] = Take(s => s.Explicit) ?? _tracks[2];
         _tracks[4] = Take(_ => true) ?? _tracks[4];
@@ -140,8 +157,11 @@ public sealed class DemoHost : IIssunHost
     public bool FirstRun => true;
 
     /// <summary>A temp folder, never Issun's real one. The demo must not leave files among the owner's logs.</summary>
-    public string DataFolder => Path.Combine(Path.GetTempPath(), "Issun demo");
+    public static string Folder => Path.Combine(Path.GetTempPath(), "Issun demo");
 
+    public string DataFolder => Folder;
+
+#if WINDOWS
     public bool StartWithWindows
     {
         get { lock (_gate) return _startWithWindows; }
@@ -151,6 +171,10 @@ public sealed class DemoHost : IIssunHost
             Log.Write($"[demo] start with Windows {(value ? "on" : "off")} (nothing registered: this is the demo)");
         }
     }
+#endif
+
+    /// <summary>Run unattended is Windows' alone, so the Mac's demo leaves it unknown, as the Mac's probe does.</summary>
+    private static bool OnWindows => OperatingSystem.IsWindows();
 
     public Task StartAsync(CancellationToken ct = default)
     {
@@ -167,7 +191,8 @@ public sealed class DemoHost : IIssunHost
     public async Task UpdateSettingsAsync(Settings updated)
     {
         await Task.Delay(250);
-        lock (_gate) _settings = updated;
+        // As IssunHost, a save keeps the port.
+        lock (_gate) _settings = updated with { Port = _settings.Port };
         Log.Write("[demo] settings saved (in memory only)");
         Tick();
     }
@@ -206,7 +231,7 @@ public sealed class DemoHost : IIssunHost
     {
         await Task.Delay(4000);
         lock (_gate)
-            _tailscale = new TailscaleStatus(true, false, null, false, false, Core.Platform.TailscaleCli.DescribeBackendState("NeedsLogin"));
+            _tailscale = new TailscaleStatus(true, false, null, false, false, TailscaleCli.DescribeBackendState("NeedsLogin"));
         Log.Write("[demo] Tailscale installed (pretend)");
         Tick();
         return new TailscaleInstallResult(true, false, "");
@@ -413,7 +438,7 @@ public sealed class DemoHost : IIssunHost
             Activity = activity,
             LastCheckinAt = _lastCheckin,
             PhoneSilent = phase.Kind == Kind.PhoneQuiet,
-            PhoneVersion = PhoneBuild,
+            PhoneVersion = DemoVersion,
             SourceName = "Demo Player",
             DiagSummary = Diag(_lastCheckin),
             Discord = discord,
@@ -446,7 +471,7 @@ public sealed class DemoHost : IIssunHost
         "mem=19MB avail=2071MB availmin=2068MB memwarn=0 state=background lpm=no thermal=fair " +
         $"appup={AppUptime(at).ToString(CultureInfo.InvariantCulture)}s devup=31067s pushfail=0/0";
 
-    private static string Uptime(string text) => $"[uptime] {text}  [{IssunInfo.Wire} / app {PhoneBuild}]";
+    private static string Uptime(string text) => $"[uptime] {text}  {UptimeLog.Tags(IssunInfo.WithCommit(DemoVersion, DemoCommit))}";
 
     private static string Hms(double seconds)
     {

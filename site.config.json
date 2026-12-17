@@ -1,0 +1,20 @@
+{
+  "app": {
+    "name": "Issun",
+    "bundleIdentifier": "com.local.issun",
+    "developerName": "kaydenpmd",
+    "subtitle": "Show what's playing on Discord",
+    "localizedDescription": "Issun shows what you're playing on Discord, as Rich Presence. It runs on a Windows PC or a Mac beside the Discord desktop app.",
+    "iconURL": "https://apps.kaydenpmd.net/issun-icon.png?v=1",
+    "tintColor": "#0088FF",
+    "category": "social networking",
+    "platforms": {
+      "Mac": {
+        "requires": "macOS 15.0"
+      },
+      "Windows": {
+        "requires": "Windows 10 version 2004"
+      }
+    }
+  }
+}

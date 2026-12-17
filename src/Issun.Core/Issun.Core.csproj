@@ -2,11 +2,40 @@
 
   <!-- Everything that isn't UI: the HTTP receiver, Discord IPC, artwork,
        diagnostics and configuration. Kept out of the WinUI project so it can be
-       tested without a window. -->
+       tested without a window.
+
+       Two builds since Dec 16, 2026. net9.0-windows is the Windows app's, as
+       before. net9.0 is the Mac app's receiver (src/Issun.Receiver), which
+       compiles everything except the Windows-only files listed below. A file
+       named *.Windows.cs is in the Windows build only, and one named *.Mac.cs
+       in the Mac's only, where the two differ: Discord's named pipe or its
+       socket, the folders, and where Tailscale's command is. Smaller
+       differences are #if WINDOWS. -->
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFrameworks>net9.0-windows;net9.0</TargetFrameworks>
     <RootNamespace>Issun.Core</RootNamespace>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
+    <!-- The Mac's receiver is published with Native AOT, so the analyzers
+         that catch what AOT can't compile run on this build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+    <!-- Windows' registry, Start menu, taskbar and self-install. The Mac app
+         starts at login through the system's own login items, and people
+         install it by dragging it to Applications. -->
+    <Compile Remove="Platform/Autostart.cs" />
+    <Compile Remove="Platform/SelfInstall.cs" />
+    <Compile Remove="Platform/ShellIcons.cs" />
+    <Compile Remove="Platform/StartMenuShortcut.cs" />
+    <Compile Remove="**/*.Windows.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net9.0'">
+    <Compile Remove="**/*.Mac.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Kestrel. Chosen over HttpListener because http.sys matches on the Host

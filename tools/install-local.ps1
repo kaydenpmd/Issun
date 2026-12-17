@@ -1,6 +1,7 @@
-# Builds main's HEAD exactly as CI does (same publish command, IssunBuild =
-# git rev-list --count HEAD) and swaps it in for the owner's installed Issun,
-# keeping the old build beside it as Issun.exe.b<old>.bak. This is how builds
+# Builds main's HEAD exactly as CI does (same publish command, VersionPrefix =
+# the commit's date, IssunCommit = its short SHA) and swaps it in for the owner's installed Issun,
+# keeping the old build beside it as Issun.exe.<old commit>.bak, or Issun.exe.b<old build>.bak
+# for a build from before Dec 17, 2026, which had a build number. This is how builds
 # 109 to 127 were installed on Nov 12 to 13, 2026, without a release (CLAUDE.md,
 # "Updating the installed copy"). Updating stops the live receiver for a few
 # seconds, so get the owner's yes first.
@@ -13,17 +14,19 @@
 # settings.json while Issun is stopped (used once, Nov 13, 2026).
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..'))
-$b = git rev-list --count HEAD; $sha = git rev-parse --short HEAD
-$o = Join-Path $env:TEMP "issun-publish-$b"
-"build $b ($sha)"
+$sha = git rev-parse --short HEAD; $date = git log -1 --format=%cd --date=format:%Y.%m.%d HEAD
+$o = Join-Path $env:TEMP "issun-publish-$sha"
+"$date ($sha)"
 $t = dotnet test Issun.sln -v q --nologo 2>&1 | Select-String -Pattern 'Passed!|Failed!'
 "$t"
 if ("$t" -notmatch 'Passed!') { throw 'tests did not pass' }
-dotnet publish src/Issun/Issun.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:IssunBuild=$b -p:IssunCommit=$sha -o $o -v q --nologo | Out-Null
+dotnet publish src/Issun/Issun.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:VersionPrefix=$date -p:IssunCommit=$sha -o $o -v q --nologo | Out-Null
 $new = "$o\Issun.exe"; $want = (Get-FileHash $new).Hash; "sha256 $want"
 $dir = "$env:LOCALAPPDATA\Programs\Issun"; $exe = "$dir\Issun.exe"
-$oldVer = (Invoke-RestMethod http://127.0.0.1:8787/version -TimeoutSec 3) -replace '.*\((\d+)\).*', '$1'
-$bak = "$dir\Issun.exe.b$oldVer.bak"
+# What /version has in parentheses: the running build's commit, or its build number before Dec 17, 2026.
+$oldId = (Invoke-RestMethod http://127.0.0.1:8787/version -TimeoutSec 3) -replace '.*\(([^)]+)\).*', '$1'
+if ($oldId -match '^\d{1,6}$') { $oldId = "b$oldId" }   # a build number; a short SHA has 7 or more characters, and can be all digits
+$bak = "$dir\Issun.exe.$oldId.bak"
 if (Test-Path $bak) { throw "backup $bak exists" }
 $old = @(Get-Process Issun -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 Rename-Item $exe $bak
@@ -38,5 +41,5 @@ if ($env:ISSUN_CLEAR_PUBLICBASE -eq '1') {
 }
 Start-Process $exe -ArgumentList '--background'
 $v = $null
-while ($sw.Elapsed.TotalSeconds -lt 90 -and $v -notmatch "\($b\)") { [Threading.Thread]::Sleep(500); try { $v = Invoke-RestMethod http://127.0.0.1:8787/version -TimeoutSec 2 } catch {} }
-"down {0:N1} s -> {1}; build $oldVer kept as {2}" -f $sw.Elapsed.TotalSeconds, $v, (Split-Path $bak -Leaf)
+while ($sw.Elapsed.TotalSeconds -lt 90 -and $v -notmatch "\($sha\)") { [Threading.Thread]::Sleep(500); try { $v = Invoke-RestMethod http://127.0.0.1:8787/version -TimeoutSec 2 } catch {} }
+"down {0:N1} s -> {1}; $oldId kept as {2}" -f $sw.Elapsed.TotalSeconds, $v, (Split-Path $bak -Leaf)

@@ -53,6 +53,14 @@
          WinUI itself lacks and Microsoft's settings guidance points to. -->
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- Microsoft's WinUI analyzer, which the WinUI plugin's code review reads:
+         it warns at build time about runtime pitfalls the compiler allows,
+         such as a nested x:Bind path with no FallbackValue. Added Dec 17,
+         2026. It ships nothing in the .exe. -->
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <!-- Win2D, Microsoft's effects library for WinUI: its GaussianBlurEffect
          is how a composition brush blurs, which WinUI's own API doesn't
          expose. Used for the QR code's animated blur (PairingCards), Nov 13,

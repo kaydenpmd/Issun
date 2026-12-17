@@ -6,10 +6,13 @@
 #   pwsh tools/sandbox/run.ps1                 # build, test, close the sandbox
 #   pwsh tools/sandbox/run.ps1 -Keep           # leave the sandbox open after
 #   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, again, tray, update, uninstall
+#   pwsh tools/sandbox/run.ps1 -Steps shots    # pictures of every screen, with the demo's songs
+#   pwsh tools/sandbox/run.ps1 -Steps listing -Screen 1440x900
+#                                              # the listing's pictures: the demo's windows on a 16:10 desktop
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
-# Containers-DisposableClientVM) and its `wsb` command. A build here gets the
-# commit count as its build number, so it installs itself like a release does,
+# Containers-DisposableClientVM) and its `wsb` command. A build here names its
+# commit, so it installs itself like a release does,
 # which is why it must never be opened on this PC outside the sandbox. It
 # would replace the installed Issun. The sandbox has its own network, so
 # Issun there can't touch port 8787 or Discord here.
@@ -19,7 +22,13 @@
 param(
     [string[]]$Steps = @("first", "again", "tray", "update", "uninstall"),
     [switch]$Keep,
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # A song list for the demo in place of the one tools\demo_songs.py
+    # fetches: a folder with songs.json and covers\, as DemoSongs reads one.
+    [string]$Songs,
+    # The sandbox's screen size, such as 1440x900. The sandbox draws its screen
+    # in its window on this PC, so the window is sized to give that much inside.
+    [string]$Screen
 )
 $ErrorActionPreference = "Stop"
 # pwsh -File passes "-Steps first,update" as one string.
@@ -34,19 +43,28 @@ if (-not (Get-Command wsb -ErrorAction SilentlyContinue)) { throw "Windows Sandb
 $running = (wsb list) | Where-Object { $_ -match '^[0-9a-f-]{36}$' }
 if ($running) { throw "A sandbox is already running ($running). Close it first: Windows Sandbox runs one at a time." }
 
-$build = (git -C $repo rev-list --count HEAD).Trim()
 $sha = (git -C $repo rev-parse --short HEAD).Trim()
+$date = (git -C $repo log -1 --format=%cd --date=format:%Y.%m.%d HEAD).Trim()
 $dirty = if (git -C $repo status --porcelain) { "-dirty" } else { "" }
 if (-not $NoBuild) {
-    Note "publishing build $build ($sha$dirty)"
+    Note "publishing $date ($sha$dirty)"
     $said = dotnet publish (Join-Path $repo "src\Issun\Issun.csproj") -c Release -r win-x64 --self-contained `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-        -p:IssunBuild=$build -p:IssunCommit="$sha$dirty" -o $pub
+        -p:VersionPrefix=$date -p:IssunCommit="$sha$dirty" -o $pub
     if ($LASTEXITCODE) { $said | Where-Object { $_ -match "error" } | ForEach-Object { Write-Host $_ }; throw "dotnet publish failed" }
     $said | Select-Object -Last 1
 }
-Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-b$build-$sha$dirty.exe")
+Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-$sha$dirty.exe")
 Copy-Item (Join-Path $PSScriptRoot "test.ps1") $in
+# The steps that start the demo get its songs' covers, fetched from Apple's
+# catalog, unless -Songs names another list.
+if ($Songs) {
+    if (-not (Test-Path (Join-Path $Songs "songs.json"))) { throw "no songs.json in $Songs" }
+    Copy-Item $Songs (Join-Path $in "songs") -Recurse
+    Note "demo songs from $Songs"
+} elseif ($Steps | Where-Object { $_ -in "shots", "listing" }) {
+    Note (python -I (Join-Path $repo "tools\demo_songs.py") (Join-Path $in "songs") | Select-Object -Last 1)
+}
 
 $wsb = Join-Path $work "issun-test.wsb"
 @"
@@ -72,6 +90,38 @@ while ((Get-Date) -lt $deadline) {
 }
 if (-not (Test-Path (Join-Path $out "ready.txt"))) { throw "the sandbox didn't become ready within 10 minutes" }
 Note "sandbox ready ($id)"
+if ($Screen) {
+    $want = $Screen -split "x" | ForEach-Object { [int]$_ }
+    Add-Type -Namespace IssunSandbox -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+public struct RECT { public int Left, Top, Right, Bottom; }
+'@
+    $window = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match "Sandbox" } | Select-Object -First 1
+    if ($window) {
+        # The sandbox's toolbar takes part of the window's inside (33 px on Dec
+        # 16, 2026), so the window grows by what the sandbox's screen lacks.
+        $extraW = 0; $extraH = 0
+        foreach ($try in 1..3) {
+            $outer = New-Object IssunSandbox.Win+RECT; $inner = New-Object IssunSandbox.Win+RECT
+            [IssunSandbox.Win]::GetWindowRect($window.MainWindowHandle, [ref]$outer) | Out-Null
+            [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
+            $edgeW = ($outer.Right - $outer.Left) - $inner.Right; $edgeH = ($outer.Bottom - $outer.Top) - $inner.Bottom
+            # 0x0014 is SWP_NOZORDER | SWP_NOACTIVATE.
+            [IssunSandbox.Win]::SetWindowPos($window.MainWindowHandle, [IntPtr]::Zero, 0, 0, $want[0] + $extraW + $edgeW, $want[1] + $extraH + $edgeH, 0x0014) | Out-Null
+            Start-Sleep 5
+            $sizeFile = Join-Path $out "screen.txt"
+            Remove-Item $sizeFile -ErrorAction SilentlyContinue
+            wsb exec --id $id -r ExistingLogin -c "cmd /c powershell.exe -NoProfile -Command `"Add-Type -AssemblyName System.Windows.Forms; `$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$b.Width.ToString() + 'x' + `$b.Height | Out-File C:\IssunOut\screen.txt -Encoding ascii`"" | Out-Null
+            $got = (Get-Content $sizeFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+            Note "try ${try}: the sandbox's screen is $got for $Screen"
+            if (-not $got -or $got.Trim() -eq $Screen) { break }
+            $have = $got.Trim() -split "x" | ForEach-Object { [int]$_ }
+            $extraW += $want[0] - $have[0]; $extraH += $want[1] - $have[1]
+        }
+    } else { Note "no sandbox window found, so the screen keeps its size" }
+}
 wsb exec --id $id -r ExistingLogin -c "cmd /c copy C:\IssunIn\Issun-*.exe %USERPROFILE%\Downloads\" | Out-Null
 
 foreach ($s in $Steps) {

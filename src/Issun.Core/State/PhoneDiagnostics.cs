@@ -101,8 +101,23 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         get { lock (_gate) return _version; }
     }
 
-    // What the source calls itself (app_name), for the window's "Source: Ammy
-    // 1.0 (97)". Null until a source sends one; older Ammy builds don't.
+    public string PhoneVersionAndCommit
+    {
+        get
+        {
+            lock (_gate)
+                return _version == UnknownVersion ? _version : IssunInfo.WithCommit(_version, _commit);
+        }
+    }
+
+    // The commit beside the version (app_commit), which Ammy sends since Dec
+    // 17, 2026, when its version became the commit's date, so two builds of
+    // one day share the version. Null for a push without one, as from older
+    // Ammy builds, whose app_version holds their build number.
+    private string? _commit;
+
+    // What the source calls itself (app_name). Null until a source sends one;
+    // older Ammy builds don't.
     private string? _name;
 
     public string? SourceName
@@ -117,17 +132,36 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// </summary>
     internal void RecordName(JsonNode? value)
     {
-        if (value is not JsonValue v || v.GetValueKind() != System.Text.Json.JsonValueKind.String)
-            return;
-        string raw;
-        try { raw = v.GetValue<string>(); }
-        catch (InvalidOperationException) { return; }
-        var text = PyText.Clip(raw.Trim(), 32);
-        if (text.Length == 0)
+        if (Text(value, 32) is not { } text)
             return;
         lock (_gate)
             _name = text;
     }
+
+    /// <summary>
+    /// The source's commit from <c>app_commit</c>: a non-empty JSON string,
+    /// clipped to 16 code points, which <see cref="PhoneVersionAndCommit"/>
+    /// puts beside the version for the logs. CheckinProcessor calls it only
+    /// for a push that has a version, so the two always come from one push,
+    /// and a push with a version and no commit, as from Ammy builds before
+    /// Dec 17, 2026, clears it. A change is logged.
+    /// </summary>
+    internal void RecordCommit(JsonNode? value)
+    {
+        var text = Text(value, 16);
+        lock (_gate)
+        {
+            if (text == _commit)
+                return;
+            _commit = text;
+        }
+        if (text is not null)
+            Log.Write($"[init] phone reports commit {text}");
+    }
+
+    /// <summary>A non-empty JSON string, trimmed and clipped to <paramref name="max"/> code points; null for anything else.</summary>
+    private static string? Text(JsonNode? value, int max) =>
+        NowPlayingPush.JsonString(value)?.Trim() is { Length: > 0 } text ? PyText.Clip(text, max) : null;
 
     /// <summary>
     /// A copy of the latest snapshot, so a caller can't mutate the stored one
@@ -157,9 +191,10 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// <summary>
     /// relay.py's <c>record_phone_version()</c>. Anything falsy is ignored;
     /// anything else is rendered with Python's str() and clipped to 32 code
-    /// points, and a change is logged.
+    /// points, and a change is logged. Returns whether the push had a version,
+    /// which CheckinProcessor reads before it records the commit.
     /// </summary>
-    internal void RecordVersion(JsonNode? value)
+    internal bool RecordVersion(JsonNode? value)
     {
         PyValue parsed;
         try
@@ -169,19 +204,20 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
         {
             Log.Write($"[init] unreadable app_version ignored ({ex.Message})");
-            return;
+            return false;
         }
         if (!parsed.Truthy)
-            return;
+            return false;
 
         var text = PyText.Clip(parsed.ToString(), 32);
         lock (_gate)
         {
             if (text == _version)
-                return;
+                return true;
             _version = text;
         }
         Log.Write($"[init] phone reports Ammy {text}");
+        return true;
     }
 
     /// <summary>

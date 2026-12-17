@@ -21,20 +21,8 @@ namespace Issun.Core.Platform;
 /// </summary>
 public sealed class SettingsStore : ISettingsStore
 {
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        // Tolerate the hand edits people make to a JSON file: any capitalization,
-        // a comment, a trailing comma, a port typed in quotes.
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        // The resolver the serializer would pick anyway, named so the loader
-        // can ask which fields Settings has before anything is serialized.
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-    };
+    /// <summary>The options, which the loader also asks which fields Settings has.</summary>
+    private static readonly JsonSerializerOptions Json = SettingsJson.Default.Options;
 
     /// <summary>The same forgiveness for the first pass, which only splits the file into its fields.</summary>
     private static readonly JsonDocumentOptions Document = new()
@@ -125,7 +113,7 @@ public sealed class SettingsStore : ISettingsStore
         }
     }
 
-    internal static string Serialize(Settings settings) => JsonSerializer.Serialize(settings, Json);
+    internal static string Serialize(Settings settings) => JsonSerializer.Serialize(settings, SettingsJson.Default.Settings);
 
     private Settings Load(out bool created)
     {
@@ -217,7 +205,7 @@ public sealed class SettingsStore : ISettingsStore
         Settings loaded;
         try
         {
-            loaded = JsonSerializer.Deserialize<Settings>(ObjectOf(readable), Json) ?? new Settings();
+            loaded = JsonSerializer.Deserialize(ObjectOf(WithDefaults(readable)), SettingsJson.Default.Settings) ?? new Settings();
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
@@ -398,7 +386,7 @@ public sealed class SettingsStore : ISettingsStore
     {
         try
         {
-            JsonSerializer.Deserialize<Settings>(ObjectOf([field]), Json);
+            JsonSerializer.Deserialize(ObjectOf([field]), SettingsJson.Default.Settings);
             return true;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
@@ -425,6 +413,18 @@ public sealed class SettingsStore : ISettingsStore
         value.ValueKind == JsonValueKind.String && Setting(name)?.PropertyType == typeof(string)
             ? $"{Shown(value)}, text that can't be decoded"
             : $"{Shown(value)}, not {Expected(name)}";
+
+    /// <summary>Every setting at its default, as settings.json would store it.</summary>
+    private static readonly JsonElement Defaults = JsonSerializer.SerializeToElement(new Settings(), SettingsJson.Default.Settings);
+
+    /// <summary>
+    /// The fields, after a default for each setting they leave out. Settings'
+    /// properties are init-only, so the generated reader builds the record in
+    /// one object initializer, and a setting missing from the fields would be
+    /// 0, false or null there, not its default.
+    /// </summary>
+    private static IEnumerable<JsonProperty> WithDefaults(List<JsonProperty> fields) =>
+        Defaults.EnumerateObject().Where(d => !fields.Exists(f => SameName(f.Name, d.Name))).Concat(fields);
 
     /// <summary>Fields as a JSON object of their own, in UTF-8.</summary>
     private static byte[] ObjectOf(IEnumerable<JsonProperty> fields)
@@ -465,7 +465,7 @@ public sealed class SettingsStore : ISettingsStore
     /// <summary>A setting's default as the file would store it: 8787, false, "state".</summary>
     private static string DefaultOf(string name) =>
         Setting(name) is { Get: { } get } setting
-            ? JsonSerializer.Serialize(get(new Settings()), setting.PropertyType, Json)
+            ? JsonSerializer.Serialize(get(new Settings()), Json.GetTypeInfo(setting.PropertyType))
             : "its default";
 
     /// <summary>What a JSON value is, in words, never what it says, since it may be the key.</summary>
@@ -509,3 +509,20 @@ public sealed class SettingsStore : ISettingsStore
         }
     }
 }
+
+/// <summary>
+/// settings.json's reader and writer, generated when Issun is built rather
+/// than found by reflection as it runs, so the Mac's receiver, which is
+/// compiled ahead of time, reads the file as Windows does. The options
+/// tolerate the hand edits people make to a JSON file: any capitalization, a
+/// comment, a trailing comma, a port typed in quotes.
+/// </summary>
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true,
+    NumberHandling = JsonNumberHandling.AllowReadingFromString)]
+[JsonSerializable(typeof(Settings))]
+internal sealed partial class SettingsJson : JsonSerializerContext;

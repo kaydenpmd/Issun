@@ -54,8 +54,19 @@ public interface ICheckinProcessor
 
 public interface IPhoneDiagnostics
 {
-    /// <summary>The Ammy build reported by app_version, clipped to 32 characters; "unknown" until one arrives.</summary>
+    /// <summary>
+    /// The source's version from app_version, clipped to 32 characters, as
+    /// the window shows it, such as "2026.12.17-dev"; "unknown" until one
+    /// arrives.
+    /// </summary>
     string PhoneVersion { get; }
+
+    /// <summary>
+    /// <see cref="PhoneVersion"/> with the commit from app_commit in
+    /// parentheses when the push sends one, such as "2026.12.17-dev (e4f5a6b)",
+    /// for the logs, which tell two builds of one day apart.
+    /// </summary>
+    string PhoneVersionAndCommit { get; }
 
     /// <summary>What the source calls itself, from app_name; null until one sends it.</summary>
     string? SourceName { get; }
@@ -397,7 +408,7 @@ public interface IIssunHost : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct = default);
 
-    /// <summary>Saves, then applies.</summary>
+    /// <summary>Saves, then applies. The port stays the one Issun started with, because only the settings file changes it.</summary>
     Task UpdateSettingsAsync(Settings updated);
 
     /// <summary>Replaces the key and returns it. Ammy stops being accepted until its Key field is updated.</summary>
@@ -413,7 +424,9 @@ public interface IIssunHost : IAsyncDisposable
     /// <summary>Installs Tailscale with winget, then re-probes.</summary>
     Task<TailscaleInstallResult> InstallTailscaleAsync();
 
+#if WINDOWS
     bool StartWithWindows { get; set; }
+#endif
 
     string UptimeSummary();
 

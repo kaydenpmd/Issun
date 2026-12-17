@@ -695,6 +695,11 @@ if ($Step -eq "qrrules") {
 if ($Step -eq "shots") {
     Say "##### --screenshot of every screen"
     $dir = Join-Path $out "shots"; New-Item -ItemType Directory -Force $dir | Out-Null
+    # run.ps1 puts the demo's song list here, and every render below inherits it.
+    if (Test-Path "C:\IssunIn\songs\songs.json") {
+        $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"
+        Say "demo songs from C:\IssunIn\songs"
+    }
     $runs = [ordered]@{
         "1-main" = @(); "1b-main-tailscale-not-installed" = @("--demo-tailscale", "0");
         "1c-main-tailscale-not-signed-in" = @("--demo-tailscale", "1"); "1d-main-all-on" = @("--demo-tailscale", "3");
@@ -714,5 +719,58 @@ if ($Step -eq "shots") {
         Expect "$name rendered" $ok
         if (-not $ok) { Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Say "  $_" } }
     }
+}
+if ($Step -eq "listing") {
+    Say "##### pictures for the listing: the demo's windows on the desktop, in Windows' own dark theme"
+    $dir = Join-Path $out "listing"; New-Item -ItemType Directory -Force $dir | Out-Null
+    # The Windows (dark) theme as Settings applies it, its wallpaper included.
+    $theme = "C:\Windows\Resources\Themes\dark.theme"
+    if (Test-Path $theme) {
+        Start-Process $theme
+        Start-Sleep 8
+        Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep 2
+        Say "applied $theme"
+    } else { Say "no $theme, so the desktop keeps its theme" }
+    # The taskbar takes SystemUsesLightTheme only when Explorer restarts (run
+    # 20261216-183017 had a light taskbar under a dark app), and the desktop's
+    # icons go, so the pictures show Issun on the wallpaper.
+    Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" HideIcons 1 -Type DWord
+    Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+    Start-Sleep 6
+    if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 6 }
+    Say "restarted Explorer with the desktop's icons hidden"
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen
+    Say "screen $($screen.Bounds.Width)x$($screen.Bounds.Height), work area $($screen.WorkingArea.Width)x$($screen.WorkingArea.Height)"
+    # run.ps1 puts the demo's song list here, with the songs' covers.
+    if (Test-Path "C:\IssunIn\songs\songs.json") { $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"; Say "demo songs from C:\IssunIn\songs" }
+    $p = Start-Process $download.FullName -ArgumentList @("--demo", "--demo-tailscale", "3") -PassThru
+    # The demo starts as a first run does, with setup, and the main window
+    # opens when setup closes (run 20261216-182704 waited for the main window).
+    $s = FindWindow "Set up Issun" 30
+    Expect "the demo's setup opened" ($null -ne $s)
+    if ($s) {
+        Start-Sleep 3
+        ClickId $s "Skip" | Out-Null; Start-Sleep 3
+        Expect "Skip leads to Connect your relay" (OnPage $s "Connect your relay")
+        # The page's first Show is the QR code's, above the key's.
+        Click $s "Show" | Out-Null; Start-Sleep 2
+        CheckFits $s "demo setup"
+        Dump $s "demo setup"
+        Shot "listing\setup-window" $s
+        Shot "listing\setup-screen" $null
+        $s.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        Start-Sleep 2
+    }
+    $w = FindWindow "Issun" 20
+    Expect "the demo's main window opened" ($null -ne $w)
+    if ($w) {
+        Start-Sleep 5
+        CheckFits $w "demo main"
+        Dump $w "demo main"
+        Shot "listing\main-window" $w
+        Shot "listing\main-screen" $null
+    }
+    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 }
 Say "##### done ($Step)"

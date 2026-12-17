@@ -1,12 +1,17 @@
 <Project>
   <PropertyGroup>
-    <!-- The only version number a human sets. CI supplies IssunBuild (a commit
-         count, so it increases on its own) and IssunCommit (short SHA); local
-         builds report build 0, shown as "dev". Read back by IssunInfo. -->
-    <VersionPrefix>0.1.0</VersionPrefix>
-    <IssunBuild Condition="'$(IssunBuild)' == ''">0</IssunBuild>
+    <!-- The version is the date of the commit being built, with this dev
+         label, such as 2026.12.17-dev, the owner's choice of Dec 17, 2026. CI,
+         tools/install-local.ps1 and tools/sandbox/run.ps1 pass the date as
+         VersionPrefix, and a build without one is 0.0.0-dev. There's no build
+         number, as the owner asked. They also pass IssunCommit, the short SHA,
+         which tells two builds of one day apart, and a build without one is
+         "local". Read back by IssunInfo. Windows wants four numbers in a file
+         version, so the date's is followed by 0. -->
+    <VersionPrefix>0.0.0</VersionPrefix>
+    <VersionSuffix>dev</VersionSuffix>
     <IssunCommit Condition="'$(IssunCommit)' == ''">local</IssunCommit>
-    <FileVersion>$(VersionPrefix).$(IssunBuild)</FileVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <Authors>kaydenpmd</Authors>
@@ -16,7 +21,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="IssunBuild" Value="$(IssunBuild)" />
     <AssemblyMetadata Include="IssunCommit" Value="$(IssunCommit)" />
   </ItemGroup>
 </Project>

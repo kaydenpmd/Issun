@@ -275,10 +275,13 @@ jobs:
             $.NSWorkspace.sharedWorkspace.setDesktopImageURLForScreenOptionsError(url, $.NSScreen.mainScreen, $.NSDictionary.dictionary, null) ? "set" : "not set"' || echo "::warning::The desktop picture wasn't set."
 
       # The runner's screen is 1024 x 768, where no 16:10 picture holds the
-      # 672-point setup window (run 49941603295). This picks a 16:10 mode from
-      # what displayplacer lists: HiDPI up to 1440 x 900, the Mac App Store's
-      # own 2880 x 1800, or else the largest plain one.
-      - name: Make the screen 16:10
+      # 672-point setup window (run 49941603295). Its display offers no 16:10
+      # mode, only 4:3 and 16:9 ones up to 1920 x 1080 and 1600 x 1200 (run
+      # 49943726984), so this picks the largest mode no wider than 16:10, and
+      # the listing's pictures are cut to 16:10 from the top, which keeps the
+      # whole menu bar. A 16:10 mode, and HiDPI up to 1440 x 900, come first
+      # where a display offers them.
+      - name: Make the screen 16:10 or taller
         run: |
           brew install displayplacer > /dev/null 2>&1 || brew install jakehilborn/jakehilborn/displayplacer > /dev/null 2>&1 || true
           command -v displayplacer || { echo "::warning::No displayplacer, so the screen stays as it is."; exit 0; }
@@ -288,17 +291,18 @@ jobs:
           text = open(sys.argv[1]).read()
           screen = re.search(r"Persistent screen id: (\S+)", text)
           modes = re.findall(r"mode (\d+): res:(\d+)x(\d+)[^\n]*?(scaling:on)?\s*(?:<--|\n|$)", text)
-          wide = [(int(n), int(w), bool(s)) for n, w, h, s in modes if int(w) * 10 == int(h) * 16 and 1280 <= int(w) <= 1920]
-          hidpi = [m for m in wide if m[2] and m[1] <= 1440]
-          pick = max(hidpi or [m for m in wide if not m[2]] or [None], key=lambda m: m[1] if m else 0)
+          usable = [(int(n), int(w), int(h), bool(s)) for n, w, h, s in modes if int(w) * 10 <= int(h) * 16 and 1280 <= int(w) <= 1920]
+          exact = [m for m in usable if m[1] * 10 == m[2] * 16]
+          hidpi = [m for m in exact if m[3] and m[1] <= 1440]
+          pick = max(hidpi or exact or usable or [None], key=lambda m: m[1] if m else 0)
           if screen and pick:
               print(f"id:{screen.group(1)} mode:{pick[0]}")
           PY
           )
           echo "chose: ${CHOICE:-none}"
-          [ -n "$CHOICE" ] && displayplacer "$CHOICE" || echo "::warning::No 16:10 mode, so the screen stays as it is."
+          [ -n "$CHOICE" ] && displayplacer "$CHOICE" || echo "::warning::No mode 16:10 or taller, so the screen stays as it is."
           sleep 3
-          system_profiler SPDisplaysDataType | grep -E "Resolution|UI Looks like|Retina" | tee -a out/displays.txt
+          displayplacer list | grep -E "^Resolution|current mode" | tee -a out/displays.txt || true
 
       # The pictures show a real song from Apple's catalog, one the owner
       # offered for the Mac's pictures on Dec 16, 2026, "Ubiquitous" from

@@ -97,15 +97,26 @@ public struct RECT { public int Left, Top, Right, Bottom; }
 '@
     $window = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match "Sandbox" } | Select-Object -First 1
     if ($window) {
-        $outer = New-Object IssunSandbox.Win+RECT; $inner = New-Object IssunSandbox.Win+RECT
-        [IssunSandbox.Win]::GetWindowRect($window.MainWindowHandle, [ref]$outer) | Out-Null
-        [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
-        $edgeW = ($outer.Right - $outer.Left) - $inner.Right; $edgeH = ($outer.Bottom - $outer.Top) - $inner.Bottom
-        # 0x0014 is SWP_NOZORDER | SWP_NOACTIVATE.
-        [IssunSandbox.Win]::SetWindowPos($window.MainWindowHandle, [IntPtr]::Zero, 0, 0, $want[0] + $edgeW, $want[1] + $edgeH, 0x0014) | Out-Null
-        Start-Sleep 5
-        [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
-        Note "sized $($window.ProcessName)'s window for a $Screen screen: inside now $($inner.Right)x$($inner.Bottom)"
+        # The sandbox's toolbar takes part of the window's inside (33 px on Dec
+        # 16, 2026), so the window grows by what the sandbox's screen lacks.
+        $extraW = 0; $extraH = 0
+        foreach ($try in 1..3) {
+            $outer = New-Object IssunSandbox.Win+RECT; $inner = New-Object IssunSandbox.Win+RECT
+            [IssunSandbox.Win]::GetWindowRect($window.MainWindowHandle, [ref]$outer) | Out-Null
+            [IssunSandbox.Win]::GetClientRect($window.MainWindowHandle, [ref]$inner) | Out-Null
+            $edgeW = ($outer.Right - $outer.Left) - $inner.Right; $edgeH = ($outer.Bottom - $outer.Top) - $inner.Bottom
+            # 0x0014 is SWP_NOZORDER | SWP_NOACTIVATE.
+            [IssunSandbox.Win]::SetWindowPos($window.MainWindowHandle, [IntPtr]::Zero, 0, 0, $want[0] + $extraW + $edgeW, $want[1] + $extraH + $edgeH, 0x0014) | Out-Null
+            Start-Sleep 5
+            $sizeFile = Join-Path $out "screen.txt"
+            Remove-Item $sizeFile -ErrorAction SilentlyContinue
+            wsb exec --id $id -r ExistingLogin -c "cmd /c powershell.exe -NoProfile -Command `"Add-Type -AssemblyName System.Windows.Forms; `$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$b.Width.ToString() + 'x' + `$b.Height | Out-File C:\IssunOut\screen.txt -Encoding ascii`"" | Out-Null
+            $got = (Get-Content $sizeFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+            Note "try ${try}: the sandbox's screen is $got for $Screen"
+            if (-not $got -or $got.Trim() -eq $Screen) { break }
+            $have = $got.Trim() -split "x" | ForEach-Object { [int]$_ }
+            $extraW += $want[0] - $have[0]; $extraH += $want[1] - $have[1]
+        }
     } else { Note "no sandbox window found, so the screen keeps its size" }
 }
 wsb exec --id $id -r ExistingLogin -c "cmd /c copy C:\IssunIn\Issun-*.exe %USERPROFILE%\Downloads\" | Out-Null

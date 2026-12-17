@@ -106,7 +106,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         get
         {
             lock (_gate)
-                return _commit is null || _version == UnknownVersion ? _version : $"{_version} ({_commit})";
+                return _version == UnknownVersion ? _version : IssunInfo.WithCommit(_version, _commit);
         }
     }
 
@@ -141,9 +141,10 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// <summary>
     /// The source's commit from <c>app_commit</c>: a non-empty JSON string,
     /// clipped to 16 code points, which <see cref="PhoneVersionAndCommit"/>
-    /// puts beside the version for the logs. A push without one clears it,
-    /// because the commit belongs to the push that names it. A change is
-    /// logged.
+    /// puts beside the version for the logs. CheckinProcessor calls it only
+    /// for a push that has a version, so the two always come from one push,
+    /// and a push with a version and no commit, as from Ammy builds before
+    /// Dec 17, 2026, clears it. A change is logged.
     /// </summary>
     internal void RecordCommit(JsonNode? value)
     {
@@ -190,9 +191,10 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// <summary>
     /// relay.py's <c>record_phone_version()</c>. Anything falsy is ignored;
     /// anything else is rendered with Python's str() and clipped to 32 code
-    /// points, and a change is logged.
+    /// points, and a change is logged. Returns whether the push had a version,
+    /// which CheckinProcessor reads before it records the commit.
     /// </summary>
-    internal void RecordVersion(JsonNode? value)
+    internal bool RecordVersion(JsonNode? value)
     {
         PyValue parsed;
         try
@@ -202,19 +204,20 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
         {
             Log.Write($"[init] unreadable app_version ignored ({ex.Message})");
-            return;
+            return false;
         }
         if (!parsed.Truthy)
-            return;
+            return false;
 
         var text = PyText.Clip(parsed.ToString(), 32);
         lock (_gate)
         {
             if (text == _version)
-                return;
+                return true;
             _version = text;
         }
         Log.Write($"[init] phone reports Ammy {text}");
+        return true;
     }
 
     /// <summary>

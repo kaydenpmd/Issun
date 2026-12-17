@@ -323,6 +323,19 @@ public class CheckinProcessorTests : IDisposable
     }
 
     [Fact]
+    public void A_push_without_a_version_keeps_the_last_builds_commit()
+    {
+        // The version and the commit come from one push, so a push that names
+        // no build reads as the build before it, not as an update.
+        _checkins.Accept(Push(true, BaseMs, 5937, "\"push_fails\": 0", version: "2026.12.17-dev", commit: "a1b2c3d"));
+        _clock.Advance(99);
+        _checkins.Accept(Push(true, BaseMs + 99_000, 0, "\"push_fails\": 0", version: null));
+
+        Assert.Equal("2026.12.17-dev (a1b2c3d)", _diag.PhoneVersionAndCommit);
+        Assert.Contains("app restarted 5937s -> 0s \x2014 it died  [", Assert.Single(GapLines()));
+    }
+
+    [Fact]
     public void A_build_first_named_after_a_gap_is_not_an_update()
     {
         // The push before the gap named no build, so there is none to compare.

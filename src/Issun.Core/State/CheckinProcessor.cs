@@ -41,8 +41,10 @@ public sealed class CheckinProcessor : ICheckinProcessor
             // The build that checked in last, read before this push can replace
             // it, because a different build ending a gap is an update, not a death.
             var previousBuild = _diag.PhoneVersionAndCommit;
-            _diag.RecordVersion(push.Raw["app_version"]);
-            _diag.RecordCommit(push.Raw["app_commit"]);
+            // The version and the commit name one build, so both come from one
+            // push. A push without a version keeps the last build's pair.
+            if (_diag.RecordVersion(push.Raw["app_version"]))
+                _diag.RecordCommit(push.Raw["app_commit"]);
             _diag.RecordName(push.Raw["app_name"]);
             // The raw node rather than push.Diag, because record_phone_diag took whatever
             // json.loads produced, and the log's rendering of it depends on that.

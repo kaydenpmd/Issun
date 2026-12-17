@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using Issun.Core.Platform;
+using Issun.Core.State;
 
 namespace Issun.Core.Demo;
 
@@ -470,7 +471,7 @@ public sealed class DemoHost : IIssunHost
         "mem=19MB avail=2071MB availmin=2068MB memwarn=0 state=background lpm=no thermal=fair " +
         $"appup={AppUptime(at).ToString(CultureInfo.InvariantCulture)}s devup=31067s pushfail=0/0";
 
-    private static string Uptime(string text) => $"[uptime] {text}  [{IssunInfo.Wire} / app {DemoVersion} ({DemoCommit})]";
+    private static string Uptime(string text) => $"[uptime] {text}  {UptimeLog.Tags(IssunInfo.WithCommit(DemoVersion, DemoCommit))}";
 
     private static string Hms(double seconds)
     {

@@ -63,6 +63,13 @@ public sealed class UptimeLog : IUptimeLog
     public string FilePath { get; }
 
     /// <summary>relay.py's <c>_log_line()</c>.</summary>
+    /// <summary>
+    /// The stamp at the end of every uptime line, such as
+    /// "[issun 2026.12.17-dev (a1b2c3d) / app 2026.12.17-dev (e4f5a6b)]".
+    /// DemoHost's lines use it too.
+    /// </summary>
+    internal static string Tags(string app) => $"[{IssunInfo.Wire} / app {app}]";
+
     public void Line(string text)
     {
         var stamp = UnixTime.ToLocal(_clock.Now).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
@@ -71,7 +78,7 @@ public sealed class UptimeLog : IUptimeLog
         // changes far more often than the thing being measured; a stamped line
         // can still be grouped any way you like afterwards, and keeps one
         // continuous history.
-        var tags = $"[{IssunInfo.Wire} / app {_diag.PhoneVersionAndCommit}]";
+        var tags = Tags(_diag.PhoneVersionAndCommit);
         Log.Write($"[uptime] {text}  {tags}");
 
         try

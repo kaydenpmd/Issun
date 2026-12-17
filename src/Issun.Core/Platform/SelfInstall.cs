@@ -89,7 +89,7 @@ public sealed class SelfInstall
     {
         Directory.CreateDirectory(InstallDir);
         var hadPrevious = File.Exists(InstalledExe);
-        var oldVersion = hadPrevious ? DescribeVersion(InstalledExe) : null;
+        var oldVersion = hadPrevious ? DescribeVersion() : null;
         if (hadPrevious)
         {
             if (File.Exists(PreviousExe))
@@ -239,17 +239,19 @@ public sealed class SelfInstall
         }
     }
 
-    private static string DescribeVersion(string exe)
+    // The build Install is about to replace, as its uninstall entry names it:
+    // "2026.12.17-dev (a1b2c3d)", which tells two builds of one day apart, or
+    // "0.1.0 (225)" from a build before Dec 17, 2026, whose DisplayVersion
+    // held its build number. The installed copy rewrites the entry whenever it
+    // starts (EnsureRegistered), so the entry describes that copy.
+    private string DescribeVersion()
     {
         try
         {
-            // The product version is the one people see. A build from before
-            // Dec 17, 2026, kept its build number in the file version's last
-            // part, and a later one has 0 there.
-            var info = FileVersionInfo.GetVersionInfo(exe);
-            if (info.FilePrivatePart > 0)
-                return $"{info.ProductVersion} ({info.FilePrivatePart})";
-            return string.IsNullOrEmpty(info.ProductVersion) ? "an earlier build" : info.ProductVersion;
+            using var key = Registry.CurrentUser.OpenSubKey(_uninstallKeyPath);
+            return key?.GetValue("DisplayVersion") is string { Length: > 0 } version
+                ? IssunInfo.WithCommit(version, key.GetValue(CommitValue) as string)
+                : "an earlier build";
         }
         catch
         {

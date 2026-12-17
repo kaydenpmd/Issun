@@ -34,7 +34,7 @@ public static class IssunInfo
     /// The version and the commit, which tell two builds of one day apart:
     /// "2026.12.17-dev (a1b2c3d)", or "0.0.0-dev (local)".
     /// </summary>
-    public static string VersionAndCommit { get; } = $"{Version} ({Commit})";
+    public static string VersionAndCommit { get; } = WithCommit(Version, Commit);
 
     /// <summary>
     /// Body of GET /version, value of the X-Ammy-Relay header, the first line
@@ -42,6 +42,14 @@ public static class IssunInfo
     /// "issun 2026.12.17-dev (a1b2c3d)".
     /// </summary>
     public static string Wire { get; } = $"issun {VersionAndCommit}";
+
+    /// <summary>
+    /// A version with its commit in parentheses, "2026.12.17-dev (a1b2c3d)",
+    /// or the version alone when there's no commit, as from a phone build of
+    /// before Dec 17, 2026, whose version holds its build number.
+    /// </summary>
+    public static string WithCommit(string version, string? commit) =>
+        commit is null ? version : $"{version} ({commit})";
 
     private static string? Metadata(string key) =>
         Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;

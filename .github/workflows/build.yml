@@ -210,9 +210,8 @@ jobs:
       # The runner's newest Xcode 27 release, never a beta or a release candidate.
       - name: Select Xcode
         run: |
-          bash .github/select-xcode.sh 27
           mkdir -p out
-          { xcodebuild -version; sw_vers; } | tee out/machine.txt
+          { bash .github/select-xcode.sh 27; sw_vers; } | tee out/machine.txt
 
       # The runner's screen is 768 points tall, and the Dock covered the foot
       # of a settings window there (run 49774634306).
@@ -322,10 +321,9 @@ jobs:
           retention-days: 7
 
   release:
-    # main only. A branch's commit count can equal one main has already
-    # released, and the release action would then add these files to that
-    # existing release instead of failing. Windows is required. The Mac app
-    # goes in when its job passed, and a release without it says so.
+    # main only, because a push to main is a release, and a branch builds to
+    # test. Windows is required. The Mac app goes in when its job passed, and
+    # a release without it says so.
     needs: [build, mac]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
@@ -339,6 +337,10 @@ jobs:
       # GitHub Releases need a tag; nothing reads it back. The short SHA makes
       # each unique, because two releases of one day share a version.
       TAG: v${{ needs.build.outputs.version }}-${{ needs.build.outputs.sha }}
+      # The files the release attaches, which the notes and the site name too.
+      # Without the Mac job's output, ZIP is ".zip", which no file matches.
+      EXE: ${{ needs.build.outputs.name }}.exe
+      ZIP: ${{ needs.mac.outputs.name }}.zip
 
     steps:
       - uses: actions/checkout@v7
@@ -362,8 +364,6 @@ jobs:
       - name: Write the release notes
         run: |
           set -euo pipefail
-          EXE="${{ needs.build.outputs.name }}.exe"
-          ZIP="${{ needs.mac.outputs.name }}.zip"
           # $(...) drops trailing newlines, which also removes the blank line
           # that separated the removed trailers from the body.
           MESSAGE=$(git log -1 --format='%B' HEAD | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' || true)
@@ -446,8 +446,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
-          EXE="${{ needs.build.outputs.name }}.exe"
-          ZIP="${{ needs.mac.outputs.name }}.zip"
           DOWNLOADS=()
           if [ -f "$GITHUB_WORKSPACE/release/$ZIP" ]; then
             DOWNLOADS+=(--download "Mac=$BASE/$ZIP=$GITHUB_WORKSPACE/release/$ZIP")

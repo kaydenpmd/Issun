@@ -25,7 +25,7 @@ $new = "$o\Issun.exe"; $want = (Get-FileHash $new).Hash; "sha256 $want"
 $dir = "$env:LOCALAPPDATA\Programs\Issun"; $exe = "$dir\Issun.exe"
 # What /version has in parentheses: the running build's commit, or its build number before Dec 17, 2026.
 $oldId = (Invoke-RestMethod http://127.0.0.1:8787/version -TimeoutSec 3) -replace '.*\(([^)]+)\).*', '$1'
-if ($oldId -match '^\d+$') { $oldId = "b$oldId" }
+if ($oldId -match '^\d{1,6}$') { $oldId = "b$oldId" }   # a build number; a short SHA has 7 or more characters, and can be all digits
 $bak = "$dir\Issun.exe.$oldId.bak"
 if (Test-Path $bak) { throw "backup $bak exists" }
 $old = @(Get-Process Issun -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)

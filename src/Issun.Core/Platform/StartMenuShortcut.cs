@@ -17,7 +17,7 @@ namespace Issun.Core.Platform;
 /// shortcut means somebody removed it, and recreating it on every launch would
 /// undo their choice. Deleting the marker brings the behavior back.
 ///
-/// Local builds (build 0, "dev") leave the Start menu alone. They run out of a
+/// Local builds leave the Start menu alone. They run out of a
 /// bin folder, and repointing the owner's entry at one is exactly the kind of
 /// quiet damage nobody would notice until the build folder was cleaned.
 /// </summary>
@@ -42,7 +42,7 @@ public sealed class StartMenuShortcut
             programsFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Programs), FileName);
         _markerPath = markerPath ?? Path.Combine(Paths.DataDir, "start-menu-added");
         ExePath = exePath ?? Environment.ProcessPath ?? "";
-        _releaseBuild = releaseBuild ?? IssunInfo.Build > 0;
+        _releaseBuild = releaseBuild ?? IssunInfo.IsRelease;
     }
 
     public string ShortcutPath { get; }

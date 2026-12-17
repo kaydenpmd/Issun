@@ -6,3 +6,5 @@
 *.props text eol=crlf
 *.ico binary
 *.png binary
+# Shell scripts, which bash runs in CI, on Windows' runner too, where text=auto would check them out with CRLF.
+*.sh text eol=lf

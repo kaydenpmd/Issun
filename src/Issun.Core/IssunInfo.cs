@@ -3,31 +3,45 @@ using System.Reflection;
 namespace Issun.Core;
 
 /// <summary>
-/// Which build this is. VersionPrefix in Directory.Build.props is the only
-/// number a human sets; CI supplies the build number (a commit count) and the
-/// short SHA. A local build reports build 0, shown as "dev".
+/// Which build this is. The version is the date of the commit CI built, with
+/// the dev label Directory.Build.props sets, and CI supplies the short SHA.
+/// There's no build number, the owner's choice of Dec 17, 2026.
 /// </summary>
 public static class IssunInfo
 {
     private static readonly Assembly Assembly = typeof(IssunInfo).Assembly;
 
+    /// <summary>
+    /// The version people see, in the window and in Settings › Apps, such as
+    /// "2026.12.17-dev". Two builds of one day share it.
+    /// </summary>
     public static string Version { get; } =
         (Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
         .Split('+')[0];
 
-    public static int Build { get; } =
-        int.TryParse(Metadata("IssunBuild"), out var n) ? n : 0;
-
+    /// <summary>The short SHA of the commit built, such as "a1b2c3d", or "local" for a build made outside CI and the tools.</summary>
     public static string Commit { get; } = Metadata("IssunCommit") ?? "local";
 
-    /// <summary>"0.1.0 (12)", or "0.1.0 (dev)", the same shape as Ammy's Version row, "1.0 (80)".</summary>
-    public static string Display => Build > 0 ? $"{Version} ({Build})" : $"{Version} (dev)";
+    /// <summary>
+    /// A build from CI or from tools/install-local.ps1 and tools/sandbox/run.ps1,
+    /// which name its commit. Only these install themselves and point Windows'
+    /// startup entry and the Start menu at themselves, because a local build
+    /// runs out of a bin folder.
+    /// </summary>
+    public static bool IsRelease { get; } = Commit != "local";
 
     /// <summary>
-    /// Body of GET /version, value of the X-Ammy-Relay header, and the version
-    /// half of every uptime-log stamp: "issun 0.1.0 (12)".
+    /// The version and the commit, which tell two builds of one day apart:
+    /// "2026.12.17-dev (a1b2c3d)", or "0.0.0-dev (local)".
     /// </summary>
-    public static string Wire => $"issun {Display}";
+    public static string VersionAndCommit { get; } = $"{Version} ({Commit})";
+
+    /// <summary>
+    /// Body of GET /version, value of the X-Ammy-Relay header, the first line
+    /// of every run and the version half of every uptime-log stamp:
+    /// "issun 2026.12.17-dev (a1b2c3d)".
+    /// </summary>
+    public static string Wire { get; } = $"issun {VersionAndCommit}";
 
     private static string? Metadata(string key) =>
         Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;

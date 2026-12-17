@@ -22,7 +22,7 @@ namespace Issun.Core.Platform;
 /// repoint themselves at whichever copy is running
 /// (<see cref="Autostart.RepairIfMoved"/>, <see cref="StartMenuShortcut.Ensure"/>).
 ///
-/// Local builds (build 0) never install, for the same reason they leave the
+/// Local builds never install, for the same reason they leave the
 /// Start menu alone. A bin folder is not somewhere to point the owner's setup.
 /// </summary>
 public sealed class SelfInstall
@@ -48,7 +48,7 @@ public sealed class SelfInstall
         InstallDir = installDir ?? DefaultInstallDir;
         ExePath = exePath ?? Environment.ProcessPath ?? "";
         _uninstallKeyPath = uninstallKeyPath;
-        _releaseBuild = releaseBuild ?? IssunInfo.Build > 0;
+        _releaseBuild = releaseBuild ?? IssunInfo.IsRelease;
     }
 
     /// <summary>
@@ -121,8 +121,8 @@ public sealed class SelfInstall
         }
 
         Log.Write(hadPrevious
-            ? $"[install] replaced {oldVersion} in {InstallDir} with {IssunInfo.Display}; the old one is kept as {PreviousName}"
-            : $"[install] installed {IssunInfo.Display} to {InstallDir} from {ExePath}");
+            ? $"[install] replaced {oldVersion} in {InstallDir} with {IssunInfo.VersionAndCommit}; the old one is kept as {PreviousName}"
+            : $"[install] installed {IssunInfo.VersionAndCommit} to {InstallDir} from {ExePath}");
         WriteUninstallEntry(InstalledExe);
         RefreshShellIcons();
     }
@@ -153,11 +153,12 @@ public sealed class SelfInstall
             if (!_releaseBuild || !IsInstalledCopy)
                 return;
             using var key = Registry.CurrentUser.OpenSubKey(_uninstallKeyPath);
-            if (key?.GetValue("DisplayVersion") as string == IssunInfo.Display
+            if (key?.GetValue("DisplayVersion") as string == IssunInfo.Version
+                && key.GetValue(CommitValue) as string == IssunInfo.Commit
                 && SamePath(key.GetValue("InstallLocation") as string ?? "", InstallDir))
                 return;
             WriteUninstallEntry(InstalledExe);
-            Log.Write($"[install] registered {IssunInfo.Display} in Settings › Apps");
+            Log.Write($"[install] registered {IssunInfo.VersionAndCommit} in Settings › Apps");
             // A new build at the installed path, put there by Install or by
             // hand: either way its icon may be new.
             RefreshShellIcons();
@@ -169,6 +170,12 @@ public sealed class SelfInstall
     }
 
     /// <summary>
+    /// Not one of Windows' values. Two builds of one day share a version, so
+    /// EnsureRegistered reads the commit beside it to tell them apart.
+    /// </summary>
+    internal const string CommitValue = "IssunCommit";
+
+    /// <summary>
     /// The values Windows' Installed apps list reads. Microsoft documents them
     /// under "Uninstall Registry Key" (learn.microsoft.com, Windows Installer).
     /// No Publisher. That is public text, and the owner's to write.
@@ -178,7 +185,8 @@ public sealed class SelfInstall
         using var key = Registry.CurrentUser.CreateSubKey(_uninstallKeyPath);
         key.SetValue("DisplayName", "Issun");
         key.SetValue("DisplayIcon", exe + ",0");
-        key.SetValue("DisplayVersion", IssunInfo.Display);
+        key.SetValue("DisplayVersion", IssunInfo.Version);
+        key.SetValue(CommitValue, IssunInfo.Commit);
         key.SetValue("InstallLocation", Path.GetDirectoryName(exe) ?? InstallDir);
         key.SetValue("UninstallString", $"\"{exe}\" {UninstallArgument}");
         key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
@@ -235,10 +243,13 @@ public sealed class SelfInstall
     {
         try
         {
+            // The product version is the one people see. A build from before
+            // Dec 17, 2026, kept its build number in the file version's last
+            // part, and a later one has 0 there.
             var info = FileVersionInfo.GetVersionInfo(exe);
-            return info.FilePrivatePart > 0
-                ? $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart} ({info.FilePrivatePart})"
-                : "an earlier build";
+            if (info.FilePrivatePart > 0)
+                return $"{info.ProductVersion} ({info.FilePrivatePart})";
+            return string.IsNullOrEmpty(info.ProductVersion) ? "an earlier build" : info.ProductVersion;
         }
         catch
         {

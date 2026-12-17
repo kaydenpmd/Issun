@@ -44,7 +44,6 @@ public static class ReceiverEvents
     {
         w.WriteString("event", "hello");
         w.WriteString("version", IssunInfo.Version);
-        w.WriteNumber("build", IssunInfo.Build);
         w.WriteString("commit", IssunInfo.Commit);
         w.WriteNumber("process", Environment.ProcessId);
         w.WriteBoolean("firstRun", firstRun);

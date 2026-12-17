@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let info = Bundle.main.infoDictionary
-        receiver.log("[ui] Issun for Mac \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) starting from \(Bundle.main.bundlePath), arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
+        receiver.log("[ui] Issun for Mac \(info?["CFBundleShortVersionString"] as? String ?? "?") starting from \(Bundle.main.bundlePath), arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
         // macOS opens a second copy only from another folder, or when told to.
         // One receiver can listen on Issun's port, so the second copy goes.
         let me = ProcessInfo.processInfo.processIdentifier

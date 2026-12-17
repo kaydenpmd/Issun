@@ -73,6 +73,33 @@ public class PhoneDiagnosticsTests
     }
 
     [Fact]
+    public void A_commit_goes_beside_the_version_in_the_logs_until_a_push_has_none()
+    {
+        var diag = new PhoneDiagnostics();
+        using var capture = Log.Capture();
+
+        diag.RecordCommit(Json("\"a1b2c3d\""));
+        Assert.Equal("unknown", diag.PhoneVersionAndCommit);
+
+        diag.RecordVersion(Json("\"2026.12.17-dev\""));
+        diag.RecordCommit(Json("\"e4f5a6b\""));
+        diag.RecordCommit(Json("\"e4f5a6b\""));
+        Assert.Equal("2026.12.17-dev (e4f5a6b)", diag.PhoneVersionAndCommit);
+        // The window shows the version alone.
+        Assert.Equal("2026.12.17-dev", diag.PhoneVersion);
+
+        diag.RecordCommit(Json("317"));
+        Assert.Equal("2026.12.17-dev", diag.PhoneVersionAndCommit);
+
+        Assert.Equal(new[]
+        {
+            "[init] phone reports commit a1b2c3d",
+            "[init] phone reports Ammy 2026.12.17-dev",
+            "[init] phone reports commit e4f5a6b",
+        }, capture.Lines);
+    }
+
+    [Fact]
     public void A_missing_or_non_object_diag_changes_nothing()
     {
         var diag = new PhoneDiagnostics();

@@ -71,7 +71,7 @@ public sealed class UptimeLog : IUptimeLog
         // changes far more often than the thing being measured; a stamped line
         // can still be grouped any way you like afterwards, and keeps one
         // continuous history.
-        var tags = $"[{IssunInfo.Wire} / app {_diag.PhoneVersion}]";
+        var tags = $"[{IssunInfo.Wire} / app {_diag.PhoneVersionAndCommit}]";
         Log.Write($"[uptime] {text}  {tags}");
 
         try
@@ -178,7 +178,7 @@ public sealed class UptimeLog : IUptimeLog
         var wasDown = uptime < gap;
         // Only between two builds the source reported, because one it never named
         // can't be told apart from the build after it.
-        var build = _diag.PhoneVersion;
+        var build = _diag.PhoneVersionAndCommit;
         (string From, string To)? update =
             previousBuild is { } was && was != PhoneDiagnostics.UnknownVersion && was != build
                 ? (was, build)

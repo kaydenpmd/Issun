@@ -11,8 +11,8 @@
 #                                              # the listing's pictures: the demo's windows on a 16:10 desktop
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
-# Containers-DisposableClientVM) and its `wsb` command. A build here gets the
-# commit count as its build number, so it installs itself like a release does,
+# Containers-DisposableClientVM) and its `wsb` command. A build here names its
+# commit, so it installs itself like a release does,
 # which is why it must never be opened on this PC outside the sandbox. It
 # would replace the installed Issun. The sandbox has its own network, so
 # Issun there can't touch port 8787 or Discord here.
@@ -43,18 +43,18 @@ if (-not (Get-Command wsb -ErrorAction SilentlyContinue)) { throw "Windows Sandb
 $running = (wsb list) | Where-Object { $_ -match '^[0-9a-f-]{36}$' }
 if ($running) { throw "A sandbox is already running ($running). Close it first: Windows Sandbox runs one at a time." }
 
-$build = (git -C $repo rev-list --count HEAD).Trim()
 $sha = (git -C $repo rev-parse --short HEAD).Trim()
+$date = (git -C $repo log -1 --format=%cd --date=format:%Y.%m.%d HEAD).Trim()
 $dirty = if (git -C $repo status --porcelain) { "-dirty" } else { "" }
 if (-not $NoBuild) {
-    Note "publishing build $build ($sha$dirty)"
+    Note "publishing $date ($sha$dirty)"
     $said = dotnet publish (Join-Path $repo "src\Issun\Issun.csproj") -c Release -r win-x64 --self-contained `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-        -p:IssunBuild=$build -p:IssunCommit="$sha$dirty" -o $pub
+        -p:VersionPrefix=$date -p:IssunCommit="$sha$dirty" -o $pub
     if ($LASTEXITCODE) { $said | Where-Object { $_ -match "error" } | ForEach-Object { Write-Host $_ }; throw "dotnet publish failed" }
     $said | Select-Object -Last 1
 }
-Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-b$build-$sha$dirty.exe")
+Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-$sha$dirty.exe")
 Copy-Item (Join-Path $PSScriptRoot "test.ps1") $in
 # The steps that start the demo get its songs' covers, fetched from Apple's
 # catalog, unless -Songs names another list.

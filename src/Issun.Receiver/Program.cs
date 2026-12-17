@@ -18,7 +18,7 @@ using Issun.Core.Receiver;
 var demo = args.Contains("--demo");
 var folder = demo ? DemoHost.Folder : Paths.ConfigDir;
 Log.UseFile(demo ? Path.Combine(DemoHost.Folder, "issun.log") : Paths.LogFile);
-Log.Write($"[receiver] {IssunInfo.Wire} ({IssunInfo.Commit}) starting as process {Environment.ProcessId}" +
+Log.Write($"[receiver] {IssunInfo.Wire} starting as process {Environment.ProcessId}" +
     (args.Length > 0 ? $" with {string.Join(' ', args)}" : ""));
 
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>

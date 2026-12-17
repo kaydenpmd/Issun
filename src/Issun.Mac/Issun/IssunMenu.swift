@@ -38,7 +38,9 @@ struct IssunMenu: View {
         Button("About Issun") {
             receiver.log("[ui] menu: About Issun")
             NSApp.activate()
-            NSApp.orderFrontStandardAboutPanel(nil)
+            // An empty build leaves out the "(229)" the panel puts after the
+            // version, which has no build number since Dec 17, 2026.
+            NSApp.orderFrontStandardAboutPanel(options: [.version: ""])
         }
         Button("Quit Issun") {
             receiver.log("[ui] menu: Quit Issun")

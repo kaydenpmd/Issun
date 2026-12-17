@@ -101,8 +101,23 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         get { lock (_gate) return _version; }
     }
 
-    // What the source calls itself (app_name), for the window's "Source: Ammy
-    // 1.0 (97)". Null until a source sends one; older Ammy builds don't.
+    public string PhoneVersionAndCommit
+    {
+        get
+        {
+            lock (_gate)
+                return _commit is null || _version == UnknownVersion ? _version : $"{_version} ({_commit})";
+        }
+    }
+
+    // The commit beside the version (app_commit), which Ammy sends since Dec
+    // 17, 2026, when its version became the commit's date, so two builds of
+    // one day share the version. Null for a push without one, as from older
+    // Ammy builds, whose app_version holds their build number.
+    private string? _commit;
+
+    // What the source calls itself (app_name). Null until a source sends one;
+    // older Ammy builds don't.
     private string? _name;
 
     public string? SourceName
@@ -117,17 +132,35 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// </summary>
     internal void RecordName(JsonNode? value)
     {
-        if (value is not JsonValue v || v.GetValueKind() != System.Text.Json.JsonValueKind.String)
-            return;
-        string raw;
-        try { raw = v.GetValue<string>(); }
-        catch (InvalidOperationException) { return; }
-        var text = PyText.Clip(raw.Trim(), 32);
-        if (text.Length == 0)
+        if (Text(value, 32) is not { } text)
             return;
         lock (_gate)
             _name = text;
     }
+
+    /// <summary>
+    /// The source's commit from <c>app_commit</c>: a non-empty JSON string,
+    /// clipped to 16 code points, which <see cref="PhoneVersionAndCommit"/>
+    /// puts beside the version for the logs. A push without one clears it,
+    /// because the commit belongs to the push that names it. A change is
+    /// logged.
+    /// </summary>
+    internal void RecordCommit(JsonNode? value)
+    {
+        var text = Text(value, 16);
+        lock (_gate)
+        {
+            if (text == _commit)
+                return;
+            _commit = text;
+        }
+        if (text is not null)
+            Log.Write($"[init] phone reports commit {text}");
+    }
+
+    /// <summary>A non-empty JSON string, trimmed and clipped to <paramref name="max"/> code points; null for anything else.</summary>
+    private static string? Text(JsonNode? value, int max) =>
+        NowPlayingPush.JsonString(value)?.Trim() is { Length: > 0 } text ? PyText.Clip(text, max) : null;
 
     /// <summary>
     /// A copy of the latest snapshot, so a caller can't mutate the stored one

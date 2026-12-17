@@ -120,7 +120,8 @@ public sealed class SelfInstallTests : IDisposable
 
         using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
         Assert.NotNull(key);
-        Assert.Equal(IssunInfo.Display, key!.GetValue("DisplayVersion"));
+        Assert.Equal(IssunInfo.Version, key!.GetValue("DisplayVersion"));
+        Assert.Equal(IssunInfo.Commit, key.GetValue(SelfInstall.CommitValue));
     }
 
     [Fact]

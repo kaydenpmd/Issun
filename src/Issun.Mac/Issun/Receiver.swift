@@ -193,7 +193,7 @@ final class Receiver {
         switch event {
         case .hello(let hello):
             self.hello = hello
-            log("[ui] the receiver is \(hello.version) (\(hello.build)), \(hello.commit)")
+            log("[ui] the receiver is \(hello.version) (\(hello.commit))")
         case .settings(let settings):
             self.settings = settings
         case .snapshot(let snapshot):

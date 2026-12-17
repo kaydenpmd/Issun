@@ -25,7 +25,7 @@ public class CheckinProcessorTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     private static NowPlayingPush Push(bool playing, long? seq = null, long? uptime = null, string? extraDiag = null,
-        string? title = "Song", bool diag = true, string? version = "1.0 (80)")
+        string? title = "Song", bool diag = true, string? version = "1.0 (80)", string? commit = null)
     {
         var body = new JsonObject
         {
@@ -33,6 +33,8 @@ public class CheckinProcessorTests : IDisposable
         };
         if (version is not null)
             body["app_version"] = version;
+        if (commit is not null)
+            body["app_commit"] = commit;
         if (seq is not null)
             body["seq"] = seq;
         if (playing)
@@ -302,6 +304,22 @@ public class CheckinProcessorTests : IDisposable
         Assert.EndsWith(
             $"gap 00:01:39  phone silent, relay up throughout, app restarted 5937s -> 0s \x2014 updated, 1.0 (181) -> 1.0 (184)  [{IssunInfo.Wire} / app 1.0 (184)]",
             Assert.Single(GapLines()));
+    }
+
+    [Fact]
+    public void A_new_build_of_the_same_version_is_an_update()
+    {
+        // Since Dec 17, 2026, Ammy's version is the commit's date, so two
+        // builds of one day share it, and app_commit tells them apart.
+        using var capture = Log.Capture();
+        _checkins.Accept(Push(true, BaseMs, 5937, "\"push_fails\": 0", version: "2026.12.17-dev", commit: "a1b2c3d"));
+        _clock.Advance(99);
+        _checkins.Accept(Push(true, BaseMs + 99_000, 0, "\"push_fails\": 0", version: "2026.12.17-dev", commit: "e4f5a6b"));
+
+        Assert.EndsWith(
+            $"gap 00:01:39  phone silent, relay up throughout, app restarted 5937s -> 0s \x2014 updated, 2026.12.17-dev (a1b2c3d) -> 2026.12.17-dev (e4f5a6b)  [{IssunInfo.Wire} / app 2026.12.17-dev (e4f5a6b)]",
+            Assert.Single(GapLines()));
+        Assert.Contains("[init] phone reports commit e4f5a6b", capture.Lines);
     }
 
     [Fact]

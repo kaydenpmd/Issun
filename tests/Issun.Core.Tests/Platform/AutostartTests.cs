@@ -297,13 +297,13 @@ public class AutostartTests : IDisposable
     }
 
     [Fact]
-    public void Release_or_local_follows_the_build_number_by_default()
+    public void Release_or_local_follows_the_commit_by_default()
     {
         SetRun($"\"{Exe}\" --background");
 
         new Autostart(RunPath, ApprovedPath, Name, LocalBuild).RepairIfMoved();
 
-        Assert.Equal(IssunInfo.Build > 0 ? $"\"{LocalBuild}\" --background" : $"\"{Exe}\" --background", RunValue());
+        Assert.Equal(IssunInfo.IsRelease ? $"\"{LocalBuild}\" --background" : $"\"{Exe}\" --background", RunValue());
     }
 
     [Fact]

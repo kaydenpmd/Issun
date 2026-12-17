@@ -31,7 +31,6 @@ enum ReceiverEvent {
 /// file, which the advice for a taken port names.
 struct Hello: Decodable {
     let version: String
-    let build: Int
     let commit: String
     let firstRun: Bool
     let logFile: String?

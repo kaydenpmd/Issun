@@ -155,7 +155,7 @@ public sealed class IssunHost : IIssunHost
 
         // The equivalent of relay.py's "[init] relay <version>". The first line
         // of every run says which build wrote the lines after it.
-        Log.Write($"[init] issun {IssunInfo.Display} ({IssunInfo.Commit})");
+        Log.Write($"[init] {IssunInfo.Wire}");
         Log.Write($"[init] data in {Paths.DataDir}, settings in {Paths.ConfigDir}");
 
         _uptime.Line("issun started");

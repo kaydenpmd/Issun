@@ -33,7 +33,9 @@ public sealed class DemoHost : IIssunHost
     private const string DemoDnsName = "issun-mac.example-tailnet.ts.net";
 #endif
     private const string DemoUser = "demo-user";
-    private const string PhoneBuild = "1.0 (80)";
+    // What the demo's phone reports. The window shows the version alone, and the log has the commit beside it.
+    private const string DemoVersion = "2026.12.17-dev";
+    private const string DemoCommit = "8291f46";
 
     private enum Kind { Play, Paused, PhoneQuiet }
 
@@ -435,7 +437,7 @@ public sealed class DemoHost : IIssunHost
             Activity = activity,
             LastCheckinAt = _lastCheckin,
             PhoneSilent = phase.Kind == Kind.PhoneQuiet,
-            PhoneVersion = PhoneBuild,
+            PhoneVersion = DemoVersion,
             SourceName = "Demo Player",
             DiagSummary = Diag(_lastCheckin),
             Discord = discord,
@@ -468,7 +470,7 @@ public sealed class DemoHost : IIssunHost
         "mem=19MB avail=2071MB availmin=2068MB memwarn=0 state=background lpm=no thermal=fair " +
         $"appup={AppUptime(at).ToString(CultureInfo.InvariantCulture)}s devup=31067s pushfail=0/0";
 
-    private static string Uptime(string text) => $"[uptime] {text}  [{IssunInfo.Wire} / app {PhoneBuild}]";
+    private static string Uptime(string text) => $"[uptime] {text}  [{IssunInfo.Wire} / app {DemoVersion} ({DemoCommit})]";
 
     private static string Hms(double seconds)
     {

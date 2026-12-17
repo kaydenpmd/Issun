@@ -695,6 +695,11 @@ if ($Step -eq "qrrules") {
 if ($Step -eq "shots") {
     Say "##### --screenshot of every screen"
     $dir = Join-Path $out "shots"; New-Item -ItemType Directory -Force $dir | Out-Null
+    # run.ps1 -Songs puts a song list here, and every render below inherits it.
+    if (Test-Path "C:\IssunIn\songs\songs.json") {
+        $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs"
+        Say "demo songs from C:\IssunIn\songs"
+    }
     $runs = [ordered]@{
         "1-main" = @(); "1b-main-tailscale-not-installed" = @("--demo-tailscale", "0");
         "1c-main-tailscale-not-signed-in" = @("--demo-tailscale", "1"); "1d-main-all-on" = @("--demo-tailscale", "3");

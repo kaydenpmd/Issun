@@ -6,6 +6,8 @@
 #   pwsh tools/sandbox/run.ps1                 # build, test, close the sandbox
 #   pwsh tools/sandbox/run.ps1 -Keep           # leave the sandbox open after
 #   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, again, tray, update, uninstall
+#   pwsh tools/sandbox/run.ps1 -Steps shots -Songs <folder>
+#                                              # pictures with the demo song list in <folder>
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
 # Containers-DisposableClientVM) and its `wsb` command. A build here gets the
@@ -19,7 +21,10 @@
 param(
     [string[]]$Steps = @("first", "again", "tray", "update", "uninstall"),
     [switch]$Keep,
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # A folder with songs.json and covers\, as DemoSongs reads one. The shots
+    # step's demo shows its songs, for pictures with real songs in them.
+    [string]$Songs
 )
 $ErrorActionPreference = "Stop"
 # pwsh -File passes "-Steps first,update" as one string.
@@ -47,6 +52,11 @@ if (-not $NoBuild) {
 }
 Copy-Item (Join-Path $pub "Issun.exe") (Join-Path $in "Issun-test-b$build-$sha$dirty.exe")
 Copy-Item (Join-Path $PSScriptRoot "test.ps1") $in
+if ($Songs) {
+    if (-not (Test-Path (Join-Path $Songs "songs.json"))) { throw "no songs.json in $Songs" }
+    Copy-Item $Songs (Join-Path $in "songs") -Recurse
+    Note "demo songs from $Songs"
+}
 
 $wsb = Join-Path $work "issun-test.wsb"
 @"

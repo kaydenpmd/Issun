@@ -264,8 +264,9 @@ jobs:
           killall Dock
 
       # The pictures show a real song from Apple's catalog, one the owner
-      # offered on Dec 16, 2026, with its cover fetched from Apple as the run
-      # goes, so no cover is kept in the repository. Without the network the
+      # offered for the Mac's pictures on Dec 16, 2026, "Ubiquitous" from
+      # "U (:1.0)", with its cover fetched from Apple as the run goes, so no
+      # cover is kept in the repository. Without the network the
       # demo keeps its made-up songs, and the pictures say so in songs.txt.
       - name: Fetch the demo's song
         run: |
@@ -273,7 +274,7 @@ jobs:
           python3 - "$RUNNER_TEMP/demo-songs" <<'EOF' || echo "::warning::Couldn't fetch the demo's song, so the pictures show made-up ones."
           import json, sys, urllib.request
           folder = sys.argv[1]
-          with urllib.request.urlopen("https://itunes.apple.com/lookup?id=6844090814", timeout=30) as r:
+          with urllib.request.urlopen("https://itunes.apple.com/lookup?id=6844090503", timeout=30) as r:
               song = json.load(r)["results"][0]
           cover = song["artworkUrl100"].replace("100x100bb", "600x600bb")
           urllib.request.urlretrieve(cover, folder + "/covers/cover.jpg")

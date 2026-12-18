@@ -94,7 +94,7 @@ def actions_of(node):
     if safe(node.get_action_iface) is None:
         return []
     count = safe(lambda: Atspi.Action.get_n_actions(node), 0)
-    return [safe(lambda i=i: Atspi.Action.get_name(node, i), "") for i in range(count)]
+    return [safe(lambda i=i: Atspi.Action.get_action_name(node, i), "") for i in range(count)]
 
 
 def text_of(node):

@@ -6,8 +6,9 @@ APP is part of the app's name on the bus, and "a|b" tries each part in turn.
   apps                       lists the apps on the bus
   wait APP SECONDS           waits until the app has a window, and says how long it took
   dump APP OUT               writes the app's tree to OUT.txt and OUT.json
-  do APP NAME [ROLE]         runs the first suitable action of the first element named NAME
-  rect APP NAME [ROLE]       prints that element's x, y, width and height in its window
+  do APP NAME [ROLE]         runs the click action of the first element named NAME that has one
+  rect APP NAME [ROLE]       prints the x, y, width and height in its window of the first
+                             element named NAME whose size the app reports
 """
 import json
 import sys
@@ -16,19 +17,27 @@ import time
 import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi, GLib  # noqa: E402
+from gi.repository import Atspi  # noqa: E402
 
 # Calls to an app that stopped answering give up after 5 seconds, not 25.
 Atspi.set_timeout(5000, 15000)
 
+# GTK 4 also lists a widget's own actions, such as a label's clipboard.copy, so only these count as a click.
 PREFERRED_ACTIONS = ("click", "press", "activate", "toggle", "jump")
 MAX_NODES = 6000
+_reported = set()
 
 
 def safe(call, default=None):
+    """Runs call, and on any error returns default. An app's elements fail in many ways, and one
+    element that fails shouldn't end a dump. Each kind of error goes to stderr once."""
     try:
         return call()
-    except GLib.Error:
+    except Exception as error:  # noqa: BLE001
+        key = f"{type(error).__name__}: {error}"
+        if key not in _reported:
+            _reported.add(key)
+            print(key, file=sys.stderr)
         return default
 
 
@@ -65,29 +74,34 @@ def walk(node, depth=0, counter=None):
         yield from walk(child, depth + 1, counter)
 
 
+# An element is also its interfaces, so node.get_text() would be Accessible's own deprecated
+# get_text(). Each interface's functions are called through the interface's class instead.
 def rect_of(node):
-    component = safe(node.get_component_iface)
-    if component is None:
+    if safe(node.get_component_iface) is None:
         return None
-    extents = safe(lambda: component.get_extents(Atspi.CoordType.WINDOW))
+    extents = safe(lambda: Atspi.Component.get_extents(node, Atspi.CoordType.WINDOW))
     if extents is None:
         return None
     return [extents.x, extents.y, extents.width, extents.height]
 
 
+def sane(rect):
+    """GTK 4 reports nonsense for an element that isn't a widget, such as a view stack's page."""
+    return rect is not None and rect[0] >= 0 and rect[1] >= 0 and 0 < rect[2] < 10000 and 0 < rect[3] < 10000
+
+
 def actions_of(node):
-    action = safe(node.get_action_iface)
-    if action is None:
+    if safe(node.get_action_iface) is None:
         return []
-    return [safe(lambda i=i: action.get_action_name(i), "") for i in range(safe(action.get_n_actions, 0))]
+    count = safe(lambda: Atspi.Action.get_n_actions(node), 0)
+    return [safe(lambda i=i: Atspi.Action.get_name(node, i), "") for i in range(count)]
 
 
 def text_of(node):
-    text = safe(node.get_text_iface)
-    if text is None:
+    if safe(node.get_text_iface) is None:
         return None
-    count = safe(text.get_character_count, 0)
-    return safe(lambda: text.get_text(0, min(count, 400)))
+    count = safe(lambda: Atspi.Text.get_character_count(node), 0)
+    return safe(lambda: Atspi.Text.get_text(node, 0, min(count, 400)))
 
 
 def states_of(node):
@@ -110,15 +124,23 @@ def describe(depth, node):
     }
 
 
-def find(app, name, role=None):
+def find_all(app, name, role=None):
+    """Every element named NAME, those named exactly first, then those whose name contains it."""
     nodes = [node for _, node in walk(app)]
+    found = []
     for exact in (True, False):
         for node in nodes:
             node_name = safe(node.get_name, "") or ""
             matches = node_name == name if exact else name.lower() in node_name.lower()
-            if matches and (role is None or safe(node.get_role_name, "") == role):
-                return node
-    return None
+            if matches and (role is None or safe(node.get_role_name, "") == role) and node not in found:
+                found.append(node)
+    return found
+
+
+def click_index(node):
+    """The index of the element's click action, or None when it has none."""
+    lowered = [n.lower() for n in actions_of(node)]
+    return next((lowered.index(p) for p in PREFERRED_ACTIONS if p in lowered), None)
 
 
 def need_app(spec):
@@ -166,26 +188,28 @@ def main(argv):
     elif command in ("do", "rect"):
         app, name = need_app(argv[2]), argv[3]
         role = argv[4] if len(argv) > 4 else None
-        node = find(app, name, role)
-        if node is None:
+        found = find_all(app, name, role)
+        if not found:
             print(f"no element named {name}", file=sys.stderr)
             return 1
         if command == "rect":
-            rect = rect_of(node)
-            if rect is None:
-                return 1
-            print(*rect)
-            return 0
-        action = safe(node.get_action_iface)
-        names = actions_of(node)
-        if action is None or not names:
-            print(f"{name} has no actions", file=sys.stderr)
+            for node in found:
+                rect = rect_of(node)
+                if sane(rect):
+                    print(f"{name}: the {safe(node.get_role_name, '')} at {rect}", file=sys.stderr)
+                    print(*rect)
+                    return 0
+            print(f"no element named {name} has a size", file=sys.stderr)
             return 1
-        lowered = [n.lower() for n in names]
-        index = next((lowered.index(p) for p in PREFERRED_ACTIONS if p in lowered), 0)
-        done = safe(lambda: action.do_action(index), False)
-        print(f"{name}: {names[index]} {'done' if done else 'failed'}")
-        return 0 if done else 1
+        for node in found:
+            index = click_index(node)
+            if index is not None:
+                done = safe(lambda: Atspi.Action.do_action(node, index), False)
+                print(f"{name}: the {safe(node.get_role_name, '')}'s {actions_of(node)[index]} {'done' if done else 'failed'}")
+                return 0 if done else 1
+        roles = ", ".join(f"{safe(n.get_role_name, '')} {actions_of(n)}" for n in found[:5])
+        print(f"no element named {name} has a click action: {roles}", file=sys.stderr)
+        return 1
     else:
         print(__doc__, file=sys.stderr)
         return 2

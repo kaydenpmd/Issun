@@ -18,6 +18,15 @@ mkdir -p /run/dbus /var/lib/dbus
 ln -sf /etc/machine-id /var/lib/dbus/machine-id
 if dbus-daemon --system --fork; then log "system bus started"; else log "system bus failed to start"; fi
 
+# KWin 6.8.4 makes a software render device from /dev/udmabuf when it can open it
+# (src/core/gpumanager.cpp), and the desktop's user has to open it.
+if [ -e /dev/udmabuf ]; then
+  chmod 666 /dev/udmabuf
+  log "udmabuf: $(ls -l /dev/udmabuf)"
+else
+  log "no /dev/udmabuf"
+fi
+
 # The package install leaves systemd's seats folder, and GNOME Shell takes that folder
 # to mean logind runs, which a container doesn't have. Without it the shell uses its
 # stand-in login manager (js/misc/loginManager.js, haveSystemd()).

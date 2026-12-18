@@ -29,20 +29,22 @@ jobs:
               kwin spectacle systemsettings krdp kdeconnect kasts kirigami-gallery
               breeze breeze-icons plasma-integration qqc2-desktop-style kirigami-addons
               plasma-workspace noto-fonts qt6-wayland
-    container:
-      image: archlinux:latest
     steps:
-      - name: Install the desktop
-        run: |
-          # The image leaves out locales and documentation, and the desktops need the locales.
-          sed -i '/^NoExtract/d' /etc/pacman.conf
-          pacman -Syu --noconfirm --needed git python python-gobject at-spi2-core dbus mesa xorg-xwayland libcap ${{ matrix.packages }}
-          pacman -S --noconfirm glibc
-          sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
-          locale-gen
       - uses: actions/checkout@v7
       - name: Capture
-        run: bash lab/run.sh ${{ matrix.desktop }}
+        env:
+          DESKTOP: ${{ matrix.desktop }}
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          # KWin 6.8 renders without a GPU only through /dev/udmabuf, so the container gets
+          # the runner's when the runner's kernel has one.
+          mkdir -p "out/$DESKTOP"
+          sudo modprobe udmabuf >"out/$DESKTOP/host.txt" 2>&1 || true
+          ls -l /dev/udmabuf /dev/dri >>"out/$DESKTOP/host.txt" 2>&1 || true
+          devices=()
+          if [ -e /dev/udmabuf ]; then devices=(--device /dev/udmabuf); fi
+          docker run --rm "${devices[@]}" -e PACKAGES -v "$PWD:/w" -w /w archlinux:latest \
+            bash lab/container.sh "$DESKTOP"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

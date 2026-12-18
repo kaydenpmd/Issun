@@ -74,6 +74,9 @@ QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$colors" >>"$out/theme.log" 
 log "color scheme $colors, exit code $?"
 log "kdeglobals: ColorScheme=$(kreadconfig6 --group General --key ColorScheme) font=$(kreadconfig6 --group General --key font) icons=$(kreadconfig6 --group Icons --key Theme)"
 
+# The runner has no GPU. KWin renders with Mesa's software device through /dev/udmabuf, and
+# the apps draw with Mesa's software renderer into shared memory.
+export LIBGL_ALWAYS_SOFTWARE=1
 kwin_wayland --version >>"$out/events.txt" 2>&1
 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 kwin_wayland --virtual --width 1280 --height 800 \
   --no-lockscreen --no-global-shortcuts --socket wayland-1 >"$out/kwin.log" 2>&1 &
@@ -82,7 +85,9 @@ for _ in $(seq 60); do
   [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break
   sleep 1
 done
-log "kwin pid $kwin_pid, runtime folder: $(ls "$XDG_RUNTIME_DIR" | tr '\n' ' ')"
+sleep 2
+if kill -0 "$kwin_pid" 2>/dev/null; then kwin_state=running; else kwin_state=exited; fi
+log "kwin pid $kwin_pid $kwin_state, runtime folder: $(ls "$XDG_RUNTIME_DIR" | tr '\n' ' ')"
 export WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland
 sleep 3
 kcmshell6 --list >"$out/kcms.txt" 2>&1

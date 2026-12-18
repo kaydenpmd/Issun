@@ -19,10 +19,10 @@ namespace Issun.Core.Discord;
 /// One request at a time: a second caller waits for the first to finish, so
 /// frames from two requests can never interleave on the pipe.
 ///
-/// Discord listens on a named pipe on Windows and on a socket file on the Mac.
-/// The frames are the same on both. DiscordIpcClient.Windows.cs and
-/// DiscordIpcClient.Mac.cs find, open and check the connection, and everything
-/// here works on the stream either one opens.
+/// Discord listens on a named pipe on Windows and on a socket file on the Mac
+/// and Linux. The frames are the same on all three. DiscordIpcClient.Windows.cs
+/// and DiscordIpcClient.Unix.cs find, open and check the connection, and
+/// everything here works on the stream either one opens.
 /// </summary>
 public sealed partial class DiscordIpcClient : IDiscordClient
 {

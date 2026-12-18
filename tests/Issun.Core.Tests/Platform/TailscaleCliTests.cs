@@ -44,7 +44,9 @@ public class TailscaleCliTests
 
     // Where Tailscale is, and what Issun says about it, on each platform. On
     // the Mac, Tailscale is in the menu bar rather than the system tray, and a
-    // probe doesn't read Run unattended, which is Windows' alone.
+    // probe doesn't read Run unattended, which is Windows' alone. On Linux,
+    // where CI runs these tests too, the advice is for tailscaled and a
+    // terminal, though the Linux app reads Tailscale through TailscaleLocalApi.
 #if WINDOWS
     private const string Exe = @"C:\Program Files\Tailscale\tailscale.exe";
     private const string NotFoundLine = "tailscale.exe not found on PATH or in Program Files";
@@ -58,11 +60,17 @@ public class TailscaleCliTests
 #else
     private const string Exe = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
     private const string NotFoundLine = "tailscale not found on PATH, in /usr/local/bin or /opt/homebrew/bin, or in Tailscale.app";
-    private const string NotRunningDetail =
-        "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
-    private const string SignedOutDetail = "Tailscale isn't signed in. Open Tailscale from the menu bar and log in, then check again.";
-    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
-    private const string Computer = "Mac";
+    private static readonly bool Linux = OperatingSystem.IsLinux();
+    private static readonly string NotRunningDetail = Linux
+        ? "Tailscale is installed but isn't running. Start it with sudo systemctl enable --now tailscaled, then check again."
+        : "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
+    private static readonly string SignedOutDetail = Linux
+        ? "Tailscale isn't signed in. Run sudo tailscale up in a terminal and sign in, then check again."
+        : "Tailscale isn't signed in. Open Tailscale from the menu bar and log in, then check again.";
+    private static readonly string DisconnectedDetail = Linux
+        ? "Tailscale is disconnected. Run sudo tailscale up in a terminal, then check again."
+        : "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
+    private static readonly string Computer = Linux ? "computer" : "Mac";
     private static readonly bool? Unattended = null;
     private static readonly string[] ProbeCommands = [Status, FunnelStatus];
 #endif
@@ -172,7 +180,7 @@ public class TailscaleCliTests
 
         Assert.Equal(new TailscaleStatus(true, true, DnsName, false, false,
             "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
-            + "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended), status);
+            + $"or run: {(OperatingSystem.IsLinux() ? "sudo " : "")}tailscale funnel --bg --https=443 localhost:8787", Unattended), status);
     }
 
 #if WINDOWS
@@ -342,7 +350,11 @@ public class TailscaleCliTests
 
         var status = await Cli(runner).ProbeAsync(8787, CancellationToken.None);
 
-        Assert.EndsWith("Tailscale will first give you a link to allow Funnel for your tailnet.", status.Detail);
+        if (OperatingSystem.IsLinux())
+            Assert.Equal("Funnel is off, so nothing outside your tailnet can reach Issun. Tailscale first gives you a link to allow Funnel "
+                         + "for your tailnet. Turn it on from Issun, or run: sudo tailscale funnel --bg --https=443 localhost:8787", status.Detail);
+        else
+            Assert.EndsWith("Tailscale will first give you a link to allow Funnel for your tailnet.", status.Detail);
     }
 
     [Fact]

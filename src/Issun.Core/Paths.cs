@@ -12,6 +12,13 @@ namespace Issun.Core;
 /// ~/Library/Application Support/Issun, and the log and the uptime log are in
 /// ~/Library/Logs/Issun, where Console finds a program's logs.
 ///
+/// On Linux, since Dec 18, 2026, they're in the folders of the XDG Base
+/// Directory Specification: settings in ~/.config/issun, the uploaded-artwork
+/// cache in ~/.local/share/issun, and the log and the uptime log in
+/// ~/.local/state/issun, the folder the specification gives logs. Flatpak sets
+/// those three variables to folders of the app's own under
+/// ~/.var/app/io.github.kaydenpmd.Issun, so the Flatpak's files are there.
+///
 /// Setting ISSUN_HOME puts all of it under that one folder instead, for tests,
 /// and for running a second copy without touching the real one.
 /// </summary>
@@ -31,12 +38,28 @@ public static class Paths
 #else
     private static string Library => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library");
 
-    public static string ConfigDir => Home ?? Path.Combine(Library, "Application Support", "Issun");
+    public static string ConfigDir => Home ?? (OperatingSystem.IsLinux()
+        ? Xdg("XDG_CONFIG_HOME", ".config")
+        : Path.Combine(Library, "Application Support", "Issun"));
 
-    public static string DataDir => ConfigDir;
+    public static string DataDir => Home ?? (OperatingSystem.IsLinux() ? Xdg("XDG_DATA_HOME", ".local/share") : ConfigDir);
 
     /// <summary>Where the log and the uptime log are.</summary>
-    public static string LogDir => Home ?? Path.Combine(Library, "Logs", "Issun");
+    public static string LogDir => Home ?? (OperatingSystem.IsLinux()
+        ? Xdg("XDG_STATE_HOME", ".local/state")
+        : Path.Combine(Library, "Logs", "Issun"));
+
+    private static string Xdg(string variable, string fallback) => XdgFolder(
+        Environment.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), variable, fallback);
+
+    /// <summary>
+    /// Issun's folder in one of the specification's folders: the variable's
+    /// folder, or <paramref name="fallback"/> in the home folder when the
+    /// variable is unset. A variable that isn't an absolute path counts as
+    /// unset, as the specification asks.
+    /// </summary>
+    internal static string XdgFolder(Func<string, string?> environment, string home, string variable, string fallback) =>
+        Path.Combine(environment(variable) is { Length: > 0 } set && Path.IsPathRooted(set) ? set : Path.Combine(home, fallback), "issun");
 #endif
 
     public static string SettingsFile => Path.Combine(ConfigDir, "settings.json");

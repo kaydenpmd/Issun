@@ -2,18 +2,33 @@ using System.Globalization;
 using Issun.Core;
 using Issun.Core.Demo;
 using Issun.Core.Host;
+using Issun.Core.Platform;
 using Issun.Core.Receiver;
 
-// The Mac app's receiver. ReceiverLoop says what it and the app say to each other.
+// The receiver of the Mac app and the Linux app. ReceiverLoop says what it and
+// the app say to each other.
 //
 //   issun-receiver                  the receiver
 //   issun-receiver --demo           the demo host: made-up data, receives nothing, sends nothing to Discord
 //     [--demo-phase N]              start the demo's script at step N
 //     [--demo-tailscale N]          0 not installed, 1 not signed in, 2 Funnel off, 3 Funnel on
+//   issun-receiver --probe-sandbox  prints what this sandbox reaches of Discord and tailscaled, and stops
 //
 // The demo keeps its log and lock in its own temp folder, as the Windows demo
 // keeps out of Issun's data folders, so the app's screenshots never touch the
 // real receiver's files.
+//
+// In the Linux app's Flatpak, the receiver stops with exit code 75 when a new
+// sandbox reaches Discord or tailscaled and this one can't, and the window
+// starts it again (FlatpakSandbox).
+
+if (args.Contains(FlatpakSandbox.ProbeArgument))
+{
+    // Another receiver asked from its own sandbox. No log and no lock: that
+    // receiver logs what this one found.
+    Console.Out.Write(FlatpakSandbox.Describe(await FlatpakSandbox.LookAsync(discord: true, tailscale: true, CancellationToken.None)));
+    return 0;
+}
 
 var demo = args.Contains("--demo");
 var folder = demo ? DemoHost.Folder : Paths.ConfigDir;
@@ -49,7 +64,29 @@ try
         : new IssunHost();
     using var input = new StreamReader(Console.OpenStandardInput());
     using var output = Console.OpenStandardOutput();
-    await new ReceiverLoop(host, input, output).RunAsync();
+    var watch = !demo && OperatingSystem.IsLinux() && FlatpakSandbox.Inside
+        ? new SandboxWatch(
+            discordConnected: () => host.Snapshot.Discord.State == DiscordLinkState.Connected,
+            tailscaleRunning: () => host.Snapshot.Tailscale is { Running: true })
+        : null;
+    var running = new ReceiverLoop(host, input, output, watch is null ? null : watch.Nudge).RunAsync();
+    if (watch is not null)
+    {
+        Log.Write("[sandbox] in Flatpak's sandbox: while Discord or tailscaled can't be reached, a new sandbox checks for them every 15 s");
+        using var stopWatching = new CancellationTokenSource();
+        var watching = watch.RunAsync(stopWatching.Token);
+        if (await Task.WhenAny(running, watching) == watching && await watching is { } reason)
+        {
+            // The host stops as this returns, which frees the port and the
+            // lock for the receiver the window starts next. The loop is still
+            // reading the app's input, and ends with the process.
+            Log.Write($"[sandbox] {reason}: stopping, for the window to start the receiver again");
+            return FlatpakSandbox.RestartExitCode;
+        }
+        stopWatching.Cancel();
+        await watching;
+    }
+    await running;
     Log.Write("[receiver] stopped");
     return 0;
 }

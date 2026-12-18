@@ -1,0 +1,101 @@
+name: Build Issun for Linux
+
+# Issun for Linux, one Flatpak with a GNOME window and a KDE window around the
+# receiver the Mac app runs (Dec 18, 2026). A push to the linux branch builds
+# and tests it while it's being made. build.yml runs it for every release.
+
+on:
+  push:
+    branches: [linux]
+    paths-ignore:
+      - '**.md'
+      - site.config.json
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  receiver:
+    # Issun.Core's tests on Linux, then the receiver with Native AOT for each
+    # kind of Linux PC. The tests never bind port 8787, never touch Discord's
+    # sockets and never talk to a real tailscaled: there's none on the runner,
+    # and the tests bring their own fakes in temporary folders.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            rid: linux-x64
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            rid: linux-arm64
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.ver.outputs.sha }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+
+      # Native AOT links with clang, and .NET's own page for it asks for zlib too.
+      - name: Install what Native AOT needs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang zlib1g-dev
+
+      - name: Work out the version
+        id: ver
+        run: |
+          set -euo pipefail
+          source .github/version.sh src/Issun.Receiver/Issun.Receiver.csproj
+          echo "Building Issun ${VERSION} (${SHA}) for ${{ matrix.arch }}"
+
+      - name: Test
+        run: dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj
+
+      - name: Publish the receiver
+        run: |
+          set -euo pipefail
+          dotnet publish src/Issun.Receiver/Issun.Receiver.csproj -c Release -r ${{ matrix.rid }} \
+            -p:VersionPrefix=${{ steps.ver.outputs.prefix }} \
+            -p:IssunCommit=${{ steps.ver.outputs.sha }} \
+            -o receiver
+          ls -l receiver
+          file receiver/issun-receiver
+          # The libraries it needs, which the Flatpak's runtime has to have.
+          ldd receiver/issun-receiver
+
+      # As the Mac job tries it: the demo binds no port and writes only to its
+      # own temp folder, and its input stays open for three seconds.
+      - name: Try the receiver
+        run: |
+          set -euo pipefail
+          { echo '{"op":"uptimeSummary","id":1}'; sleep 3; } | receiver/issun-receiver --demo > try.txt
+          cut -c1-300 try.txt
+          grep -q '"event":"hello"' try.txt
+          grep -q '"event":"reply","id":1,"ok":true' try.txt
+          receiver/issun-receiver --probe-sandbox | tee probe.txt
+          grep -q '"discord":\[\],"tailscale":false' probe.txt
+          cat "/tmp/Issun demo/issun.log" || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: receiver-${{ matrix.arch }}
+          path: receiver/issun-receiver
+          if-no-files-found: error

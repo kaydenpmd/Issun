@@ -5,12 +5,12 @@
          where the same tests run against the Mac's ways (Issun.Core's project
          lists them). Tests whose answer differs by platform say so with
          #if WINDOWS. -->
-    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net9.0-windows</TargetFramework>
-    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net9.0</TargetFramework>
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
     <!-- What these test isn't in the Mac's build. -->
     <Compile Remove="Platform/AutostartTests.cs" />
     <Compile Remove="Platform/SelfInstallTests.cs" />

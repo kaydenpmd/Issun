@@ -40,9 +40,12 @@ public static class Log
     {
         lock (Gate)
             _file = new LogFileWriter(path);
-        // Every way Issun ends goes through Environment.Exit (App.Shutdown),
-        // which raises ProcessExit, so the lines still queued are written
-        // first. A fatal crash ends the process without it and calls Flush itself.
+        // Every way Issun ends raises ProcessExit, so the lines still queued
+        // are written first. The Windows app ends through Environment.Exit
+        // (App.Shutdown). The Mac's receiver returns from Main, or calls
+        // Environment.Exit from its SIGTERM handler, because since .NET 10 a
+        // SIGTERM alone raises no ProcessExit. A fatal crash ends the process
+        // without it and calls Flush itself.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 

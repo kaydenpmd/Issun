@@ -1,0 +1,164 @@
+#!/bin/bash
+# Runs inside a D-Bus session as the lab user: lab/gnome-session.sh light|dark OUT LAB.
+# It starts GNOME Shell without a display, opens GNOME's own screens for a service
+# that runs in the background, and records each window with its accessibility tree.
+set -uo pipefail
+scheme=$1
+out=$2
+lab=$3
+mkdir -p "$out"
+
+log() { echo "$(date -u +%H:%M:%S.%3N) $*" | tee -a "$out/events.txt"; }
+js() {
+  gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+    --method org.gnome.Shell.Eval "$1" 2>&1
+}
+atspi() { python3 -I "$lab/atspi.py" "$@" 2>>"$out/atspi-errors.txt"; }
+
+window_info() {
+  js '(() => { const w = global.display.focus_window; if (!w) return "no window has focus"; const f = w.get_frame_rect(), b = w.get_buffer_rect(); return JSON.stringify({title: w.get_title(), wmClass: w.get_wm_class(), frame: [f.x, f.y, f.width, f.height], buffer: [b.x, b.y, b.width, b.height]}); })()'
+}
+shot_window() {
+  gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot \
+    --method org.gnome.Shell.Screenshot.ScreenshotWindow true false false "$out/$1.png" >>"$out/screenshot.log" 2>&1
+  log "window picture $1, exit code $?, focus $(window_info)"
+}
+shot_screen() {
+  gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot \
+    --method org.gnome.Shell.Screenshot.Screenshot false false "$out/$1.png" >>"$out/screenshot.log" 2>&1
+  log "screen picture $1, exit code $?"
+}
+
+app_pid=""
+open_app() {
+  local name=$1
+  shift
+  "$@" >"$out/app-$name.log" 2>&1 &
+  app_pid=$!
+  log "opened $name: $* (pid $app_pid)"
+}
+close_app() {
+  if [ -n "$app_pid" ]; then
+    kill "$app_pid" 2>/dev/null
+    wait "$app_pid" 2>/dev/null
+    log "closed pid $app_pid"
+    app_pid=""
+  fi
+  sleep 1
+}
+
+# Records the focused window and the app's tree. APP is the app's name on the AT-SPI bus.
+capture() {
+  local name=$1 app=$2
+  sleep 2
+  shot_window "$name"
+  shot_screen "$name-screen"
+  log "tree $name: $(atspi dump "$app" "$out/$name-tree")"
+}
+
+# Clicks the element named NAME through its accessibility action, or with a virtual
+# pointer at its center when it has none.
+press() {
+  local app=$1 name=$2 result rect
+  if result=$(atspi do "$app" "$name"); then
+    log "pressed $name: $result"
+    return 0
+  fi
+  if ! rect=$(atspi rect "$app" "$name"); then
+    log "found no $name to press"
+    return 1
+  fi
+  read -r x y w h <<<"$rect"
+  local cx=$((x + w / 2)) cy=$((y + h / 2))
+  js "import('gi://Clutter').then(({default: C}) => { const b = global.display.focus_window.get_buffer_rect(); const backend = global.stage.context?.get_backend?.() ?? C.get_default_backend(); globalThis.labPointer ??= backend.get_default_seat().create_virtual_device(C.InputDeviceType.POINTER_DEVICE); const d = globalThis.labPointer; d.notify_absolute_motion(C.CURRENT_TIME, b.x + $cx, b.y + $cy); d.notify_button(C.CURRENT_TIME, C.BUTTON_PRIMARY, C.ButtonState.PRESSED); d.notify_button(C.CURRENT_TIME, C.BUTTON_PRIMARY, C.ButtonState.RELEASED); }); 'sent'" >/dev/null
+  log "clicked $name at $cx,$cy in its window, its rect $rect"
+}
+
+if [ "$scheme" = dark ]; then
+  gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+else
+  gsettings set org.gnome.desktop.interface color-scheme default
+fi
+gsettings set org.gnome.desktop.interface enable-animations false
+log "color-scheme $(gsettings get org.gnome.desktop.interface color-scheme)"
+log "font-name $(gsettings get org.gnome.desktop.interface font-name)"
+log "text-scaling-factor $(gsettings get org.gnome.desktop.interface text-scaling-factor)"
+log "clock-format $(gsettings get org.gnome.desktop.interface clock-format)"
+
+# A login keyring, so the Remote Desktop page can load its credentials.
+keyring=$(printf '' | gnome-keyring-daemon --unlock --components=secrets 2>>"$out/keyring.log")
+log "keyring: $keyring"
+
+gnome-shell --version >>"$out/events.txt" 2>&1
+gnome-shell --headless --unsafe-mode --virtual-monitor 1280x800 >"$out/gnome-shell.log" 2>&1 &
+shell_pid=$!
+ready=""
+for _ in $(seq 120); do
+  ready=$(js '"ready"')
+  case "$ready" in "(true,"*) break ;; esac
+  sleep 1
+done
+log "shell pid $shell_pid answered: $ready"
+export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=gnome
+for _ in $(seq 30); do
+  [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break
+  sleep 1
+done
+log "runtime folder: $(ls "$XDG_RUNTIME_DIR" | tr '\n' ' ')"
+sleep 3
+log "overview hidden: $(js 'Main.overview.hide(); !Main.overview.visible')"
+log "monitor: $(js 'JSON.stringify(global.display.get_monitor_geometry(0)) + " scale " + global.display.get_monitor_scale(0)')"
+shot_screen gnome-shell-empty
+
+# Settings, System, Remote Desktop: GNOME's page for a service that others connect to.
+open_app settings gnome-control-center system remote-desktop
+log "wait: $(atspi wait 'gnome-control-center|settings' 40)"
+atspi apps >"$out/apps-settings.txt"
+capture gnome-settings-remote-desktop-sharing 'gnome-control-center|settings'
+press 'gnome-control-center|settings' 'Remote Login'
+capture gnome-settings-remote-login 'gnome-control-center|settings'
+close_app
+
+# Settings, System, the list that leads to Remote Desktop.
+open_app settings gnome-control-center system
+log "wait: $(atspi wait 'gnome-control-center|settings' 40)"
+capture gnome-settings-system 'gnome-control-center|settings'
+close_app
+
+# Settings, Apps, where GNOME shows each app's background and autostart permissions.
+open_app settings gnome-control-center applications
+log "wait: $(atspi wait 'gnome-control-center|settings' 40)"
+capture gnome-settings-apps 'gnome-control-center|settings'
+close_app
+
+# libadwaita's demo, for the widgets Issun would use.
+open_app demo adwaita-1-demo
+log "wait: $(atspi wait 'adwaita|demo' 40)"
+atspi apps >"$out/apps-demo.txt"
+capture adwaita-demo-welcome 'adwaita|demo'
+for page in Lists Banners Toasts Dialogs; do
+  press 'adwaita|demo' "$page"
+  capture "adwaita-demo-$(echo "$page" | tr '[:upper:]' '[:lower:]')" 'adwaita|demo'
+done
+close_app
+
+# Two GNOME Circle apps: Pika Backup runs on a schedule in the background, and Warp
+# pairs two devices with a code.
+open_app pika pika-backup
+log "wait: $(atspi wait 'pika' 40)"
+capture gnome-circle-pika-backup 'pika'
+close_app
+open_app warp warp
+log "wait: $(atspi wait 'warp' 40)"
+capture gnome-circle-warp 'warp'
+close_app
+
+# The shell's Quick Settings menu, where GNOME lists apps that run without a window.
+log "quick settings: $(js 'Main.panel.statusArea.quickSettings.menu.open(); "open"')"
+sleep 2
+shot_screen gnome-shell-quick-settings
+js 'Main.panel.statusArea.quickSettings.menu.close(); "closed"' >/dev/null
+
+kill "$shell_pid" 2>/dev/null
+wait "$shell_pid" 2>/dev/null
+log "session done"

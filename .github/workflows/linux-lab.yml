@@ -1,0 +1,50 @@
+name: Linux lab
+
+# Starts GNOME and KDE Plasma without a display in Arch Linux containers and records
+# each desktop's own screens for a service that runs in the background, in light and dark.
+on:
+  push:
+    branches: [linux-lab]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture ${{ matrix.desktop }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - desktop: gnome
+            packages: >-
+              gnome-shell gnome-control-center gnome-remote-desktop gnome-keyring
+              libadwaita-demos adwaita-fonts adwaita-icon-theme pika-backup warp
+              xdg-desktop-portal xdg-desktop-portal-gnome
+          - desktop: kde
+            packages: >-
+              kwin spectacle systemsettings krdp kdeconnect kasts kirigami-gallery
+              breeze breeze-icons plasma-integration qqc2-desktop-style kirigami-addons
+              plasma-workspace noto-fonts qt6-wayland
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install the desktop
+        run: |
+          # The image leaves out locales and documentation, and the desktops need the locales.
+          sed -i '/^NoExtract/d' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed git python python-gobject at-spi2-core dbus mesa xorg-xwayland ${{ matrix.packages }}
+          pacman -S --noconfirm glibc
+          sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+          locale-gen
+      - uses: actions/checkout@v7
+      - name: Capture
+        run: bash lab/run.sh ${{ matrix.desktop }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.desktop }}
+          path: out/${{ matrix.desktop }}

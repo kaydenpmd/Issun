@@ -188,7 +188,8 @@ public class ReceiverLoopTests
 
         var reply = await app.ReplyAsync(2);
         Assert.False(reply.GetProperty("ok").GetBoolean());
-        Assert.Equal("Couldn't save the settings.", reply.GetProperty("error").GetString());
+        // On Linux the receiver curls the apostrophe, as GNOME's and KDE's rules ask.
+        Assert.Equal(ReceiverEvents.Prose("Couldn't save the settings."), reply.GetProperty("error").GetString());
         Assert.False(host.Settings.PublicRead);
     }
 

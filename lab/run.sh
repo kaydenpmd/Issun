@@ -13,8 +13,25 @@ log() { echo "$(date -u +%H:%M:%S.%3N) $*" | tee -a "$out/events.txt"; }
 log "lab run for $desktop, kernel $(uname -r)"
 useradd -m -u 1000 lab
 install -d -o lab -g lab -m 700 /run/user/1000
-mkdir -p /run/dbus
+[ -s /etc/machine-id ] || dbus-uuidgen >/etc/machine-id
+mkdir -p /run/dbus /var/lib/dbus
+ln -sf /etc/machine-id /var/lib/dbus/machine-id
 if dbus-daemon --system --fork; then log "system bus started"; else log "system bus failed to start"; fi
+
+# The package install leaves systemd's seats folder, and GNOME Shell takes that folder
+# to mean logind runs, which a container doesn't have. Without it the shell uses its
+# stand-in login manager (js/misc/loginManager.js, haveSystemd()).
+if [ -d /run/systemd/seats ]; then
+  rm -rf /run/systemd/seats
+  log "removed /run/systemd/seats"
+fi
+
+# Arch gives kwin_wayland the CAP_SYS_NICE file capability, and a container without that
+# capability can't run such a file, which fails with "Operation not permitted".
+if [ -e /usr/bin/kwin_wayland ]; then
+  log "kwin_wayland capability: $(getcap /usr/bin/kwin_wayland)"
+  if setcap -r /usr/bin/kwin_wayland 2>>"$out/events.txt"; then log "removed kwin_wayland's file capability"; fi
+fi
 pacman -Q > "$out/packages.txt"
 chown -R lab:lab "$out"
 

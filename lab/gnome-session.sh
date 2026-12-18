@@ -89,6 +89,12 @@ log "clock-format $(gsettings get org.gnome.desktop.interface clock-format)"
 keyring=$(printf '' | gnome-keyring-daemon --unlock --components=secrets 2>>"$out/keyring.log")
 log "keyring: $keyring"
 
+# Pika Backup in the shell's Background Apps list, with the status line Pika Backup 0.8.4
+# sets while it's idle (pika-backup/src/shell.rs, gettext("Idle")).
+pika=$(basename "$(ls /usr/share/applications/*.desktop | grep -i -m1 pika)" .desktop)
+python3 -I "$lab/background-monitor.py" "$pika" Idle >"$out/background-monitor.log" 2>&1 &
+log "background monitor pid $!, app $pika"
+
 gnome-shell --version >>"$out/events.txt" 2>&1
 gnome-shell --headless --unsafe-mode --virtual-monitor 1280x800 >"$out/gnome-shell.log" 2>&1 &
 shell_pid=$!
@@ -153,10 +159,15 @@ log "wait: $(atspi wait 'warp' 40)"
 capture gnome-circle-warp 'warp'
 close_app
 
-# The shell's Quick Settings menu, where GNOME lists apps that run without a window.
+# The shell's Quick Settings menu, where GNOME lists apps that run without a window,
+# then its Background Apps list, with the item's size and its status line's font.
 log "quick settings: $(js 'Main.panel.statusArea.quickSettings.menu.open(); "open"')"
 sleep 2
 shot_screen gnome-shell-quick-settings
+log "background apps: $(js 'const t = Main.panel.statusArea.quickSettings._backgroundApps?.quickSettingsItems?.[0]; if (!t) "no toggle"; else { t.menu.open(); `toggle visible ${t.visible}, title ${t.title}` }')"
+sleep 2
+shot_screen gnome-shell-background-apps
+log "background app items: $(js 'const t = Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]; JSON.stringify(t._appsSection._getMenuItems().map(i => { const [x, y] = i.get_transformed_position(); const labels = []; const walk = a => { if (a.clutter_text && typeof a.text === "string") labels.push({text: a.text, font: a.get_theme_node().get_font().to_string(), height: a.height}); a.get_children().forEach(walk); }; walk(i); return {x, y, width: i.width, height: i.height, labels}; }))')"
 js 'Main.panel.statusArea.quickSettings.menu.close(); "closed"' >/dev/null
 
 kill "$shell_pid" 2>/dev/null

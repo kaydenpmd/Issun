@@ -36,7 +36,7 @@ jobs:
         run: |
           # The image leaves out locales and documentation, and the desktops need the locales.
           sed -i '/^NoExtract/d' /etc/pacman.conf
-          pacman -Syu --noconfirm --needed git python python-gobject at-spi2-core dbus mesa xorg-xwayland ${{ matrix.packages }}
+          pacman -Syu --noconfirm --needed git python python-gobject at-spi2-core dbus mesa xorg-xwayland libcap ${{ matrix.packages }}
           pacman -S --noconfirm glibc
           sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
           locale-gen

@@ -58,15 +58,19 @@ press() {
 
 export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland
 export QT_QPA_PLATFORMTHEME=kde QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+# Without a terminal, Qt sends its messages to the journal, which the container doesn't have.
+export QT_FORCE_STDERR_LOGGING=1
 
 if [ "$scheme" = dark ]; then
   look=org.kde.breezedark.desktop colors=BreezeDark
 else
   look=org.kde.breeze.desktop colors=BreezeLight
 fi
-lookandfeeltool --apply "$look" >>"$out/theme.log" 2>&1
+# These only write KDE's settings files, so they need no display, and KWin and the apps
+# start with the theme already set.
+QT_QPA_PLATFORM=offscreen lookandfeeltool --apply "$look" >>"$out/theme.log" 2>&1
 log "look and feel $look, exit code $?"
-plasma-apply-colorscheme "$colors" >>"$out/theme.log" 2>&1
+QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$colors" >>"$out/theme.log" 2>&1
 log "color scheme $colors, exit code $?"
 log "kdeglobals: ColorScheme=$(kreadconfig6 --group General --key ColorScheme) font=$(kreadconfig6 --group General --key font) icons=$(kreadconfig6 --group Icons --key Theme)"
 
@@ -119,8 +123,10 @@ press 'kasts' 'Settings'
 capture kde-kasts-settings 'kasts'
 close_app
 
-# Kirigami's gallery, for the controls Issun would use.
-open_app gallery kirigami-gallery
+# Kirigami's gallery, for the controls Issun would use. Its command's name isn't the package's.
+gallery=$(pacman -Qlq kirigami-gallery | grep -m1 '^/usr/bin/.')
+log "kirigami-gallery's command: $gallery"
+open_app gallery "$gallery"
 log "wait: $(atspi wait 'gallery|kirigami' 40)"
 atspi apps >"$out/apps-gallery.txt"
 capture kde-kirigami-gallery 'gallery|kirigami'

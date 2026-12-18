@@ -45,6 +45,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
       sha: ${{ steps.ver.outputs.sha }}
+      date: ${{ steps.ver.outputs.date }}
 
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +65,8 @@ jobs:
         run: |
           set -euo pipefail
           source .github/version.sh src/Issun.Receiver/Issun.Receiver.csproj
+          # The commit's date as AppStream writes a release's, for the Flatpak.
+          echo "date=$(git log -1 --format=%cd --date=format:%Y-%m-%d HEAD)" >> "$GITHUB_OUTPUT"
           echo "Building Issun ${VERSION} (${SHA}) for ${{ matrix.arch }}"
 
       - name: Test
@@ -99,3 +102,55 @@ jobs:
           name: receiver-${{ matrix.arch }}
           path: receiver/issun-receiver
           if-no-files-found: error
+
+  flatpak:
+    # The Flatpak, built in Flathub's builder container for KDE's runtime 6.11 on each
+    # kind of runner, with the receiver the job above built. Then it's installed in the
+    # same container, to check what the receiver sees from Flatpak's sandbox.
+    needs: receiver
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      # flatpak-builder and flatpak run make sandboxes, which a container allows only privileged.
+      options: --privileged
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: receiver-${{ matrix.arch }}
+          path: src/Issun.Linux/flatpak/receiver
+
+      - name: Write the version for the Flatpak
+        run: |
+          set -euo pipefail
+          printf 'VERSION=%s\nDATE=%s\n' '${{ needs.receiver.outputs.version }}' '${{ needs.receiver.outputs.date }}' \
+            > src/Issun.Linux/flatpak/version.env
+          cat src/Issun.Linux/flatpak/version.env
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: src/Issun.Linux/flatpak/io.github.kaydenpmd.Issun.yml
+          bundle: issun.flatpak
+          branch: stable
+          arch: ${{ matrix.arch }}
+
+      # Flatpak's portal starts the receiver's sandboxes, and the container has no
+      # systemd, so the test runs in a D-Bus session of its own.
+      - name: Check what the receiver sees from the sandbox
+        run: |
+          set -euo pipefail
+          flatpak install --user -y --noninteractive issun.flatpak
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- python3 -I src/Issun.Linux/tests/sandbox_test.py

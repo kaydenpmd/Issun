@@ -17,3 +17,11 @@ art_cache/
 # Python bytecode, from compiling or running the parity generators in tests/
 __pycache__/
 *.py[cod]
+
+# What CI puts beside the Flatpak's recipe, and what flatpak-builder leaves (linux.yml).
+src/Issun.Linux/flatpak/receiver/
+src/Issun.Linux/flatpak/version.env
+.flatpak-builder/
+flatpak_app/
+/repo/
+*.flatpak

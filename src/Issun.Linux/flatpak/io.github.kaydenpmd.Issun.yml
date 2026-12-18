@@ -1,0 +1,199 @@
+# Issun's Flatpak, for Issun's own releases. CI builds it (.github/workflows/linux.yml)
+# in Flathub's builder container for KDE's runtime, with no network while the modules
+# build. Before that, CI builds the receiver with Native AOT and puts it in receiver/,
+# and writes version.env, with the version and the date it's built from.
+#
+# The package has both windows: Kirigami's for KDE Plasma and LXQt, and libadwaita's
+# for every other desktop. The launcher, src/Issun.Linux/issun, picks one. KDE's
+# runtime has Qt and Kirigami and no GTK 4, so the modules below build GTK 4,
+# libadwaita and PyGObject at the versions GNOME 51.2 has. Those need newer GLib and
+# Pango than the runtime has, so GLib and Pango are built too.
+id: io.github.kaydenpmd.Issun
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: issun
+finish-args:
+  # The source's pushes, Discord's CDN and the iTunes lookups.
+  - --share=network
+  # The window: Wayland, with X11 where there's no Wayland, and the GPU.
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Discord's socket, where Discord's own Linux package makes it. Flatpak binds a
+  # file only if it's there when the sandbox starts, so the receiver looks again
+  # from a new sandbox while Discord isn't found (FlatpakSandbox.Unix.cs).
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/discord-ipc-1
+  - --filesystem=xdg-run/discord-ipc-2
+  - --filesystem=xdg-run/discord-ipc-3
+  - --filesystem=xdg-run/discord-ipc-4
+  - --filesystem=xdg-run/discord-ipc-5
+  - --filesystem=xdg-run/discord-ipc-6
+  - --filesystem=xdg-run/discord-ipc-7
+  - --filesystem=xdg-run/discord-ipc-8
+  - --filesystem=xdg-run/discord-ipc-9
+  # Discord's Flatpak makes its socket in its own folder, which this makes when it
+  # isn't there, so a socket made after Issun starts still shows.
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  # Discord's Snap.
+  - --filesystem=xdg-run/snap.discord
+  # tailscaled's socket, which Issun reads Tailscale's state from
+  # (TailscaleLocalApi.Unix.cs). Connecting to a socket works on a read-only mount.
+  - --filesystem=/run/tailscale:ro
+  # The KDE window's tray icon, which people turn on in its settings.
+  - --talk-name=org.kde.StatusNotifierWatcher
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/pkgconfig
+  - /share/aclocal
+  - /share/gir-1.0
+  - /share/gtk-doc
+  - /share/doc
+  - /share/man
+  - /share/gettext
+  - /share/installed-tests
+  - '*.a'
+  - '*.la'
+modules:
+  # GTK 4.24.2 and libadwaita 1.10.0 need GLib 2.89.3 or newer, and the runtime has 2.84.
+  - name: glib
+    buildsystem: meson
+    config-opts:
+      - -Dtests=false
+      - -Dinstalled_tests=false
+      - -Ddocumentation=false
+      - -Dman-pages=disabled
+      - -Dintrospection=enabled
+      - -Dsysprof=disabled
+      - -Dselinux=disabled
+      - -Dlibelf=disabled
+    cleanup:
+      - /bin/gdbus-codegen
+      - /bin/glib-genmarshal
+      - /bin/glib-mkenums
+      - /bin/gtester*
+      - /share/glib-2.0/codegen
+      - /share/glib-2.0/gdb
+      - /share/bash-completion
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz
+        sha256: edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd
+
+  # GTK 4.24.2 needs Pango 1.58 or newer, and the runtime has 1.56.
+  - name: pango
+    buildsystem: meson
+    config-opts:
+      - -Ddocumentation=false
+      - -Dman-pages=false
+      - -Dintrospection=enabled
+      - -Dbuild-testsuite=false
+      - -Dbuild-examples=false
+      - -Dsysprof=disabled
+      - -Dlibthai=disabled
+      - -Dxft=disabled
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/pango/1.59/pango-1.59.0.tar.xz
+        sha256: 83e24a8cb7fa42c7a679789bd9793179c9f1777524f25e301b77efd7d1f2bbc0
+
+  # Without Vulkan, GTK draws with its OpenGL renderer, which needs no shader
+  # compiler to build.
+  - name: gtk
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=disabled
+      - -Dmedia-gstreamer=disabled
+      - -Dprint-cups=disabled
+      - -Dprint-cpdb=disabled
+      - -Dbroadway-backend=false
+      - -Dintrospection=enabled
+      - -Ddocumentation=false
+      - -Dman-pages=false
+      - -Dbuild-demos=false
+      - -Dbuild-testsuite=false
+      - -Dbuild-examples=false
+      - -Dbuild-tests=false
+    cleanup:
+      - /bin/gtk4-builder-tool
+      - /bin/gtk4-encode-symbolic-svg
+      - /bin/gtk4-image-tool
+      - /bin/gtk4-node-editor
+      - /bin/gtk4-path-tool
+      - /bin/gtk4-print-editor
+      - /bin/gtk4-query-settings
+      - /bin/gtk4-rendernode-tool
+      - /bin/gtk4-demo*
+      - /bin/gtk4-widget-factory
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/gtk/4.24/gtk-4.24.2.tar.xz
+        sha256: 05561abc25d1b1400136bf79ab68830cb4b053d1922ae97e551b3f19755bf3cb
+
+  - name: libadwaita
+    buildsystem: meson
+    config-opts:
+      - -Dintrospection=enabled
+      - -Dvapi=false
+      - -Ddocumentation=false
+      - -Dtests=false
+      - -Dexamples=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/libadwaita/1.10/libadwaita-1.10.0.tar.xz
+        sha256: b1bf56239269d101a6391ad4553c910eff9cc6170b803916405477ef60a66c84
+
+  # The symbolic icons the GNOME window's buttons use, which KDE's runtime doesn't have.
+  - name: adwaita-icon-theme
+    buildsystem: meson
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/adwaita-icon-theme/51/adwaita-icon-theme-51.0.tar.xz
+        sha256: ba561cf3c96305a47179fa5605856ad695c9238ea07f7093aebd9ba80c4e323b
+
+  # The GNOME window is Python. The window draws nothing with cairo, so PyGObject
+  # is built without it.
+  - name: pygobject
+    buildsystem: meson
+    config-opts:
+      - -Dpycairo=disabled
+      - -Dtests=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/pygobject/3.58/pygobject-3.58.2.tar.gz
+        sha256: 8247a76cf09b259e604d2d57320aecd5f4e904c20ce85604030f8678e3ea49e9
+
+  # The receiver, built by CI with Native AOT: Issun.Receiver for this machine's
+  # architecture, which needs only the C library.
+  - name: issun-receiver
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 issun-receiver /app/bin/issun-receiver
+    sources:
+      - type: file
+        path: receiver/issun-receiver
+
+  # The launcher, the desktop entry, the AppStream file and the icon. The
+  # AppStream file takes the version and date from version.env, which CI writes.
+  - name: issun
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 issun /app/bin/issun
+      - install -Dm644 io.github.kaydenpmd.Issun.desktop /app/share/applications/io.github.kaydenpmd.Issun.desktop
+      - install -Dm644 io.github.kaydenpmd.Issun.png /app/share/icons/hicolor/512x512/apps/io.github.kaydenpmd.Issun.png
+      - . ./version.env && sed -e "s/@VERSION@/$VERSION/" -e "s/@DATE@/$DATE/" io.github.kaydenpmd.Issun.metainfo.xml.in > io.github.kaydenpmd.Issun.metainfo.xml
+      - install -Dm644 io.github.kaydenpmd.Issun.metainfo.xml /app/share/metainfo/io.github.kaydenpmd.Issun.metainfo.xml
+    sources:
+      - type: file
+        path: ../issun
+      - type: file
+        path: io.github.kaydenpmd.Issun.desktop
+      - type: file
+        path: io.github.kaydenpmd.Issun.png
+      - type: file
+        path: io.github.kaydenpmd.Issun.metainfo.xml.in
+      - type: file
+        path: version.env

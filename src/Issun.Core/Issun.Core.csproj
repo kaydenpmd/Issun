@@ -48,4 +48,32 @@
     <InternalsVisibleTo Include="Issun.Core.Tests" />
   </ItemGroup>
 
+  <!-- The IDs of Issun's Discord applications (Discord/DiscordApplication.cs),
+       which stay out of the repository. discord-applications.props sets them.
+       On the owner's PC it's the copy at the repository's root, which
+       .gitignore keeps out, and in CI it's the one
+       .github/discord-applications.sh writes from the DISCORD_APPLICATIONS
+       secret. The search goes up from this folder, so a worktree inside the
+       repository's folder finds the root's copy too. -->
+  <PropertyGroup>
+    <IssunDiscordApplicationsFile>$([MSBuild]::GetPathOfFileAbove('discord-applications.props', '$(MSBuildThisFileDirectory)'))</IssunDiscordApplicationsFile>
+  </PropertyGroup>
+
+  <Import Project="$(IssunDiscordApplicationsFile)" Condition="'$(IssunDiscordApplicationsFile)' != ''" />
+
+  <ItemGroup>
+    <AssemblyMetadata Include="IssunDiscordListening" Value="$(IssunDiscordListening)" />
+    <AssemblyMetadata Include="IssunDiscordPlaying" Value="$(IssunDiscordPlaying)" />
+    <AssemblyMetadata Include="IssunDiscordWatching" Value="$(IssunDiscordWatching)" />
+    <AssemblyMetadata Include="IssunDiscordCompeting" Value="$(IssunDiscordCompeting)" />
+  </ItemGroup>
+
+  <!-- A build without the IDs would connect as no application, so it stops. -->
+  <Target Name="IssunNeedsDiscordApplications" BeforeTargets="CoreCompile"
+          Condition="'$(IssunDiscordListening)' == '' or '$(IssunDiscordPlaying)' == '' or '$(IssunDiscordWatching)' == '' or '$(IssunDiscordCompeting)' == ''">
+    <Error Condition="'$(IssunDiscordApplicationsFile)' == ''"
+           Text="No discord-applications.props at or above $(MSBuildThisFileDirectory). The file holds the IDs of Issun's Discord applications and stays out of the repository. Put it at the repository's root, and give a worktree outside the repository's folder a copy of the root's. In CI, .github/discord-applications.sh writes it from the DISCORD_APPLICATIONS secret. CLAUDE.md's section on the Discord applications has the rest." />
+    <Error Text="$(IssunDiscordApplicationsFile) lacks an ID. It sets IssunDiscordListening, IssunDiscordPlaying, IssunDiscordWatching and IssunDiscordCompeting." />
+  </Target>
+
 </Project>

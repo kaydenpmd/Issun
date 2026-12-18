@@ -84,6 +84,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The IDs of Issun's Discord applications, which stay out of the
+      # repository. Every job that builds Issun.Core needs this step first.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
+
       # Build identity comes from CI, not from anyone remembering to bump a
       # number. The commit's date is the version, and the short SHA ties an
       # installed .exe back to its commit.
@@ -186,6 +193,12 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+
+      # As in the Windows job.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
 
       # As the Windows job's step, asked of the receiver's project, because
       # the WinUI project doesn't load on a Mac. Directory.Build.props gives

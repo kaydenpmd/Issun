@@ -51,6 +51,7 @@ public static class IssunInfo
     public static string WithCommit(string version, string? commit) =>
         commit is null ? version : $"{version} ({commit})";
 
-    private static string? Metadata(string key) =>
+    /// <summary>A value the build stamped into Issun.Core's assembly metadata, such as IssunCommit, or null.</summary>
+    internal static string? Metadata(string key) =>
         Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;
 }

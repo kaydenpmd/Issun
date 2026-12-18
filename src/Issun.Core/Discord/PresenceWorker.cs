@@ -79,7 +79,7 @@ public sealed class PresenceWorker : IPresenceWorker
     private DiscordActivity? _lastIntended;
     private double _lastPush;
 
-    /// <param name="clientId">The application to connect as: <see cref="DiscordApplication.Id"/> unless a test says otherwise.</param>
+    /// <param name="clientId">The application to connect as, <see cref="DiscordApplication.Listening"/> unless a test says otherwise.</param>
     public PresenceWorker(
         Func<IDiscordClient> clientFactory,
         IPhoneState state,
@@ -88,9 +88,9 @@ public sealed class PresenceWorker : IPresenceWorker
         IUptimeLog uptime,
         IClock clock,
         PresenceWorkerOptions? options = null,
-        string clientId = DiscordApplication.Id)
+        string? clientId = null)
     {
-        _clientId = clientId;
+        _clientId = clientId ?? DiscordApplication.Listening;
         _clientFactory = clientFactory;
         _state = state;
         _builder = builder;

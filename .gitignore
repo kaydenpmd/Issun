@@ -14,6 +14,10 @@ TestResults/
 *.log
 art_cache/
 
+# The IDs of Issun's Discord applications, which stay out of the repository
+# (src/Issun.Core/Discord/DiscordApplication.cs says why).
+discord-applications.props
+
 # Python bytecode, from compiling or running the parity generators in tests/
 __pycache__/
 *.py[cod]

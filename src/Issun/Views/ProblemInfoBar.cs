@@ -16,9 +16,16 @@ namespace Issun.Views;
 /// build 222. InfoBar has no property for that, so this finds the TextBlock
 /// named Message in InfoBar's template (WinAppSDK 2.6.5 generic.xaml) when the
 /// template is applied, which is when the InfoBar first opens.
+///
+/// InfoBar tells screen readers its message as it opens and at no other time,
+/// so Announce reads out one that changes while it's open. Closing the InfoBar
+/// and opening it again, as the same page suggests, takes focus off a button
+/// inside it, such as Check again (tried Dec 23, 2026).
 /// </summary>
 public sealed partial class ProblemInfoBar : InfoBar
 {
+    private TextBlock? _message;
+
     public ProblemInfoBar()
     {
         IsClosable = false;
@@ -34,6 +41,11 @@ public sealed partial class ProblemInfoBar : InfoBar
             IsOpen = false;
             Visibility = Visibility.Collapsed;
         }
+        else if (IsOpen)
+        {
+            if (_message is not null)
+                Announce.Line(_message, error: true);
+        }
         else
         {
             Visibility = Visibility.Visible;
@@ -44,9 +56,10 @@ public sealed partial class ProblemInfoBar : InfoBar
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
-        if (GetTemplateChild("Message") is TextBlock message)
-            message.IsTextSelectionEnabled = true;
+        _message = GetTemplateChild("Message") as TextBlock;
+        if (_message is not null)
+            _message.IsTextSelectionEnabled = true;
         else
-            Log.Write("[ui] an InfoBar's template has no TextBlock named Message, so its message can't be selected");
+            Log.Write("[ui] an InfoBar's template has no TextBlock named Message, so its message can't be selected and a change to it isn't read out");
     }
 }

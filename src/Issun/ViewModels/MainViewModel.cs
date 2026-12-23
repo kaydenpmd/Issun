@@ -95,8 +95,9 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // ── InfoBars ──
         DiscordProblem = StatusText.DiscordProblem(s.Discord, DiscordProblem);
         ReceiverProblem = StatusText.ReceiverProblem(s.Server);
-        TailscaleProblem = StatusText.TailscaleProblem(s.Tailscale, s.Server.Port);
+        // Before the message, because a screen reader hears the severity with it.
         TailscaleIsWarning = StatusText.TailscaleProblemIsWarning(s.Tailscale);
+        TailscaleProblem = StatusText.TailscaleProblem(s.Tailscale, s.Server.Port);
         OfferFunnel = StatusText.OfferFunnel(s.Tailscale);
         if (TailscaleProblem is null)
         {

@@ -31,8 +31,9 @@ public static class Announce
     {
         if (d is not TextBlock line)
             return;
-        line.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => Line(line));
-        line.RegisterPropertyChangedCallback(LinkTextBlock.TextProperty, (_, _) => Line(line));
+        var error = e.NewValue is AutomationLiveSetting.Assertive;
+        line.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => Line(line, error));
+        line.RegisterPropertyChangedCallback(LinkTextBlock.TextProperty, (_, _) => Line(line, error));
     }
 
     /// <summary>
@@ -40,9 +41,10 @@ public static class Announce
     /// so an error is read after it's shown, and only if it can be seen then.
     /// The views call this themselves for a line that takes another's place
     /// without changing its words (Connected for Waiting...), and for a setup
-    /// page's main instruction when the page changes.
+    /// page's main instruction when the page changes. ProblemInfoBar calls it
+    /// for a message that changes while it's open.
     /// </summary>
-    public static void Line(TextBlock line) =>
+    public static void Line(TextBlock line, bool error = false) =>
         line.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             try
@@ -53,7 +55,6 @@ public static class Announce
                 var words = peer.GetName();
                 if (string.IsNullOrEmpty(words))
                     return;
-                var error = GetChanges(line) == AutomationLiveSetting.Assertive;
                 peer.RaiseNotificationEvent(AutomationNotificationKind.Other,
                     error ? AutomationNotificationProcessing.ImportantAll : AutomationNotificationProcessing.CurrentThenMostRecent,
                     words, error ? "IssunError" : "IssunStatus");

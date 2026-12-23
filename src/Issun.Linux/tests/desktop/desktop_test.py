@@ -313,7 +313,10 @@ class Gnome:
     # and GTK takes the pointer only when it's offered one, so it's made before any window
     # starts. Clutter's device type 0 is a pointer.
     POINTER = f"(globalThis.issunPointer ??= {SEAT}.create_virtual_device(0))"
-    # The keyboard that keys() types with. Clutter's device type 1 is a keyboard.
+    # The keyboard that keys() types with, made before any window starts as the pointer
+    # is. The session has no keyboard until it exists, and an Escape sent on the keyboard's
+    # first call didn't reach the open menu (run 51334596587). Clutter's device type 1 is
+    # a keyboard.
     KEYBOARD = f"(globalThis.issunKeyboard ??= {SEAT}.create_virtual_device(1))"
     # X11's key values, which Clutter takes.
     ESCAPE, CONTROL, QUESTION = 0xFF1B, 0xFFE3, 0x3F
@@ -341,10 +344,12 @@ class Gnome:
                        f"p.notify_absolute_motion(0, {x}, py); p.notify_absolute_motion(0, {x}, {y}); return [px, py]; }})()")
 
     def prepare(self):
-        """Hides the overview Shell starts in, makes the pointer, and puts the monitor at
-        200%, as on a laptop's display, so the pictures have twice the window's pixels."""
+        """Hides the overview Shell starts in, makes the pointer and the keyboard, and puts
+        the monitor at 200%, as on a laptop's display, so the pictures have twice the
+        window's pixels."""
         say(f"overview: {self.js('(Main.overview.hide(), Main.overview.visible)')}")
         say(f"pointer: {self.js(f'String({self.POINTER})')}")
+        say(f"keyboard: {self.js(f'String({self.KEYBOARD})')}")
         try:
             serial, monitors, _, _ = call("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
                                           "org.gnome.Mutter.DisplayConfig", "GetCurrentState")

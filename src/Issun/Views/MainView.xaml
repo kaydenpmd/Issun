@@ -411,7 +411,11 @@
                     <FontIcon Glyph="&#xE81C;" />
                 </tk:SettingsExpander.HeaderIcon>
                 <tk:SettingsExpander.Items>
-                    <tk:SettingsCard ContentAlignment="Left" HorizontalContentAlignment="Stretch">
+                    <!-- Vertical, not Left as in Diagnostics, because Left gives
+                         the box the width it asks for, and a box that has been
+                         narrower asks for that width again. It stayed narrow
+                         when the window was made wider. -->
+                    <tk:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
                 <StackPanel>
                     <TextBox x:Name="LogBox" IsReadOnly="True" Height="320" AcceptsReturn="True"
                              FontFamily="{StaticResource MonoFont}" FontSize="{StaticResource CaptionTextBlockFontSize}"

@@ -190,26 +190,28 @@ jobs:
           dbus-run-session -- flatpak run --command=python3 --filesystem="$PWD/src/Issun.Linux/gnome:ro" \
             io.github.kaydenpmd.Issun -I "$PWD/src/Issun.Linux/gnome/tests/run.py"
 
-      # The bundle, for the pictures below and for releases.
+      # The bundle, for the desktop tests below and for releases.
       - uses: actions/upload-artifact@v7
         with:
           name: flatpak-${{ matrix.arch }}
           path: issun.flatpak
           if-no-files-found: error
 
-  pictures:
-    # The windows on the demo's data, light and dark. The Flatpak is installed as
-    # people install it, with KDE's runtime from Flathub, on a runner that can have
-    # a virtual X display, which the builder container has no way to install. The
-    # receiver runs in the window's own sandbox here, because the demo needs
-    # neither Discord nor Tailscale, binds no port and writes only to its own temp
-    # folder. The pictures and the demo's songs go in the app's own folder, which
-    # the sandbox can read and write.
+  desktops:
+    # The Flatpak on GNOME Shell and on KWin, each started without a display in an Arch
+    # Linux container, as the lab on the branch linux-lab started them. The test installs
+    # Issun as a person does, drives the window through the accessibility bus in dark and
+    # in light, and takes the site's pictures with the desktop's own screenshot tool
+    # (src/Issun.Linux/tests/desktop). The receiver listens on a free port, and the only
+    # Discord is the test's fake.
+    name: Test on ${{ matrix.desktop }}
     needs: flatpak
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      APP_FOLDER: /home/runner/.var/app/io.github.kaydenpmd.Issun
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [gnome, kde]
 
     steps:
       - uses: actions/checkout@v7
@@ -218,68 +220,25 @@ jobs:
         with:
           name: flatpak-x86_64
 
-      # Ubuntu 24.04 lets a program make a sandbox only with AppArmor's leave, and
-      # Flatpak's bubblewrap needs one.
-      - name: Install Flatpak, Xvfb and KDE's runtime
+      # The demo's songs with their covers from Apple's catalog, as the Windows sandbox
+      # fetches them. Without them, the demo shows no cover.
+      - name: Fetch the demo's songs
+        run: python3 -I tools/demo_songs.py demo-songs
+
+      # Flatpak's bubblewrap makes a sandbox as the test's user, which Ubuntu 24.04
+      # allows only with AppArmor's leave. KWin renders without a GPU through
+      # /dev/udmabuf, which a privileged container gets with the runner's devices.
+      - name: Test the window
         run: |
           set -euo pipefail
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends flatpak xvfb
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub org.kde.Platform//6.11
-          flatpak install --user -y --noninteractive issun.flatpak
-          flatpak info --user io.github.kaydenpmd.Issun
-
-      # The demo's songs with their covers from Apple's catalog, as the Windows
-      # sandbox fetches them. Without them, the demo shows no cover.
-      - name: Fetch the demo's songs
-        run: python3 -I tools/demo_songs.py "$APP_FOLDER/demo-songs"
-
-      # Big enough for the KDE window at twice its size. Both windows draw their
-      # pictures at twice their size: the GNOME window by its own code, and the KDE
-      # window by Qt's scale factor, which it sets for a picture, as on a display at
-      # 200%.
-      - name: Start a virtual display
-        run: |
-          set -euo pipefail
-          nohup Xvfb :99 -ac -screen 0 2560x2048x24 > /tmp/xvfb.log 2>&1 &
-          mkdir -p -m 700 /tmp/runtime-$(id -u)
-          {
-            echo DISPLAY=:99
-            echo XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
-          } >> "$GITHUB_ENV"
-          mkdir -p "$APP_FOLDER/pictures"
-
-      # Each window, light and dark, on its main page and on setup's first step. The
-      # KDE window runs as on Plasma, which names itself KDE, so Qt loads KDE's
-      # platform theme. A picture that fails doesn't stop the others, and the step
-      # fails at the end.
-      - name: Draw the windows
-        run: |
-          set -uo pipefail
-          failed=0
-          draw() {
-            local desktop=$1 name=$2
-            shift 2
-            local desktop_env=()
-            if [ "$desktop" = kde ]; then desktop_env=(--env=XDG_CURRENT_DESKTOP=KDE); fi
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
-              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" "${desktop_env[@]}" io.github.kaydenpmd.Issun \
-              --desktop "$desktop" --screenshot "$APP_FOLDER/pictures/$name.png" "$@" || failed=1
-          }
-          for desktop in gnome kde; do
-            for theme in dark light; do
-              draw "$desktop" "$desktop-$theme" --theme "$theme" --expanded
-              draw "$desktop" "$desktop-setup-$theme" --theme "$theme" --setup-page 0 --demo-tailscale 2
-            done
-          done
-          ls -l "$APP_FOLDER/pictures"
-          exit "$failed"
+          sudo modprobe udmabuf || echo "this runner's kernel has no udmabuf"
+          docker run --rm --privileged -v "$PWD:/w" -w /w archlinux:latest \
+            bash src/Issun.Linux/tests/desktop/container.sh '${{ matrix.desktop }}'
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: pictures
-          path: ${{ env.APP_FOLDER }}/pictures/*.png
+          name: desktop-${{ matrix.desktop }}
+          path: out/${{ matrix.desktop }}
           if-no-files-found: warn

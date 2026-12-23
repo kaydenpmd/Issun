@@ -74,6 +74,7 @@ class FakeDiscord:
         self.path = path
         self.name = name
         self.handshakes = []
+        self.activities = []
         self.connections = []
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(str(path))
@@ -107,6 +108,7 @@ class FakeDiscord:
                     self._write(connection, 4, body)
                 elif op == 1 and body.get("cmd") == "SET_ACTIVITY":
                     say(f"{self.name}: SET_ACTIVITY")
+                    self.activities.append(body.get("args", {}).get("activity"))
                     self._write(connection, 1, {"cmd": "SET_ACTIVITY", "data": body.get("args", {}).get("activity"), "evt": None, "nonce": body.get("nonce")})
         except (OSError, EOFError, ValueError):
             pass

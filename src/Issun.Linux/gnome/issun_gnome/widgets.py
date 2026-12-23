@@ -151,13 +151,16 @@ def text_label(text, links=True):
 
 
 def render_png(window, path, scale=2):
-    """Renders the window, as it's laid out now, to a PNG at scale times its size, for
-    --screenshot. Returns the picture's size."""
-    width, height = window.get_width(), window.get_height()
-    paintable = Gtk.WidgetPaintable.new(window)
+    """Renders the window's last frame to a PNG at scale times its size, for --screenshot.
+    Returns the picture's size. The frame is drawn at its own size, which can be larger
+    than the window's. Drawn at get_width() by get_height(), 590 by 810, it was squeezed,
+    and the QR code's modules came out 5.93 pixels high at 2x, not 6 (CI run
+    51231680996)."""
+    image = Gtk.WidgetPaintable.new(window).get_current_image()
+    width, height = image.get_intrinsic_width(), image.get_intrinsic_height()
     snapshot = Gtk.Snapshot.new()
     snapshot.scale(scale, scale)
-    paintable.snapshot(snapshot, width, height)
+    image.snapshot(snapshot, width, height)
     node = snapshot.to_node()
     renderer = window.get_renderer()
     texture = renderer.render_texture(node, Graphene.Rect().init(0, 0, width * scale, height * scale))

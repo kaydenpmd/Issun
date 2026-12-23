@@ -94,9 +94,11 @@ public sealed class DemoHost : IIssunHost
         _createdAt = _clock.Now;
         _startPhase = ((startPhase % Script.Length) + Script.Length) % Script.Length;
         _settings = new Settings { Key = NewKey() };
+        // What Issun says when Funnel has never been set up, from the same code as
+        // the real probe. On Linux the command has sudo, which a picture of the
+        // Linux demo in CI run 51276805992 showed without.
         _tailscale = new TailscaleStatus(true, true, DemoDnsName, FunnelOn: false, FunnelTargetsPort: false,
-            "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, " +
-            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: OnWindows ? false : null);
+            TailscaleCli.Assess(new TailscaleCli.FunnelConfig(), DemoDnsName, 8787).Detail, Unattended: OnWindows ? false : null);
         _tailscale = tailscaleState switch
         {
             0 => new TailscaleStatus(false, false, null, false, false, TailscaleCli.NotInstalledDetail),

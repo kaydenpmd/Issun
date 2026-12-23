@@ -97,7 +97,7 @@ FormCard.FormCard {
         trailing: CopyButton {
             text: "Copy Endpoint to Clipboard"
             enabled: card.codeEndpoint !== ""
-            onClicked: issun.copyToClipboard(card.codeEndpoint, "endpoint")
+            onClicked: issun.copyToClipboard(card.codeEndpoint, "endpoint", "Endpoint copied to clipboard")
         }
     }
 
@@ -131,7 +131,7 @@ FormCard.FormCard {
                 CopyButton {
                     text: "Copy Key to Clipboard"
                     enabled: issun.key !== ""
-                    onClicked: issun.copyToClipboard(issun.key, "key")
+                    onClicked: issun.copyToClipboard(issun.key, "key", "Key copied to clipboard")
                 }
             }
         }

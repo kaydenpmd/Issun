@@ -6,8 +6,10 @@ throwaway Arch Linux container, with the Flatpak CI built installed for the test
 It drives the window through the accessibility bus:
 
 1. Pictures of the demo, taken by the desktop's own screenshot tool: setup's first step,
-   and the main page with the QR code open. Then the window's own --screenshot. Each
-   GNOME picture's cover is checked for a picture of its own.
+   and the main page with the QR code open. On GNOME, the main menu with Keyboard
+   Shortcuts in it, and the dialog that Ctrl+? opens. On KDE, the passive notification
+   after Copy Endpoint to Clipboard. Then the window's own --screenshot. Each GNOME
+   picture's cover is checked for a picture of its own.
 2. Setup opens on the first run and closes after Finish.
 3. A fake source pushes a song, and the window and a fake Discord get it.
 4. With Discord gone, the window says so, and the message goes when Discord is back.
@@ -305,10 +307,16 @@ class Gnome:
         except (GLib.Error, ValueError) as error:
             return f"error: {error}"
 
-    # The pointer that open_row() clicks with, which GNOME Shell makes. The session has no
-    # pointer until it exists, and GTK takes the pointer only when it's offered one, so it's
-    # made before any window starts.
-    POINTER = "(globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0))"
+    # GNOME Shell's seat, which makes the test's pointer and keyboard.
+    SEAT = "global.stage.context.get_backend().get_default_seat()"
+    # The pointer that open_row() clicks with. The session has no pointer until it exists,
+    # and GTK takes the pointer only when it's offered one, so it's made before any window
+    # starts. Clutter's device type 0 is a pointer.
+    POINTER = f"(globalThis.issunPointer ??= {SEAT}.create_virtual_device(0))"
+    # The keyboard that keys() types with. Clutter's device type 1 is a keyboard.
+    KEYBOARD = f"(globalThis.issunKeyboard ??= {SEAT}.create_virtual_device(1))"
+    # X11's key values, which Clutter takes.
+    ESCAPE, CONTROL, QUESTION = 0xFF1B, 0xFFE3, 0x3F
 
     # Issun's windows, in GNOME Shell's JavaScript.
     WINDOWS = f"global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r})"
@@ -356,10 +364,7 @@ class Gnome:
         """Takes Shell's picture of the window, which has its shadow round it, and returns
         where the window starts in it and how wide it is there, in pixels, or None."""
         self.focus()
-        try:
-            say(f"window picture: {call('org.gnome.Shell.Screenshot', '/org/gnome/Shell/Screenshot', 'org.gnome.Shell.Screenshot', 'ScreenshotWindow', GLib.Variant('(bbbs)', (True, False, False, str(path))))}")
-        except GLib.Error as error:
-            say(f"window picture failed: {error}")
+        if not self.shot("window", "ScreenshotWindow", "(bbbs)", True, False, False, str(path)):
             return None
         # The picture is the window's buffer, and the frame is the window without its shadow.
         rects = self.window_js("const f = w.get_frame_rect(), b = w.get_buffer_rect(); return [f.x - b.x, f.y - b.y, f.width, b.width];")
@@ -369,12 +374,62 @@ class Gnome:
         k = width_of(path) / rects[3]
         return rects[0] * k, rects[1] * k, rects[2] * k
 
-    def screen(self, path):
+    def shot(self, what, method, signature, *args):
+        """Calls METHOD of GNOME Shell's Screenshot interface and logs its answer as the
+        picture of WHAT. Returns whether Shell answered."""
         try:
-            call("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot",
-                 "Screenshot", GLib.Variant("(bbs)", (False, False, str(path))))
+            answer = call("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot",
+                          method, GLib.Variant(signature, args))
+            say(f"{what} picture: {answer}")
+            return True
         except GLib.Error as error:
-            say(f"screen picture failed: {error}")
+            say(f"{what} picture failed: {error}")
+            return False
+
+    def screen(self, path):
+        self.shot("screen", "Screenshot", "(bbs)", False, False, str(path))
+
+    def area(self, path):
+        """A picture of the part of the screen that Issun's windows cover. An open menu is a
+        window of its own, which ScreenshotWindow leaves out, so this takes them together."""
+        rects = self.window_js("return global.get_window_actors().map(a => a.meta_window).filter(o => o.get_pid() === w.get_pid())"
+                               ".map(o => { const f = o.get_frame_rect(); return [f.x, f.y, f.width, f.height]; });")
+        if not isinstance(rects, list) or not rects:
+            say(f"can't take the windows' picture: their places are {rects}")
+            return
+        x, y = min(r[0] for r in rects), min(r[1] for r in rects)
+        width, height = max(r[0] + r[2] for r in rects) - x, max(r[1] + r[3] for r in rects) - y
+        self.shot(f"the area of {len(rects)} windows at {[x, y, width, height]}", "ScreenshotArea", "(iiiibs)",
+                  x, y, width, height, False, str(path))
+
+    def keys(self, *keyvals):
+        """Presses KEYVALS in order and lets them go in reverse, as a hand would. A key's
+        state is 1 while pressed and 0 once released, and Mutter presses Shift itself for
+        a key such as ?."""
+        steps = [f"k.notify_keyval(0, {v}, 1)" for v in keyvals] + [f"k.notify_keyval(0, {v}, 0)" for v in reversed(keyvals)]
+        code = f"(() => {{ const k = {self.KEYBOARD}; {'; '.join(steps)}; return true; }})()"
+        say(f"keys {[hex(v) for v in keyvals]}: {self.js(code)}")
+
+    def more_pictures(self, results, scheme):
+        """The main menu with Keyboard Shortcuts in it, and the dialog that Ctrl+? opens.
+        GTK gives a menu's items no action on the accessibility bus, as it gives an
+        expander row's header none, so the keyboard opens the dialog. The window still has
+        the focus that picture() gave it."""
+        results.check(press("Main Menu") is not None, "the main menu button")
+        if results.check(wait_text("Keyboard Shortcuts", 10, on_screen=True), "the main menu has Keyboard Shortcuts"):
+            path = self.out / f"gnome-menu-{scheme}.png"
+            self.area(path)
+            check_picture(results, path, scheme, "the main menu")
+        self.keys(self.ESCAPE)
+        results.check(wait_text("Keyboard Shortcuts", 10, present=False, on_screen=True), "Escape closes the main menu")
+        # The window takes the keyboard back from the menu.
+        time.sleep(1)
+        self.keys(self.CONTROL, self.QUESTION)
+        if results.check(wait_text("Show Keyboard Shortcuts", 10, on_screen=True), "Ctrl+? opens the keyboard shortcuts"):
+            path = self.out / f"gnome-shortcuts-{scheme}.png"
+            self.picture(path)
+            check_picture(results, path, scheme, "the keyboard shortcuts", page=True)
+            dump(self.out, "shortcuts")
 
     def close_window(self):
         say(f"closed: {self.js(f'(() => {{ const ws = {self.WINDOWS}; ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")
@@ -512,6 +567,15 @@ class Kde:
     @staticmethod
     def open_row(name):
         press(name)
+
+    def more_pictures(self, results, scheme):
+        """The passive notification after Copy Endpoint to Clipboard, taken at once, because
+        it goes after a few seconds."""
+        results.check(press("Copy Endpoint to Clipboard") is not None, "Copy Endpoint to Clipboard")
+        if results.check(wait_text("Endpoint copied to clipboard", 10, on_screen=True), "the window says it copied the endpoint"):
+            path = self.out / f"kde-copied-{scheme}.png"
+            self._spectacle("--activewindow", path)
+            check_picture(results, path, scheme, "the copied endpoint's notification", page=True)
 
     def before_close(self, results):
         """Turns the tray icon on, which shows while something's wrong and the window is
@@ -671,6 +735,7 @@ def pictures(desktop, results, out, scheme):
         if desktop.name == "gnome":
             cover = cover_rect()
             check_cover(results, path, cover, frame, "the main page")
+        desktop.more_pictures(results, scheme)
     finally:
         app.kill()
     save_log(out, "pictures")

@@ -122,12 +122,16 @@ class Application(Adw.Application):
 
         if not self.options.demo:
             self.prefs = prefs.load(log)
-        for name, handler in (("quit", self._quit_action), ("about", self._about), ("setup", self._setup_again)):
+        for name, handler in (("quit", self._quit_action), ("about", self._about), ("setup", self._setup_again),
+                              ("shortcuts", self._shortcuts)):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", handler)
             self.add_action(action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("window.close", ["<Control>w"])
+        # Ctrl+? opens the keyboard shortcuts, as in GNOME's own apps (libadwaita 1.10's
+        # adw-application.c).
+        self.set_accels_for_action("app.shortcuts", ["<Control>question"])
 
         # Issun keeps running with its window closed.
         self.hold()
@@ -191,6 +195,23 @@ class Application(Adw.Application):
         self.receiver.log("[ui] menu: About Issun")
         shown = version() or (self.receiver.hello or {}).get("version") or "unknown"
         Adw.AboutDialog(application_name="Issun", application_icon=APP_ID, version=shown).present(self.window)
+
+    def _shortcuts(self, _action, _parameter):
+        """GNOME's keyboard shortcuts dialog, with the shortcuts the window has. The items
+        and their words are Loupe's, Snapshot's and Pika Backup's (design library,
+        templates/app-parts/NOTES.md, GNOME)."""
+        self.receiver.log("[ui] menu: Keyboard Shortcuts")
+        section = Adw.ShortcutsSection(title="General")
+        section.add(Adw.ShortcutsItem.new_from_action("Show Keyboard Shortcuts", "app.shortcuts"))
+        # GTK's and libadwaita's own keys: F10 opens a primary menu, and Alt+Left goes back
+        # from Diagnostics.
+        section.add(Adw.ShortcutsItem.new("Main Menu", "F10"))
+        section.add(Adw.ShortcutsItem.new("Back", "<Alt>Left"))
+        section.add(Adw.ShortcutsItem.new_from_action("Close Window", "window.close"))
+        section.add(Adw.ShortcutsItem.new_from_action("Quit", "app.quit"))
+        dialog = Adw.ShortcutsDialog()
+        dialog.add(section)
+        dialog.present(self.window)
 
     def set_start_at_login(self, wanted):
         """Turns starting at login on or off through the Background portal, and keeps

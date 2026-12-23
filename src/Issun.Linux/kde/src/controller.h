@@ -88,7 +88,7 @@ public:
     bool activate(const QStringList &arguments);
 
     Q_INVOKABLE void log(const QString &line);
-    Q_INVOKABLE void copyToClipboard(const QString &text, const QString &what);
+    Q_INVOKABLE void copyToClipboard(const QString &text, const QString &what, const QString &message);
     Q_INVOKABLE void newKey();
     Q_INVOKABLE void turnOnFunnel();
     Q_INVOKABLE void checkTailscale();

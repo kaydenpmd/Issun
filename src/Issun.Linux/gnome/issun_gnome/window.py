@@ -281,7 +281,9 @@ class Window(Adw.ApplicationWindow):
         first = Gio.Menu()
         first.append("_Set Up Again…", "app.setup")
         menu.append_section(None, first)
+        # GNOME's standard items go in the last group (GNOME HIG, Menus).
         last = Gio.Menu()
+        last.append("_Keyboard Shortcuts", "app.shortcuts")
         last.append("_About Issun", "app.about")
         menu.append_section(None, last)
         menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,

@@ -316,11 +316,14 @@ void Controller::log(const QString &line)
     m_receiver->log(line);
 }
 
-void Controller::copyToClipboard(const QString &text, const QString &what)
+void Controller::copyToClipboard(const QString &text, const QString &what, const QString &message)
 {
-    // KDE's guidelines show success by what changes on screen, not with a message.
     QGuiApplication::clipboard()->setText(text);
     log(QStringLiteral("[ui] copied the %1").arg(what));
+    // A copy changes nothing on screen, so a passive notification says it happened, as in
+    // KDE's own apps: "Booking reference copied to clipboard" in Itinerary (b20b945,
+    // src/app/BookingCard.qml:42) and "Conversation copied to clipboard" in NeoChat.
+    Q_EMIT passiveMessage(message);
 }
 
 void Controller::newKey()

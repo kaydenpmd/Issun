@@ -77,8 +77,18 @@ jobs:
           echo "date=$(git log -1 --format=%cd --date=format:%Y-%m-%d HEAD)" >> "$GITHUB_OUTPUT"
           echo "Building Issun ${VERSION} (${SHA}) for ${{ matrix.arch }}"
 
+      # The tests run up to 4 times, as the Mac job's do in build.yml, at the
+      # owner's request of Dec 17, 2026: "ideally keep trying until it works".
+      # A failed try leaves a warning on the run, so a test that fails now and
+      # then still shows. In run 51254203070, PresenceWorker's test of a refusal
+      # on one connection waited 10 s for its next track on ARM and failed.
       - name: Test
-        run: dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj
+        run: |
+          for TRY in 1 2 3 4; do
+            dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj && exit 0
+            echo "::warning::Issun.Core's tests failed on Linux ${{ matrix.arch }}, try $TRY of 4."
+          done
+          exit 1
 
       - name: Publish the receiver
         run: |

@@ -66,6 +66,17 @@ Controller::Controller(const Options &options, QObject *parent)
     connect(m_receiver, &Receiver::changed, this, &Controller::receiverChanged);
     if (!m_options.demo)
         loadPrefs();
+    // The status line's time gains its date once the day changes, but the receiver
+    // sends nothing then, because its snapshot stays the same. Windows writes its tray
+    // tooltip again at each change from the host, whose heartbeat makes one every 5
+    // seconds (IssunHost.cs). A timer for midnight would fire late after the computer
+    // sleeps, because Qt's timers run on the monotonic clock.
+    auto *minute = new QTimer(this);
+    connect(minute, &QTimer::timeout, this, [this] {
+        m_portal->setStatus(statusLine());
+        updateTray();
+    });
+    minute->start(60 * 1000);
 }
 
 Controller::~Controller() = default;

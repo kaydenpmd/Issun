@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from datetime import datetime
 
 from issun_gnome import text
 
@@ -123,9 +124,22 @@ class StatusLine(unittest.TestCase):
     def test_order(self):
         self.assertEqual(text.status_line(snapshot(server={"listening": False, "port": 48000})), "Not listening on port 48000")
         self.assertEqual(text.status_line(snapshot()), "Waiting for the first push")
-        self.assertEqual(text.status_line(snapshot(lastCheckinAt=5, phoneSilent=True)), "The source stopped checking in")
         self.assertEqual(text.status_line(snapshot(lastCheckinAt=5, discord={"state": "disconnected"})), "Discord isn’t connected")
         self.assertEqual(text.status_line(snapshot(lastCheckinAt=5)), "Not playing")
+
+    def test_a_quiet_source(self):
+        quiet = snapshot(lastCheckinAt=datetime(2026, 12, 23, 10, 45).timestamp(), phoneSilent=True)
+        later = datetime(2026, 12, 23, 21, 14)
+        self.assertEqual(text.status_line(quiet, twelve_hour=True, now=later), "Source quiet since 10:45 AM")
+        self.assertEqual(text.status_line(quiet, twelve_hour=False, now=later), "Source quiet since 10:45")
+        self.assertEqual(text.status_line(quiet, twelve_hour=True, now=datetime(2026, 12, 24, 9, 0)),
+                         "Source quiet since December 23, 10:45 AM")
+
+    def test_clock(self):
+        self.assertEqual(text.clock(datetime(2026, 12, 23, 0, 5), True), "12:05 AM")
+        self.assertEqual(text.clock(datetime(2026, 12, 23, 12, 0), True), "12:00 PM")
+        self.assertEqual(text.clock(datetime(2026, 12, 23, 21, 14), True), "9:14 PM")
+        self.assertEqual(text.clock(datetime(2026, 12, 23, 9, 5), False), "09:05")
 
     def test_fewer_than_96_characters(self):
         line = text.status_line(snapshot(track={"title": "t" * 80, "artist": "a" * 80}))

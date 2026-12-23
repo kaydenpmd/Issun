@@ -4,6 +4,7 @@
 // a problem is the receiver's own sentence with the buttons that can fix it.
 #pragma once
 
+#include <QDateTime>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -49,10 +50,11 @@ std::optional<Problem> tailscaleProblem(const QJsonObject &tailscale, int port);
 bool sourceConnected(const QJsonObject &snapshot);
 
 // One line for the Background portal's status and the tray icon's tooltip: what's
-// playing, otherwise the thing most worth knowing, in the order of Windows' tray
-// tooltip (TrayText.cs). The portal asks for fewer than 96 characters.
-// An empty snapshot means the receiver hasn't sent one yet.
-QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem);
+// playing, otherwise the thing most worth knowing, in the order and words of Windows'
+// tray tooltip (TrayText.cs). The portal asks for fewer than 96 characters.
+// An empty snapshot means the receiver hasn't sent one yet. A quiet source's time is
+// written beside now, which is the clock's time unless a test gives one.
+QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem, const QDateTime &now = QDateTime());
 
 // Where the window fetches a cover, by Windows' CoverUrl.ForWindow and the GNOME
 // window's covers.for_window: Issun's own covers from 127.0.0.1, because the public

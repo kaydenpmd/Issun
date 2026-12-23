@@ -1,6 +1,7 @@
 #include "issuntext.h"
 
 #include <QJsonDocument>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QUrl>
 
@@ -23,6 +24,15 @@ bool funnelReachesIssun(const QJsonObject &t)
 bool clean(const QJsonObject &t)
 {
     return funnelReachesIssun(t) && present(t.value(u"detail")).isEmpty();
+}
+
+// A past moment as Windows' TimeText.Moment writes one: the time in the locale's short
+// form, and on another day the month and day before it, such as September 20, 9:14 PM.
+QString moment(const QDateTime &at, const QDateTime &now)
+{
+    const QLocale locale;
+    const QString time = locale.toString(at.time(), QLocale::ShortFormat);
+    return at.date() == now.date() ? time : locale.toString(at.date(), u"MMMM d") + u", " + time;
 }
 }
 
@@ -123,11 +133,12 @@ bool sourceConnected(const QJsonObject &snapshot)
     return snapshot.value(u"lastCheckinAt").toDouble() > 0 && !snapshot.value(u"phoneSilent").toBool();
 }
 
-QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem)
+QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem, const QDateTime &now)
 {
     QString line;
     const QJsonObject server = snapshot.value(u"server").toObject();
     const QJsonObject track = snapshot.value(u"track").toObject();
+    const double lastCheckin = snapshot.value(u"lastCheckinAt").toDouble();
     if (!receiverProblem.isEmpty())
         line = receiverProblem;
     else if (snapshot.isEmpty())
@@ -136,10 +147,12 @@ QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem)
         line = QStringLiteral("%1 · %2").arg(track.value(u"title").toString(), track.value(u"artist").toString());
     else if (!server.value(u"listening").toBool())
         line = QStringLiteral("Not listening on port %1").arg(server.value(u"port").toInt());
-    else if (snapshot.value(u"lastCheckinAt").toDouble() <= 0)
+    else if (lastCheckin <= 0)
         line = QStringLiteral("Waiting for the first push");
     else if (snapshot.value(u"phoneSilent").toBool())
-        line = QStringLiteral("The source stopped checking in");
+        line = QStringLiteral("Source quiet since %1")
+                   .arg(moment(QDateTime::fromSecsSinceEpoch(qint64(lastCheckin)),
+                               now.isValid() ? now : QDateTime::currentDateTime()));
     else if (snapshot.value(u"discord").toObject().value(u"state").toString() != u"connected")
         line = QStringLiteral("Discord isn’t connected");
     else

@@ -121,7 +121,6 @@ FormCard.FormCardPage {
     // 2. The relay.
     SourceCard {
         visible: page.step === 1
-        withPort: false
     }
 
     // 3. Starting at login.

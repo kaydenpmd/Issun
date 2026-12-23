@@ -38,24 +38,23 @@ def text_row(label):
 
 class SourceRows:
     """The rows that connect a relay: status, QR code, endpoint, key, a new key and the
-    port. The window and the setup dialog each have their own, built the same way."""
+    port. The window and the setup dialog each have their own, built the same way, as
+    Windows' setup and main window share one control, which the owner asked for on
+    Nov 12, 2026."""
 
-    def __init__(self, receiver, log, toast, with_status=True, with_port=True):
+    def __init__(self, receiver, toast):
         self.receiver = receiver
-        self.log = log
+        self.log = receiver.log
         self.toast = toast
         self._updating = False
         self._edited = False
         self.rows = []
 
-        if with_status:
-            self.status = Adw.ActionRow(title="Status", use_markup=False)
-            self.status.add_css_class("property")
-            self.spinner = Adw.Spinner()
-            self.status.add_suffix(self.spinner)
-            self.rows.append(self.status)
-        else:
-            self.status = None
+        self.status = Adw.ActionRow(title="Status", use_markup=False)
+        self.status.add_css_class("property")
+        self.spinner = Adw.Spinner()
+        self.status.add_suffix(self.spinner)
+        self.rows.append(self.status)
 
         self.code_row = Adw.ExpanderRow(title="QR Code")
         self.code = QrCode()
@@ -82,12 +81,9 @@ class SourceRows:
         new_key.connect("activated", self._new_key)
         self.rows.append(new_key)
 
-        if with_port:
-            self.port = Adw.ActionRow(title="Port", use_markup=False, subtitle_selectable=True)
-            self.port.add_css_class("property")
-            self.rows.append(self.port)
-        else:
-            self.port = None
+        self.port = Adw.ActionRow(title="Port", use_markup=False, subtitle_selectable=True)
+        self.port.add_css_class("property")
+        self.rows.append(self.port)
 
     def add_to(self, group):
         for row in self.rows:
@@ -103,18 +99,16 @@ class SourceRows:
         snapshot = self.receiver.snapshot
         settings = self.receiver.settings or {}
         self._updating = True
-        if self.status is not None:
-            connected = text.source_connected(snapshot)
-            self.status.set_subtitle("Connected" if connected else "Waiting…")
-            self.spinner.set_visible(not connected)
+        connected = text.source_connected(snapshot)
+        self.status.set_subtitle("Connected" if connected else "Waiting…")
+        self.spinner.set_visible(not connected)
         own = self.own_endpoint() or ""
         if not self._edited and self.endpoint.get_text() != own:
             self.endpoint.set_text(own)
         key = settings.get("key") or ""
         if self.key.get_text() != key:
             self.key.set_text(key)
-        if self.port is not None:
-            self.port.set_subtitle(str(settings.get("port", "")))
+        self.port.set_subtitle(str(settings.get("port", "")))
         self._updating = False
         self._update_code()
 
@@ -265,7 +259,7 @@ class Window(Adw.ApplicationWindow):
         self.toasts.set_child(self.navigation)
         self.set_content(self.toasts)
 
-        self.source = SourceRows(receiver, receiver.log, self.toast)
+        self.source = SourceRows(receiver, self.toast)
         self.navigation.add(self._main_page())
         self.diagnostics = Diagnostics(self)
         self.navigation.connect("pushed", lambda nav: receiver.log(f"[ui] page: {nav.get_visible_page().get_title()}"))
@@ -322,9 +316,15 @@ class Window(Adw.ApplicationWindow):
         settings.add(self.login)
         self.public = Adw.SwitchRow(
             title="_Public Now Playing", use_underline=True,
-            subtitle="Lets a web page read what’s playing from this computer’s address without the key")
+            subtitle="Lets a web page read what you’re playing from this computer’s address without the key")
         self.public.connect("notify::active", self._public_changed)
         settings.add(self.public)
+        # Windows' second line, which shows all the time and is marked as a warning while
+        # the switch is on. Files marks a warning under a row as a caption in the warning
+        # color, below the rows of the same group (Nautilus 46ddf26's compress dialog).
+        self.public_note = Gtk.Label(label="Anyone who has the address can then see what you’re listening to",
+                                     xalign=0, wrap=True, margin_top=6, css_classes=["caption", "dimmed"])
+        settings.add(self.public_note)
         page.add(settings)
 
         more = Adw.PreferencesGroup()
@@ -456,9 +456,10 @@ class Window(Adw.ApplicationWindow):
         self.app.set_start_at_login(row.get_active())
 
     def _public_changed(self, row, _param):
+        wanted = row.get_active()
+        self.public_note.set_css_classes(["caption", "warning" if wanted else "dimmed"])
         if self._updating:
             return
-        wanted = row.get_active()
         self.receiver.log(f"[ui] settings: Public Now Playing {'on' if wanted else 'off'}")
 
         def done(reply):

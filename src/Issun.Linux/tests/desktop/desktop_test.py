@@ -6,17 +6,22 @@ throwaway Arch Linux container, with the Flatpak CI built installed for the test
 It drives the window through the accessibility bus:
 
 1. Pictures of the demo, taken by the desktop's own screenshot tool: setup's first step,
-   and the main page with the QR code open. On GNOME, the main menu with Keyboard
-   Shortcuts in it, and the dialog that Ctrl+? opens. On KDE, the passive notification
-   after Copy Endpoint to Clipboard. Then the window's own --screenshot. Each GNOME
-   picture's cover is checked for a picture of its own.
+   setup's second step with the Port row, as the main page has it, and the main page
+   with the QR code open. On GNOME, the main menu with Keyboard Shortcuts in it, and
+   the dialog that Ctrl+? opens. On KDE, the passive notification after Copy Endpoint
+   to Clipboard. Then the window's own --screenshot. Each GNOME picture's cover is
+   checked for a picture of its own.
 2. Setup opens on the first run and closes after Finish.
 3. A fake source pushes a song, and the window and a fake Discord get it.
 4. With Discord gone, the window says so, and the message goes when Discord is back.
-5. Closing the window leaves the receiver running. On GNOME, Shell lists Issun under
-   Background Apps, and Issun quits from there. On KDE, the tray icon shows, opening
-   Issun again shows the window, and Issun quits from the tray icon's menu. Kirigami's
-   main menu button takes no action from the accessibility bus.
+   Then a picture of the window with Public now playing turned on, which marks its
+   second line as a warning.
+5. Closing the window leaves the receiver running. The source goes quiet, and the
+   status line says since when. On GNOME, Shell lists Issun under Background Apps with
+   that line, in a picture of the menu, and Issun quits from there. On KDE, the tray
+   icon shows with that line, opening Issun again shows the window, and Issun quits
+   from the tray icon's menu. Kirigami's main menu button takes no action from the
+   accessibility bus.
 6. issun.log has the window's lines, the song and the quit.
 7. In dark mode, the site's picture: the whole desktop, with the demo's main page.
 
@@ -156,6 +161,14 @@ def press(name, seconds=15):
         time.sleep(0.5)
 
 
+def rows_showing(name):
+    """How many rows named NAME are on show. On GNOME that counts the main window's rows
+    behind setup's dialog too."""
+    app = window_app()
+    nodes = atspi.find_all(app, name, role="list item") if app else []
+    return len([n for n in nodes if atspi.safe(n.get_name, "") == name and atspi.is_showing(n)])
+
+
 def dump(out, name):
     app = window_app()
     if app is None:
@@ -222,9 +235,13 @@ def clear_state():
     shutil.rmtree(Path.home() / ".config" / "autostart", ignore_errors=True)
 
 
+def log_text():
+    return "\n".join(p.read_text(errors="replace") for p in sorted(APP_HOME.rglob("issun.log")))
+
+
 def save_log(out, name):
     """Copies issun.log to OUT and returns its text."""
-    text = "\n".join(p.read_text(errors="replace") for p in sorted(APP_HOME.rglob("issun.log")))
+    text = log_text()
     (out / f"issun-{name}.log").write_text(text)
     return text
 
@@ -484,18 +501,32 @@ class Gnome:
         self.js(f"{self.POINTER}.notify_button(0, 1, 0)")
         say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer from {moved} to {under}")
 
+    PUBLIC = "Public Now Playing"
+
     def before_close(self, results):
         return []
 
     # Background Apps in Quick Settings, from GNOME Shell 51.2's js/ui/status/backgroundApps.js.
-    ITEM = (f"Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]._appsSection"
-            f"._getMenuItems().find(i => i.app?.get_id() === '{APP}.desktop')")
+    TOGGLE = "Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]"
+    ITEM = f"{TOGGLE}._appsSection._getMenuItems().find(i => i.app?.get_id() === '{APP}.desktop')"
 
-    def quit(self, results):
-        """Issun's line under Background Apps, then its close button, which asks the app
-        to run its quit action."""
+    def quit(self, results, scheme):
+        """Issun's line under Background Apps, in a picture of the menu as a person opens
+        it from Quick Settings, then its close button, which asks the app to run its quit
+        action."""
         status = wait_until(lambda: self.js(f"(() => {{ const i = {self.ITEM}; return i ? [i.message ?? ''] : null; }})()"), 60)
-        results.check(isinstance(status, list), "GNOME Shell lists Issun under Background Apps", f"status line {status!r}")
+        results.check(isinstance(status, list) and status[0].startswith("Source quiet since"),
+                      "GNOME Shell lists Issun under Background Apps, quiet since when", f"status line {status!r}")
+        opened = self.js(f"(() => {{ Main.panel.statusArea.quickSettings.menu.open(false); {self.TOGGLE}.menu.open(false); return {self.TOGGLE}.menu.isOpen; }})()")
+        say(f"Background Apps' menu open: {opened}")
+        if results.check(opened is True, "Quick Settings opens Background Apps"):
+            time.sleep(1)
+            path = self.out / f"gnome-background-{scheme}.png"
+            self.screen(path)
+            # The whole screen is mostly wallpaper, whose gray says nothing about the
+            # menu's style, so only check_picture's first check applies.
+            results.check(path.exists(), "a picture of Background Apps", path.name)
+        self.js("Main.panel.statusArea.quickSettings.menu.close(false)")
         clicked = self.js(f"(() => {{ const i = {self.ITEM}; if (!i) return 'not listed'; const b = i.get_children().find(c => c.has_style_class_name?.('icon-button')); if (!b) return 'no close button'; b.emit('clicked', 1); return 'clicked'; }})()")
         results.check(clicked == "clicked", "Background Apps' close button", clicked)
         return "[ui] the quit action, from Ctrl+Q or GNOME Shell's Background Apps"
@@ -571,6 +602,15 @@ class Kde:
 
     @staticmethod
     def open_row(name):
+        """Presses the row named NAME. A row out of view gets the focus first, which makes
+        Kirigami Addons' FormCardPage scroll to it (FormCardPage.qml at 3adffef), so the
+        next picture shows it."""
+        app = window_app()
+        rows = [n for n in atspi.find_all(app, name) if atspi.safe(n.get_name, "") == name] if app else []
+        if rows and not any(atspi.is_showing(n) for n in rows):
+            focused = any(atspi.safe(lambda n=n: atspi.Atspi.Component.grab_focus(n), False) for n in rows)
+            say(f"{name!r} is out of view, so it gets the focus: {focused}")
+            time.sleep(1)
         press(name)
 
     def more_pictures(self, results, scheme):
@@ -582,6 +622,8 @@ class Kde:
             self._spectacle("--activewindow", path)
             check_picture(results, path, scheme, "the copied endpoint's notification", page=True)
 
+    PUBLIC = "Public now playing"
+
     def before_close(self, results):
         """Turns the tray icon on, which shows while something's wrong and the window is
         closed. Something is, here: no Tailscale runs. Returns the lines issun.log gets."""
@@ -589,7 +631,7 @@ class Kde:
         results.check(press("Show icon in system tray", seconds=3) is not None, "the tray icon setting")
         return ["[ui] settings: Show icon in system tray on"]
 
-    def quit(self, results):
+    def quit(self, results, scheme):
         """The closed window's tray icon registers with the test's stand-in for Plasma's
         tray. Opening Issun again shows the window and takes the icon away, and once the
         window is closed again, Quit in the icon's menu ends Issun."""
@@ -600,6 +642,7 @@ class Kde:
             results.check(values.get("Title") == "Issun" and values.get("Status") == "NeedsAttention",
                           "the tray icon says Issun needs attention",
                           f"title {values.get('Title')!r}, status {values.get('Status')!r}, tooltip {tip[2]!r} {tip[3]!r}")
+            results.check(tip[3].startswith("Source quiet since"), "the tray icon's tooltip says since when the source is quiet", tip[3])
         again = App(self.out, "again")
         results.check(wait_until(window_showing, 30), "opening Issun again shows its window")
         say(f"the second start ended with exit code {again.wait(30)}")
@@ -724,6 +767,16 @@ def pictures(desktop, results, out, scheme):
         desktop.picture(path)
         check_picture(results, path, scheme, "setup's first step")
         dump(out, "demo-setup")
+        # Setup's second step has the main page's rows, as Windows' setup has.
+        before = rows_showing("Port")
+        results.need(press("Next") is not None, "setup's Next")
+        time.sleep(2)
+        after = rows_showing("Port")
+        results.check(after > before, "setup's second step has the Port row", f"{before} Port rows before, {after} after")
+        path = out / f"{desktop.name}-setup-relay-{scheme}.png"
+        desktop.picture(path)
+        check_picture(results, path, scheme, "setup's second step")
+        dump(out, "demo-setup-relay")
     finally:
         app.kill()
 
@@ -799,12 +852,25 @@ def behavior(desktop, results, out, scheme):
         status = push(port, key)
         results.check(status == 204, "the new receiver accepts a song", f"HTTP {status}")
         results.check(bool(wait_until(lambda: discord.activities, 20)), "Discord gets the song again")
+        # That was the last push. What follows runs while the source goes quiet.
+
+        desktop.open_row(desktop.PUBLIC)
+        results.check(wait_until(lambda: json.loads(settings.read_text()).get("publicRead") is True, 15),
+                      "Public now playing turns on")
+        time.sleep(1)
+        path = out / f"{desktop.name}-public-{scheme}.png"
+        desktop.picture(path)
+        check_picture(results, path, scheme, "the window with Public now playing on", page=True)
 
         lines = desktop.before_close(results)
         desktop.close_window()
         results.check(wait_until(lambda: not window_showing(), 15), "closing the window hides it")
         results.check(health(port) == "ok", "the receiver keeps running with the window closed")
-        quit_line = desktop.quit(results)
+        # The track goes stale and the source quiet 90 seconds after the last push
+        # (Timing.IdleTimeout and GapThreshold), and the status line says since when.
+        quiet = wait_until(lambda: "status line: Source quiet since" in log_text(), 150)
+        results.check(bool(quiet), "the status line says since when the source is quiet")
+        quit_line = desktop.quit(results, scheme)
         results.check(app.wait(30) is not None, "Issun quits", f"exit code {app.process.returncode}")
         results.check(wait_until(lambda: health(port) is None, 15), "the receiver stops with it")
 

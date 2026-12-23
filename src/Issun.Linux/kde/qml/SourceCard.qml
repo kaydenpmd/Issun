@@ -1,6 +1,7 @@
 // The card that connects a relay: the status, the QR code, the endpoint, the key, a
 // new key and the port, with the owner's words from the Windows app. The main page
-// and setup's second step each have one.
+// and setup's second step each have one, as Windows' setup and main window share one
+// control, which the owner asked for on Nov 12, 2026.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -10,8 +11,6 @@ import io.github.kaydenpmd.issun
 
 FormCard.FormCard {
     id: card
-
-    property bool withPort: true
 
     // The endpoint the code and the copy button hold, and the code's text.
     readonly property string codeEndpoint: issun.codeEndpoint(endpointField.text, issun.ownEndpoint)
@@ -144,12 +143,9 @@ FormCard.FormCard {
         onClicked: issun.newKey()
     }
 
-    FormCard.FormDelegateSeparator {
-        visible: card.withPort
-    }
+    FormCard.FormDelegateSeparator {}
 
     FormCard.FormTextDelegate {
-        visible: card.withPort
         text: "Port"
         description: issun.port > 0 ? String(issun.port) : ""
     }

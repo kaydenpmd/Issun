@@ -143,6 +143,13 @@ class Application(Adw.Application):
         else:
             no_portal = None
         self.background = portal.Background(log, no_portal)
+        self.clock = portal.ClockFormat(log, self._update_status)
+        # The status line's time gains its date once the day changes, but the receiver
+        # sends nothing then, because its snapshot stays the same. Windows writes its tray
+        # tooltip again at each change from the host, whose heartbeat makes one every 5
+        # seconds (IssunHost.cs). A timer for midnight would fire late after the computer
+        # sleeps, because GLib's timers run on the monotonic clock.
+        GLib.timeout_add_seconds(60, lambda: self._update_status() or GLib.SOURCE_CONTINUE)
         self.window = Window(self, self.receiver)
         self.window.connect("notify::visible", self._window_visible)
         self.receiver.listen(self._receiver_changed)
@@ -170,10 +177,13 @@ class Application(Adw.Application):
         if not window.get_visible() and not self._quitting:
             self.receiver.log("[ui] window closed; Issun keeps running in the background")
 
-    def _receiver_changed(self, kind):
-        snapshot = self.receiver.snapshot
+    def _update_status(self):
         problem = self.receiver.problem
-        self.background.set_status(text.status_line(snapshot, problem.summary if problem else None))
+        self.background.set_status(text.status_line(self.receiver.snapshot, problem.summary if problem else None,
+                                                    self.clock.twelve_hour))
+
+    def _receiver_changed(self, kind):
+        self._update_status()
         hello = self.receiver.hello or {}
         if kind == "hello" and hello.get("firstRun") and not self._setup_shown and not self.options.screenshot:
             self.receiver.log("[setup] the first run, so setup opens")

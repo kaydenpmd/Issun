@@ -12,6 +12,7 @@ receiver's own sentences come curled on Linux (ReceiverEvents.Prose).
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from urllib.parse import urlsplit
 
 SUMMARY_LIMIT = 60
@@ -145,10 +146,26 @@ def source_connected(snapshot):
 STATUS_LIMIT = 95
 
 
-def status_line(snapshot, receiver_problem_text=None):
+def clock(at, twelve_hour):
+    """A time as GNOME Shell's clock shows one, by the desktop's clock-format: 9:14 PM
+    with 12 hours and 21:14 with 24."""
+    if twelve_hour:
+        return f"{at.hour % 12 or 12}:{at.minute:02} {'AM' if at.hour < 12 else 'PM'}"
+    return f"{at.hour:02}:{at.minute:02}"
+
+
+def moment(at, now, twelve_hour):
+    """A past moment as Windows' TimeText.Moment writes one: the time today, and the month
+    and day before it on another day, such as September 20, 9:14 PM. The month is the
+    locale's, as in a GNOME app with no translation."""
+    time = clock(at, twelve_hour)
+    return time if at.date() == now.date() else f"{at.strftime('%B')} {at.day}, {time}"
+
+
+def status_line(snapshot, receiver_problem_text=None, twelve_hour=True, now=None):
     """The line GNOME Shell shows under Issun in Background Apps: what's playing,
-    otherwise the thing most worth knowing, in the order of Windows' tray tooltip
-    (TrayText.cs). The Background portal asks for fewer than 96 characters."""
+    otherwise the thing most worth knowing, in the order and words of Windows' tray
+    tooltip (TrayText.cs). The Background portal asks for fewer than 96 characters."""
     if receiver_problem_text:
         line = receiver_problem_text
     elif snapshot is None:
@@ -161,7 +178,8 @@ def status_line(snapshot, receiver_problem_text=None):
     elif snapshot.get("lastCheckinAt", 0) <= 0:
         line = "Waiting for the first push"
     elif snapshot.get("phoneSilent"):
-        line = "The source stopped checking in"
+        at = datetime.fromtimestamp(snapshot["lastCheckinAt"])
+        line = f"Source quiet since {moment(at, now or datetime.now(), twelve_hour)}"
     elif snapshot["discord"].get("state") != "connected":
         line = "Discord isn’t connected"
     else:

@@ -3,6 +3,7 @@
 #include "issuntext.h"
 
 #include <QJsonDocument>
+#include <QLocale>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -131,10 +132,20 @@ private Q_SLOTS:
         QCOMPARE(statusLine(snapshot({{u"server"_s, QJsonObject{{u"listening"_s, false}, {u"port"_s, 48000}}}}), QString()),
                  u"Not listening on port 48000"_s);
         QCOMPARE(statusLine(snapshot(), QString()), u"Waiting for the first push"_s);
-        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"phoneSilent"_s, true}}), QString()), u"The source stopped checking in"_s);
         QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"discord"_s, QJsonObject{{u"state"_s, u"disconnected"_s}}}}), QString()),
                  u"Discord isn’t connected"_s);
         QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}}), QString()), u"Not playing"_s);
+
+        // A quiet source, in the locale's short time, and with the month and day on
+        // another day, as Windows' tray says it.
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        const QDateTime at(QDate(2026, 12, 23), QTime(10, 45));
+        const QJsonObject quiet{{u"lastCheckinAt"_s, double(at.toSecsSinceEpoch())}, {u"phoneSilent"_s, true}};
+        const QString time = QLocale().toString(QTime(10, 45), QLocale::ShortFormat);
+        QVERIFY(time.startsWith(u"10:45"_s) && time.endsWith(u"AM"_s));
+        QCOMPARE(statusLine(snapshot(quiet), QString(), QDateTime(QDate(2026, 12, 23), QTime(21, 14))), u"Source quiet since "_s + time);
+        QCOMPARE(statusLine(snapshot(quiet), QString(), QDateTime(QDate(2026, 12, 24), QTime(9, 0))),
+                 u"Source quiet since December 23, "_s + time);
 
         const QJsonObject longTrack{{u"title"_s, QString(80, u't')}, {u"artist"_s, QString(80, u'a')}};
         const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), QString());

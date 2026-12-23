@@ -7,6 +7,7 @@ flatpak run. Outside a Flatpak there's no portal to ask, the demo doesn't ask it
 the log says which.
 """
 
+import locale
 import secrets
 
 from gi.repository import Gio, GLib
@@ -15,8 +16,20 @@ BUS_NAME = "org.freedesktop.portal.Desktop"
 OBJECT_PATH = "/org/freedesktop/portal/desktop"
 INTERFACE = "org.freedesktop.portal.Background"
 REQUEST_INTERFACE = "org.freedesktop.portal.Request"
+SETTINGS_INTERFACE = "org.freedesktop.portal.Settings"
+CLOCK_FORMAT = ("org.gnome.desktop.interface", "clock-format")
 REASON = "Issun keeps showing what’s playing on Discord while its window is closed"
 COMMAND = ["issun", "--background"]
+
+
+def session_bus(log, purpose):
+    """The session bus, which GLib connects to once for the whole process, or None after
+    a line in the log."""
+    try:
+        return Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    except GLib.Error as error:
+        log(f"[portal] couldn't reach the session bus for {purpose}: {error.message}")
+        return None
 
 
 class Background:
@@ -24,17 +37,11 @@ class Background:
         """unavailable is why there's no portal to ask, for the log, or None when there's one."""
         self._log = log
         self._unavailable = unavailable
-        self._bus = None
         self._last_status = None
 
     @property
     def _available(self):
         return self._unavailable is None
-
-    def _connection(self):
-        if self._bus is None:
-            self._bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        return self._bus
 
     def request(self, autostart, done=None):
         """Asks to run in the background, and to start at login when autostart is
@@ -48,10 +55,8 @@ class Background:
             self._log(f"[portal] {self._unavailable}")
             GLib.idle_add(lambda: done(True, autostart) and False)
             return
-        try:
-            bus = self._connection()
-        except GLib.Error as error:
-            self._log(f"[portal] couldn't reach the session bus: {error.message}")
+        bus = session_bus(self._log, "RequestBackground")
+        if bus is None:
             GLib.idle_add(lambda: done(None, None) and False)
             return
         token = "issun_" + secrets.token_hex(8)
@@ -96,10 +101,8 @@ class Background:
         if not self._available or line == self._last_status:
             return
         self._last_status = line
-        try:
-            bus = self._connection()
-        except GLib.Error as error:
-            self._log(f"[portal] couldn't reach the session bus: {error.message}")
+        bus = session_bus(self._log, "SetStatus")
+        if bus is None:
             return
 
         def called(source, result):
@@ -112,3 +115,44 @@ class Background:
         bus.call(BUS_NAME, OBJECT_PATH, INTERFACE, "SetStatus",
                  GLib.Variant("(a{sv})", ({"message": GLib.Variant("s", line)},)), None,
                  Gio.DBusCallFlags.NONE, -1, None, called)
+
+
+class ClockFormat:
+    """Whether the desktop's clock shows 12 hours, from GNOME's clock-format setting,
+    which the Settings portal reads for an app in a Flatpak, as Fractal and Pika Backup
+    read it. Until the portal answers, or when it can't, the locale's time format
+    decides, as in Fractal. changed() runs when the answer changes."""
+
+    def __init__(self, log, changed):
+        self._log = log
+        self._changed = changed
+        pattern = locale.nl_langinfo(locale.T_FMT)
+        self.twelve_hour = "%p" in pattern or "%r" in pattern
+        bus = session_bus(log, "clock-format")
+        if bus is None:
+            return
+        bus.signal_subscribe(BUS_NAME, SETTINGS_INTERFACE, "SettingChanged", OBJECT_PATH, CLOCK_FORMAT[0],
+                             Gio.DBusSignalFlags.NONE, self._setting_changed)
+
+        def read(source, result):
+            try:
+                (value,) = source.call_finish(result).unpack()
+            except GLib.Error as error:
+                log(f"[portal] no clock-format, so the locale's {pattern!r} decides: {error.message}")
+                return
+            self._set(value)
+
+        bus.call(BUS_NAME, OBJECT_PATH, SETTINGS_INTERFACE, "ReadOne", GLib.Variant("(ss)", CLOCK_FORMAT),
+                 GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, -1, None, read)
+
+    def _setting_changed(self, _bus, _sender, _path, _interface, _signal, parameters):
+        namespace, key, value = parameters.unpack()
+        if (namespace, key) == CLOCK_FORMAT:
+            self._set(value)
+
+    def _set(self, value):
+        self._log(f"[portal] clock-format: {value}")
+        twelve_hour = value == "12h"
+        if twelve_hour != self.twelve_hour:
+            self.twelve_hour = twelve_hour
+            self._changed()

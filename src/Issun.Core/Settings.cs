@@ -7,7 +7,7 @@ namespace Issun.Core;
 public sealed record Settings
 {
     // relay.py's DISCORD_CLIENT_ID was a setting until Nov 14, 2026. The
-    // application ID is built in since (Discord.DiscordApplication), with no
+    // application ID is built in since (Discord.DiscordApplication.Listening), with no
     // field anywhere to change it, and a settings.json that still has
     // discordClientId is read as if it didn't.
 

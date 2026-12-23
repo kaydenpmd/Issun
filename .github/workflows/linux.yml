@@ -50,9 +50,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The SDK global.json names, as in build.yml's jobs.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          global-json-file: global.json
+
+      # As in build.yml's jobs: the IDs of Issun's Discord applications, which
+      # stay out of the repository.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
 
       # Native AOT links with clang, and .NET's own page for it asks for zlib too.
       - name: Install what Native AOT needs
@@ -85,17 +93,30 @@ jobs:
           ldd receiver/issun-receiver
 
       # As the Mac job tries it: the demo binds no port and writes only to its
-      # own temp folder, and its input stays open for three seconds.
+      # own temp folder, and its input stays open for three seconds. Then a
+      # second demo gets SIGTERM once it says hello, and its log has to have
+      # the line Program.cs's handler writes, as build.yml checks for the Mac.
+      # Outside a sandbox, the probe finds neither Discord nor tailscaled.
       - name: Try the receiver
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           { echo '{"op":"uptimeSummary","id":1}'; sleep 3; } | receiver/issun-receiver --demo > try.txt
           cut -c1-300 try.txt
           grep -q '"event":"hello"' try.txt
           grep -q '"event":"reply","id":1,"ok":true' try.txt
+          LOG=$(sed -n 's/.*"logFile":"\([^"]*\)".*/\1/p' try.txt)
+          mkfifo hold
+          receiver/issun-receiver --demo < hold > term.txt &
+          RECEIVER=$!
+          exec 3> hold
+          for _ in $(seq 50); do grep -q '"event":"hello"' term.txt && break; sleep 0.1; done
+          kill -TERM "$RECEIVER"
+          wait "$RECEIVER" || echo "The second demo ended with status $?."
           receiver/issun-receiver --probe-sandbox | tee probe.txt
           grep -q '"discord":\[\],"tailscale":false' probe.txt
-          cat "/tmp/Issun demo/issun.log" || true
+          cat "$LOG" || true
+          grep -q '\[receiver\] stopped by SIGTERM' "$LOG"
 
       - uses: actions/upload-artifact@v7
         with:

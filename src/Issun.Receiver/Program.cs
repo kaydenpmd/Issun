@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Issun.Core;
 using Issun.Core.Demo;
 using Issun.Core.Host;
@@ -46,6 +47,18 @@ TaskScheduler.UnobservedTaskException += (_, e) =>
     Log.Write($"[receiver] a background task failed unobserved: {e.Exception.GetBaseException().Message}");
     e.SetObserved();
 };
+// Since .NET 10, the runtime leaves SIGTERM to the system, which ends the
+// process at once without raising ProcessExit, and ProcessExit is where Log
+// writes the lines still queued. So the handler logs why the receiver stopped
+// and ends it with Environment.Exit, which raises ProcessExit, as Microsoft's
+// notes on the change suggest. The app sends SIGTERM to a receiver that hasn't
+// stopped within five seconds of being asked (Receiver.swift). 143 is the
+// status a shell reports for a process that SIGTERM ended.
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ =>
+{
+    Log.Write("[receiver] stopped by SIGTERM");
+    Environment.Exit(143);
+});
 
 using var instance = ReceiverLock.TryTake(Path.Combine(folder, "receiver.lock"));
 if (instance is null)

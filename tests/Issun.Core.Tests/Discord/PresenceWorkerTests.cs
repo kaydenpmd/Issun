@@ -25,8 +25,9 @@ public class PresenceWorkerTests
         private readonly CancellationTokenSource _cts = new();
         private Task? _run;
 
+        /// <param name="clientId">Null for the worker's own default.</param>
         /// <param name="factory">The real IPC client against a fake server, say; <see cref="Discord"/> otherwise.</param>
-        public Rig(string clientId = "111", PresenceWorkerOptions? options = null, Func<IDiscordClient>? factory = null)
+        public Rig(string? clientId = "111", PresenceWorkerOptions? options = null, Func<IDiscordClient>? factory = null)
         {
             Worker = new PresenceWorker(factory ?? Discord.Factory, Phone, Builder, Resolver, Uptime, Clock,
                 options ?? new PresenceWorkerOptions
@@ -340,11 +341,27 @@ public class PresenceWorkerTests
     }
 
     [Fact]
-    public void Issun_connects_as_its_built_in_application_unless_told_otherwise()
+    public async Task Issun_connects_as_its_built_in_application_unless_told_otherwise()
     {
-        Assert.Matches(@"^\d{17,20}$", DiscordApplication.Id);
-        var ctor = typeof(PresenceWorker).GetConstructors().Single();
-        Assert.Equal(DiscordApplication.Id, ctor.GetParameters().Single(p => p.Name == "clientId").DefaultValue);
+        await using var rig = new Rig(clientId: null);
+        rig.PlayNow(NotLikeUs);
+        rig.Start();
+        await Until(() => rig.Discord.Connects.Count == 1, "the connect");
+
+        Assert.Equal(DiscordApplication.Listening, rig.Discord.Connects[0].ClientId);
+    }
+
+    /// <summary>
+    /// In CI, this checks the DISCORD_APPLICATIONS secret, which build.yml
+    /// writes to discord-applications.props.
+    /// </summary>
+    [Fact]
+    public void The_build_gives_each_activity_type_an_application_of_its_own()
+    {
+        string[] ids = [DiscordApplication.Listening, DiscordApplication.Playing, DiscordApplication.Watching, DiscordApplication.Competing];
+
+        Assert.All(ids, id => Assert.Matches(@"^\d{17,20}$", id));
+        Assert.Equal(ids.Length, ids.Distinct().Count());
     }
 
     [Fact]

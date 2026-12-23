@@ -4,27 +4,27 @@
        diagnostics and configuration. Kept out of the WinUI project so it can be
        tested without a window.
 
-       Two builds since Dec 16, 2026. net9.0-windows is the Windows app's, as
-       before. net9.0 is the receiver of the Mac app and, since Dec 18, 2026, of
-       the Linux app (src/Issun.Receiver), which compiles everything except the
-       Windows-only files listed below. A file named *.Windows.cs is in the
+       Two builds since Dec 16, 2026. net10.0-windows is the Windows app's, as
+       before. net10.0 is the receiver of the Mac app and, since Dec 18, 2026,
+       of the Linux app (src/Issun.Receiver), which compiles everything except
+       the Windows-only files listed below. A file named *.Windows.cs is in the
        Windows build only, and one named *.Unix.cs in the other build only,
        where the two differ: Discord's named pipe or its socket, and reading
        Tailscale through tailscaled's socket on Linux. Smaller differences are
        #if WINDOWS, and the Mac and Linux differ at run time
        (OperatingSystem.IsLinux). -->
   <PropertyGroup>
-    <TargetFrameworks>net9.0-windows;net9.0</TargetFrameworks>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
     <RootNamespace>Issun.Core</RootNamespace>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
     <!-- The receiver is published with Native AOT for the Mac and Linux, so
          the analyzers that catch what AOT can't compile run on this build. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
     <!-- Windows' registry, Start menu, taskbar and self-install. The Mac app
          starts at login through the system's own login items, and people
          install it by dragging it to Applications. The Linux app is a Flatpak,
@@ -36,7 +36,7 @@
     <Compile Remove="**/*.Windows.cs" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' != 'net9.0'">
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <Compile Remove="**/*.Unix.cs" />
   </ItemGroup>
 
@@ -50,5 +50,33 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Issun.Core.Tests" />
   </ItemGroup>
+
+  <!-- The IDs of Issun's Discord applications (Discord/DiscordApplication.cs),
+       which stay out of the repository. discord-applications.props sets them.
+       On the owner's PC it's the copy at the repository's root, which
+       .gitignore keeps out, and in CI it's the one
+       .github/discord-applications.sh writes from the DISCORD_APPLICATIONS
+       secret. The search goes up from this folder, so a worktree inside the
+       repository's folder finds the root's copy too. -->
+  <PropertyGroup>
+    <IssunDiscordApplicationsFile>$([MSBuild]::GetPathOfFileAbove('discord-applications.props', '$(MSBuildThisFileDirectory)'))</IssunDiscordApplicationsFile>
+  </PropertyGroup>
+
+  <Import Project="$(IssunDiscordApplicationsFile)" Condition="'$(IssunDiscordApplicationsFile)' != ''" />
+
+  <ItemGroup>
+    <AssemblyMetadata Include="IssunDiscordListening" Value="$(IssunDiscordListening)" />
+    <AssemblyMetadata Include="IssunDiscordPlaying" Value="$(IssunDiscordPlaying)" />
+    <AssemblyMetadata Include="IssunDiscordWatching" Value="$(IssunDiscordWatching)" />
+    <AssemblyMetadata Include="IssunDiscordCompeting" Value="$(IssunDiscordCompeting)" />
+  </ItemGroup>
+
+  <!-- A build without the IDs would connect as no application, so it stops. -->
+  <Target Name="IssunNeedsDiscordApplications" BeforeTargets="CoreCompile"
+          Condition="'$(IssunDiscordListening)' == '' or '$(IssunDiscordPlaying)' == '' or '$(IssunDiscordWatching)' == '' or '$(IssunDiscordCompeting)' == ''">
+    <Error Condition="'$(IssunDiscordApplicationsFile)' == ''"
+           Text="No discord-applications.props at or above $(MSBuildThisFileDirectory). The file holds the IDs of Issun's Discord applications and stays out of the repository. Put it at the repository's root, and give a worktree outside the repository's folder a copy of the root's. In CI, .github/discord-applications.sh writes it from the DISCORD_APPLICATIONS secret. CLAUDE.md's section on the Discord applications has the rest." />
+    <Error Text="$(IssunDiscordApplicationsFile) lacks an ID. It sets IssunDiscordListening, IssunDiscordPlaying, IssunDiscordWatching and IssunDiscordCompeting." />
+  </Target>
 
 </Project>

@@ -37,7 +37,7 @@ public class AutostartTests : IDisposable
     }
 
     /// <summary>Where a local build runs from: a real Issun.exe, in a bin folder.</summary>
-    private const string LocalBuild = @"C:\Users\someone\Repos\Issun\src\Issun\bin\x64\Debug\net9.0-windows10.0.22621.0\win-x64\Issun.exe";
+    private const string LocalBuild = @"C:\Users\someone\Repos\Issun\src\Issun\bin\x64\Debug\net10.0-windows10.0.22621.0\win-x64\Issun.exe";
 
     private Autostart Make(string exe = Exe, bool release = true) => new(RunPath, ApprovedPath, Name, exe, release);
 

@@ -73,9 +73,23 @@ jobs:
       # above, upload-artifact@v7 and action-gh-release@v3 below. On Nov 16, 2026
       # GitHub warned that checkout@v4 and action-gh-release@v2, both Node 20,
       # were being forced onto Node 24.
+      #
+      # This installs the SDK global.json names, the newest .NET 10 SDK, and
+      # global.json keeps every dotnet command below on it. Without
+      # global.json, dotnet takes the runner's newest SDK, whatever this step
+      # installed, and on Dec 17, 2026, that was .NET 11's 11.0.101.
+      # The .exe and the Mac's receiver carry the newest .NET 10 runtime that
+      # SDK has, so each release has .NET 10's latest security fixes.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          global-json-file: global.json
+
+      # The IDs of Issun's Discord applications, which stay out of the
+      # repository. Every job that builds Issun.Core needs this step first.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
 
       # Build identity comes from CI, not from anyone remembering to bump a
       # number. The commit's date is the version, and the short SHA ties an
@@ -175,9 +189,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The SDK global.json names, as in the Windows job.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          global-json-file: global.json
+
+      # As in the Windows job.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
 
       # As the Windows job's step, asked of the receiver's project, because
       # the WinUI project doesn't load on a Mac. Directory.Build.props gives
@@ -222,14 +243,31 @@ jobs:
 
       # The demo binds no port and writes only to its own temp folder. Its
       # input stays open for three seconds, so it has time to answer.
+      #
+      # Then a second demo gets SIGTERM once it says hello, which it does after
+      # Program.cs sets up its handler for SIGTERM. Since .NET 10, SIGTERM ends
+      # a program without ProcessExit unless the program handles it, and the
+      # log the hello names has to have the line the handler writes. The FIFO
+      # holds the demo's input open, and the time limit ends the step if a
+      # demo outlives SIGTERM.
       - name: Try the receiver
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           { echo '{"op":"uptimeSummary","id":1}'; sleep 3; } | receiver/issun-receiver --demo > try.txt
           cut -c1-300 try.txt
           grep -q '"event":"hello"' try.txt
           grep -q '"event":"reply","id":1,"ok":true' try.txt
-          cat "${TMPDIR:-/tmp/}Issun demo/issun.log" || true
+          LOG=$(sed -n 's/.*"logFile":"\([^"]*\)".*/\1/p' try.txt)
+          mkfifo hold
+          receiver/issun-receiver --demo < hold > term.txt &
+          RECEIVER=$!
+          exec 3> hold
+          for _ in $(seq 50); do grep -q '"event":"hello"' term.txt && break; sleep 0.1; done
+          kill -TERM "$RECEIVER"
+          wait "$RECEIVER" || echo "The second demo ended with status $?."
+          cat "$LOG" || true
+          grep -q '\[receiver\] stopped by SIGTERM' "$LOG"
 
       # The runner's newest Xcode 27 release, never a beta or a release candidate.
       - name: Select Xcode

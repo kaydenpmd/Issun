@@ -40,6 +40,11 @@ install -d -o lab -g lab -m 700 /run/user/1000
 [ -s /etc/machine-id ] || dbus-uuidgen >/etc/machine-id
 mkdir -p /run/dbus /var/lib/dbus
 ln -sf /etc/machine-id /var/lib/dbus/machine-id
+# Before Flatpak installs an app for a user other than root, it asks AccountsService on the
+# system bus for the user's parental controls, and with no such service it skips the check.
+# The service didn't start in this container, which failed the install (CI run 51237366642:
+# "Failed to execute program org.freedesktop.Accounts: Permission denied").
+rm -f /usr/share/dbus-1/system-services/org.freedesktop.Accounts.service
 dbus-daemon --system --fork || log "the system bus didn't start"
 # KWin renders without a GPU through /dev/udmabuf, which the desktop's user opens.
 if [ -e /dev/udmabuf ]; then chmod 666 /dev/udmabuf; else log "no /dev/udmabuf"; fi

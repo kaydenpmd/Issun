@@ -95,7 +95,15 @@ def call(name, path, interface, method, args=None):
 
 # The window, through the accessibility bus.
 def window_app():
-    return atspi.find_app(WINDOW)
+    """Issun on the accessibility bus: the app named for it, or else the app with a window
+    named for it, because a GTK app in Python can take python3 as its name."""
+    app = atspi.find_app(WINDOW)
+    if app is not None:
+        return app
+    for candidate in atspi.apps():
+        if any(WINDOW in (atspi.safe(w.get_name, "") or "").lower() for w in atspi.children(candidate)):
+            return candidate
+    return None
 
 
 def shows(text):
@@ -135,10 +143,11 @@ def press(name, seconds=15):
 
 
 def dump(out, name):
-    try:
-        atspi.main(["atspi.py", "dump", WINDOW, str(out / f"tree-{name}")])
-    except SystemExit:
+    app = window_app()
+    if app is None:
         say(f"no window to write the tree of, for {name}")
+        return
+    say(f"tree {name}: {atspi.write_tree(app, str(out / f'tree-{name}'))} elements of {atspi.safe(app.get_name, '')!r}")
 
 
 class App:

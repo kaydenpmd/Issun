@@ -129,6 +129,26 @@ def describe(depth, node):
     }
 
 
+def write_tree(app, out):
+    """Writes the app's tree to OUT.txt and OUT.json, and returns how many elements it has."""
+    rows = [describe(depth, node) for depth, node in walk(app)]
+    with open(out + ".json", "w", encoding="utf-8") as handle:
+        json.dump(rows, handle, indent=1, ensure_ascii=False)
+    with open(out + ".txt", "w", encoding="utf-8") as handle:
+        for row in rows:
+            rect = row["rect"]
+            where = f" [{rect[0]},{rect[1]} {rect[2]}x{rect[3]}]" if rect else ""
+            text = f" text={row['text']!r}" if row["text"] and row["text"] != row["name"] else ""
+            extras = ""
+            if row["states"]:
+                extras += " {" + " ".join(row["states"]) + "}"
+            if row["actions"]:
+                extras += " actions=" + ",".join(row["actions"])
+            description = f" desc={row['description']!r}" if row["description"] else ""
+            handle.write(f"{'  ' * row['depth']}{row['role']} {row['name']!r}{where}{text}{description}{extras}\n")
+    return len(rows)
+
+
 def find_all(app, name, role=None):
     """Every element named NAME, those named exactly first, then those whose name contains it.
     Elements on screen come before hidden ones, such as a Next button on a setup page that
@@ -205,23 +225,7 @@ def main(argv):
         print(f"no window for {spec} after {seconds} s", file=sys.stderr)
         return 1
     elif command == "dump":
-        app, out = need_app(argv[2]), argv[3]
-        rows = [describe(depth, node) for depth, node in walk(app)]
-        with open(out + ".json", "w", encoding="utf-8") as handle:
-            json.dump(rows, handle, indent=1, ensure_ascii=False)
-        with open(out + ".txt", "w", encoding="utf-8") as handle:
-            for row in rows:
-                rect = row["rect"]
-                where = f" [{rect[0]},{rect[1]} {rect[2]}x{rect[3]}]" if rect else ""
-                text = f" text={row['text']!r}" if row["text"] and row["text"] != row["name"] else ""
-                extras = ""
-                if row["states"]:
-                    extras += " {" + " ".join(row["states"]) + "}"
-                if row["actions"]:
-                    extras += " actions=" + ",".join(row["actions"])
-                description = f" desc={row['description']!r}" if row["description"] else ""
-                handle.write(f"{'  ' * row['depth']}{row['role']} {row['name']!r}{where}{text}{description}{extras}\n")
-        print(f"{len(rows)} elements")
+        print(f"{write_tree(need_app(argv[2]), argv[3])} elements")
     elif command == "has":
         found = holds(need_app(argv[2]), argv[3])
         if found is None:

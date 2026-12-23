@@ -22,8 +22,8 @@ namespace Issun.Core.Demo;
 /// Kestrel's and the presence worker's, so the window's marshaling onto the
 /// dispatcher is exercised by the demo too.
 ///
-/// The Windows app runs it with --demo, and the Mac app's receiver with
-/// --demo, which is how both apps' screenshots are taken.
+/// The Windows app runs it with --demo, and the Mac's and Linux's receivers
+/// with --demo, which is how every app's screenshots are taken.
 /// </summary>
 public sealed class DemoHost : IIssunHost
 {
@@ -31,7 +31,11 @@ public sealed class DemoHost : IIssunHost
 #if WINDOWS
     private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
 #else
-    private const string DemoDnsName = "issun-mac.example-tailnet.ts.net";
+    // One build of Issun.Receiver for each kind of processor runs on the Mac and on
+    // Linux, so the name is picked when it runs.
+    private static readonly string DemoDnsName = OperatingSystem.IsLinux()
+        ? "issun-linux.example-tailnet.ts.net"
+        : "issun-mac.example-tailnet.ts.net";
 #endif
     private const string DemoUser = "demo-user";
     // What the demo's phone reports. The window shows the version alone, and the log has the commit beside it.

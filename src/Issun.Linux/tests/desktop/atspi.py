@@ -28,7 +28,7 @@ from gi.repository import Atspi  # noqa: E402
 Atspi.set_timeout(5000, 15000)
 
 # GTK 4 also lists a widget's own actions, such as a label's clipboard.copy, so only these count as a click.
-PREFERRED_ACTIONS = ("click", "press", "activate", "toggle", "jump")
+CLICK_ACTIONS = ("click", "press", "activate", "toggle", "jump")
 MAX_NODES = 6000
 _reported = set()
 
@@ -189,9 +189,10 @@ def showing(app):
 
 
 def click_index(node):
-    """The index of the element's click action, or None when it has none."""
-    lowered = [n.lower() for n in actions_of(node)]
-    return next((lowered.index(p) for p in PREFERRED_ACTIONS if p in lowered), None)
+    """The index of the element's first click action, as a screen reader takes the first
+    as an element's default, or None when it has none. Qt lists Toggle before Press on a
+    switch, and its Press doesn't change a switch (Qt 6.11's QQuickAbstractButton)."""
+    return next((i for i, name in enumerate(actions_of(node)) if name.lower() in CLICK_ACTIONS), None)
 
 
 def need_app(spec):

@@ -6,7 +6,8 @@ throwaway Arch Linux container, with the Flatpak CI built installed for the test
 It drives the window through the accessibility bus:
 
 1. Pictures of the demo, taken by the desktop's own screenshot tool: setup's first step,
-   and the main page with the QR code open. On GNOME, the window's own --screenshot too.
+   and the main page with the QR code open. On GNOME, the window's own --screenshot too,
+   and each GNOME picture's cover is checked for a picture of its own.
 2. Setup opens on the first run and closes after Finish.
 3. A fake source pushes a song, and the window and a fake Discord get it.
 4. With Discord gone, the window says so, and the message goes when Discord is back.
@@ -83,12 +84,6 @@ class Results:
     def need(self, ok, what, detail=""):
         if not self.check(ok, what, detail):
             raise Stop(what)
-
-    def note(self, line):
-        """A finding that's no check, such as a comparison while a fault is found."""
-        say(f"NOTE {line}")
-        self.file.write(f"NOTE {line}\n")
-        self.file.flush()
 
 
 def wait_until(test, seconds):
@@ -258,18 +253,53 @@ def brightness(path):
         return round(ImageStat.Stat(rgba.convert("L"), mask=opaque).mean[0])
 
 
-def spread(path):
-    """How much the middle of a picture varies: the standard deviation of its gray, from 0
-    to 255, or None without Pillow. A page that drew nothing below its banner is one flat
-    color, 0, as GNOME's was in CI run 51239039860."""
+def spread(path, box=None):
+    """How much part of a picture varies: the standard deviation of its gray, from 0 to
+    255, or None without Pillow. BOX is the part in pixels, and by default it's the
+    middle. A page that drew nothing below its banner is one flat color, 0, as GNOME's
+    was in CI run 51239039860."""
     try:
         from PIL import Image, ImageStat
     except ImportError:
         return None
     with Image.open(path) as image:
         width, height = image.size
-        middle = image.convert("L").crop((width // 10, height * 35 // 100, width * 9 // 10, height * 85 // 100))
-        return round(ImageStat.Stat(middle).stddev[0], 1)
+        part = image.convert("L").crop(box or (width // 10, height * 35 // 100, width * 9 // 10, height * 85 // 100))
+        return round(ImageStat.Stat(part).stddev[0], 1)
+
+
+def width_of(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        return image.size[0]
+
+
+def cover_rect():
+    """Where the cover is in the window, in points, and the window's width in points, from
+    the accessibility bus, or None."""
+    app = window_app()
+    windows = [w for w in atspi.children(app) if "showing" in atspi.states_of(w)] if app else []
+    for node in atspi.find_all(app, "Cover", "image") if windows else []:
+        rect = atspi.rect_of(node)
+        if atspi.sane(rect) and "showing" in atspi.states_of(node):
+            return rect, atspi.rect_of(windows[0])[2]
+    return None
+
+
+def check_cover(results, path, cover, frame, what):
+    """The cover in a picture is a picture, not the flat page behind it. FRAME is where the
+    window starts in the picture and how wide it is there, in pixels."""
+    if cover is None or frame is None or not path.exists():
+        results.check(False, f"{what} has its cover", f"cover {cover}, window {frame}")
+        return
+    (x, y, width, height), points = cover
+    left, top, pixels = frame
+    scale = pixels / points
+    # 4 points in from each edge leaves out the hairline and the rounded corners.
+    box = tuple(round(v) for v in (left + (x + 4) * scale, top + (y + 4) * scale,
+                                   left + (x + width - 4) * scale, top + (y + height - 4) * scale))
+    value = spread(path, box)
+    results.check(value is None or value > 8, f"{what} has its cover", f"spread {value} in {box}")
 
 
 def check_picture(results, path, scheme, what, page=False):
@@ -321,12 +351,22 @@ class Gnome:
             return False, f"the monitor stays at 100%: {error}"
 
     def picture(self, path):
+        """Takes Shell's picture of the window, which has its shadow round it, and returns
+        where the window starts in it and how wide it is there, in pixels, or None."""
         say(f"focus: {self.js(f'(() => {{ Main.overview.hide(); const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; Main.activateWindow(w); return w.get_title(); }})()')}")
         time.sleep(1)
         try:
             say(f"window picture: {call('org.gnome.Shell.Screenshot', '/org/gnome/Shell/Screenshot', 'org.gnome.Shell.Screenshot', 'ScreenshotWindow', GLib.Variant('(bbbs)', (True, False, False, str(path))))}")
         except GLib.Error as error:
             say(f"window picture failed: {error}")
+            return None
+        # The picture is the window's buffer, and the frame is the window without its shadow.
+        rects = self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; const f = w.get_frame_rect(), b = w.get_buffer_rect(); return [f.x - b.x, f.y - b.y, f.width, b.width]; }})()")
+        if not isinstance(rects, list) or not path.exists():
+            say(f"the window's place in the picture: {rects}")
+            return None
+        k = width_of(path) / rects[3]
+        return rects[0] * k, rects[1] * k, rects[2] * k
 
     def screen(self, path):
         try:
@@ -358,7 +398,7 @@ class Gnome:
             Main.activateWindow(w);
             const f = w.get_frame_rect(), k = f.width / {frame[2]};
             const x = f.x + ({x} + {width} / 2) * k, y = f.y + ({y} + {height} / 2) * k;
-            globalThis.issunPointer ??= global.backend.get_default_seat().create_virtual_device(0);
+            globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0);
             globalThis.issunPointer.notify_absolute_motion(0, x, y);
             globalThis.issunPointer.notify_button(0, 1, 1);
             globalThis.issunPointer.notify_button(0, 1, 0);
@@ -423,6 +463,8 @@ class Kde:
         done = subprocess.run(["spectacle", "--background", "--nonotify", "--activewindow", "--output", str(path)],
                               capture_output=True, text=True, timeout=60)
         say(f"window picture: exit code {done.returncode} {done.stderr.strip()[-300:]}")
+        # The KDE window's cover, which Qt Quick draws, isn't checked.
+        return None
 
     def screen(self, path):
         subprocess.run(["spectacle", "--background", "--nonotify", "--fullscreen", "--output", str(path)],
@@ -583,33 +625,29 @@ def pictures(desktop, results, out, scheme):
         results.check(wait_text("QR code with the endpoint", 10, on_screen=True), "the QR Code row opens")
         time.sleep(3)
         path = out / f"{desktop.name}-{scheme}.png"
-        desktop.picture(path)
+        frame = desktop.picture(path)
         check_picture(results, path, scheme, "the main page", page=True)
         dump(out, "demo")
+        if desktop.name == "gnome":
+            cover = cover_rect()
+            check_cover(results, path, cover, frame, "the main page")
     finally:
         app.kill()
     save_log(out, "pictures")
 
     if desktop.name == "gnome":
-        # The window's own picture, drawn by GTK's renderer, then the same with GTK's
-        # mipmaps off, with Cairo, and with no covers. GNOME Shell's picture of the window
-        # at 200% in CI run 51239039860 was blank below the banner, and Xvfb's at 100% in
-        # run 51231680996 lacked only the cover.
-        for variant, env in (("", [songs]), ("-nomipmap", [songs, "GSK_GPU_DISABLE=mipmap"]),
-                             ("-cairo", [songs, "GSK_RENDERER=cairo"]), ("-nocover", [])):
-            path = APP_HOME / "pictures" / f"render{variant}-{scheme}.png"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            app = App(out, f"render{variant}", "--screenshot", str(path), "--expanded", env=env)
-            code = app.wait(90)
-            if code is None:
-                app.kill()
-            copy = out / f"gnome-render{variant}-{scheme}.png"
-            if path.exists():
-                shutil.copy(path, copy)
-            if variant:
-                results.note(f"--screenshot{variant}: exit code {code}, spread {spread(copy) if copy.exists() else 'no picture'}")
-            elif results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
-                check_picture(results, copy, scheme, "--screenshot's main page", page=True)
+        # The window's own picture, drawn by GTK's renderer at 200%, with nothing round it.
+        path = APP_HOME / "pictures" / f"render-{scheme}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        app = App(out, "render", "--screenshot", str(path), "--expanded", env=[songs])
+        code = app.wait(90)
+        if code is None:
+            app.kill()
+        if results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
+            copy = out / f"gnome-render-{scheme}.png"
+            shutil.copy(path, copy)
+            check_picture(results, copy, scheme, "--screenshot's main page", page=True)
+            check_cover(results, copy, cover, (0, 0, width_of(copy)), "--screenshot's main page")
 
 
 def behavior(desktop, results, out, scheme):

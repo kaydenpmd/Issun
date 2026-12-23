@@ -131,7 +131,8 @@ FormCard.FormCardPage {
         FormCard.FormSwitchDelegate {
             text: "Start at login"
             checked: page.startAtLogin
-            onToggled: page.startAtLogin = checked
+            // A screen reader's Toggle sets checked without toggled, as on the main page.
+            onCheckedChanged: page.startAtLogin = checked
         }
     }
 

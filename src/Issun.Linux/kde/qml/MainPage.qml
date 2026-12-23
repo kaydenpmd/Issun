@@ -43,11 +43,13 @@ FormCard.FormCardPage {
         title: "Settings"
     }
 
+    // Each switch's setting follows checked, because a screen reader's default action,
+    // Toggle, sets checked and never emits toggled (Qt 6.11's QAccessibleQuickItem::doAction).
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {
             text: "Start at login"
             checked: issun.startAtLogin
-            onToggled: issun.setStartAtLogin(checked)
+            onCheckedChanged: if (checked !== issun.startAtLogin) issun.setStartAtLogin(checked)
         }
 
         FormCard.FormDelegateSeparator {}
@@ -56,7 +58,7 @@ FormCard.FormCardPage {
             text: "Public now playing"
             description: "Lets a web page read what’s playing from this computer’s address without the key."
             checked: issun.publicRead
-            onToggled: issun.setPublicRead(checked)
+            onCheckedChanged: if (checked !== issun.publicRead) issun.setPublicRead(checked)
         }
 
         FormCard.FormDelegateSeparator {}
@@ -67,7 +69,7 @@ FormCard.FormCardPage {
             text: "Show icon in system tray"
             description: "The icon appears only while something needs attention and the window is closed."
             checked: issun.trayIcon
-            onToggled: issun.setTrayIcon(checked)
+            onCheckedChanged: if (checked !== issun.trayIcon) issun.setTrayIcon(checked)
         }
     }
 

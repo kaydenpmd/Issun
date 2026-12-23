@@ -27,7 +27,13 @@ WHITE = Gdk.RGBA(red=1, green=1, blue=1, alpha=1)
 
 def _rounded(width, height, radius):
     rect = Graphene.Rect().init(0, 0, width, height)
-    return rect, Gsk.RoundedRect().init_from_rect(rect, radius)
+    # GskRoundedRect has no GType, so init_from_rect() returns the struct it was called
+    # on, which PyGObject frees with the temporary Gsk.RoundedRect(). Using that return
+    # value read freed memory: no cover, and parts of the page blank, in CI runs
+    # 51226636477 to 51245179990.
+    rounded = Gsk.RoundedRect()
+    rounded.init_from_rect(rect, radius)
+    return rect, rounded
 
 
 def _alpha(color, alpha):
@@ -63,9 +69,7 @@ class Cover(Gtk.Widget):
             snapshot.pop()
             return
         # A plain texture node, as Gtk.Picture draws one, which GTK mipmaps itself when
-        # it's shrunk to less than half. GTK 4.24.2 draws a scaled texture under any
-        # scale, such as 2x, in a pass of its own at 1x, and with trilinear filtering
-        # that pass left the page round the cover blank in CI run 51226636477.
+        # it's shrunk to less than half.
         snapshot.push_rounded_clip(rounded)
         snapshot.append_texture(self._texture, rect)
         snapshot.pop()

@@ -309,10 +309,12 @@ public class PhoneDiagnosticsTests
         diag.RecordDiag(Json("{\"app_uptime_s\": 30, \"signing_expires\": \"2026-12-30T01:53:12Z\"}"), 3);
         // Signed again, so a new copy in a new process.
         diag.RecordDiag(Json("{\"app_uptime_s\": 5, \"signing_expires\": \"2027-01-06T02:00:00Z\"}"), 4);
-        // A build that doesn't send it, one that sends something else, then one that sends it.
+        // A build that doesn't send it, one that sends something else, one
+        // that sends an empty string, then one that sends it.
         diag.RecordDiag(Json("{\"app_uptime_s\": 6}"), 5);
         diag.RecordDiag(Json("{\"app_uptime_s\": 7, \"signing_expires\": 1}"), 6);
-        diag.RecordDiag(Json("{\"app_uptime_s\": 8, \"signing_expires\": \"2027-01-06T02:00:00Z\"}"), 7);
+        diag.RecordDiag(Json("{\"app_uptime_s\": 8, \"signing_expires\": \" \"}"), 7);
+        diag.RecordDiag(Json("{\"app_uptime_s\": 9, \"signing_expires\": \"2027-01-06T02:00:00Z\"}"), 8);
 
         Assert.Equal(new[]
         {

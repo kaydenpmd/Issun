@@ -96,9 +96,6 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     // while the phone, timing out, counts it as failed and sends it again.
     private string? _previousRunKey;
 
-    // The last signing_expires logged, so a new date is logged once.
-    private string? _signingExpires;
-
     public string PhoneVersion
     {
         get { lock (_gate) return _version; }
@@ -254,9 +251,11 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         }
 
         PyDict previous;
+        JsonObject? previousJson;
         lock (_gate)
         {
             previous = _diag;
+            previousJson = _diagJson;
             _diag = current;
             _diagJson = copy;
             _diagAt = now;
@@ -274,29 +273,14 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
             Log.Write(line);
         foreach (var line in PreviousRun(current))
             Log.Write(line);
-        if (SigningExpiry(current) is { } signing)
-            Log.Write(signing);
+        // signing_expires is when iOS stops opening the phone's copy of the app:
+        // the expiry of the provisioning profile the copy was signed with, in
+        // UTC, which Ammy sends since Dec 22, 2026. A date the last snapshot
+        // didn't have is logged in local time, so the log says when a copy was
+        // signed again.
+        if (Text(json["signing_expires"], 32) is { } expires && expires != Text(previousJson?["signing_expires"], 32))
+            Log.Write($"[init] phone reports its signing expires {OneLine(LocalStamp(expires))}");
         return record;
-    }
-
-    /// <summary>
-    /// When iOS stops opening the phone's copy of the app, from
-    /// <c>signing_expires</c>: the expiry of the provisioning profile the copy
-    /// was signed with, in UTC, which Ammy sends since Dec 22, 2026. A new date
-    /// is logged in local time, so the log says when a copy was signed again.
-    /// Null when the date isn't new. A push without one clears it, as a push
-    /// without a commit does.
-    /// </summary>
-    private string? SigningExpiry(PyDict d)
-    {
-        var text = d.Get("signing_expires") is { Kind: PyKind.Str } value ? PyText.Clip(value.ToString(), 32) : null;
-        lock (_gate)
-        {
-            if (text == _signingExpires)
-                return null;
-            _signingExpires = text;
-        }
-        return text is null ? null : $"[init] phone reports its signing expires {OneLine(LocalStamp(text))}";
     }
 
     /// <summary>

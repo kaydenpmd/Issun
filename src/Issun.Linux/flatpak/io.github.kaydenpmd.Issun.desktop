@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Issun
+Comment=Show what’s playing on Discord
+Icon=io.github.kaydenpmd.Issun
+Exec=issun
+Terminal=false
+Categories=Network;
+Keywords=Discord;Rich Presence;music;
+StartupNotify=true
+SingleMainWindow=true

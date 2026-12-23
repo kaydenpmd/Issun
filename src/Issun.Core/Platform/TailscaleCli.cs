@@ -38,9 +38,11 @@ public sealed partial class TailscaleCli : ITailscale
     public const string NotInstalledDetail =
         "Tailscale isn't installed. Install it from tailscale.com/download and sign in, then check again.";
 
-    // Where the messages below send people, which differs between Windows and
-    // the Mac: Tailscale's icon is in the system tray on Windows and in the menu
-    // bar on the Mac, and the Mac has no service to start.
+    // Where the messages below send people, which differs between Windows, the
+    // Mac and Linux: Tailscale's icon is in the system tray on Windows and in the
+    // menu bar on the Mac, and the Mac has no service to start. On Linux,
+    // tailscaled is a system service, and people sign in and connect with the
+    // tailscale command in a terminal, as Tailscale's Linux page says.
 #if WINDOWS
     private const string Computer = "PC";
     private const string NotFoundLine = "tailscale.exe not found on PATH or in Program Files";
@@ -50,19 +52,24 @@ public sealed partial class TailscaleCli : ITailscale
     private const string WhereTailscaleIs = "from the system tray";
     private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the system tray and click Connect.";
 #else
-    private const string Computer = "Mac";
+    private static readonly bool Linux = OperatingSystem.IsLinux();
+    private static string Computer => Linux ? "computer" : "Mac";
     private const string NotFoundLine = "tailscale not found on PATH, in /usr/local/bin or /opt/homebrew/bin, or in Tailscale.app";
-    private const string QuitAndStartAgain = "Quit Tailscale from the menu bar, open it again, then check again.";
-    private const string NotRunningDetail =
-        "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
+    internal static string QuitAndStartAgain => Linux
+        ? "Restart it with sudo systemctl restart tailscaled, then check again."
+        : "Quit Tailscale from the menu bar, open it again, then check again.";
+    internal static string NotRunningDetail => Linux
+        ? "Tailscale is installed but isn't running. Start it with sudo systemctl enable --now tailscaled, then check again."
+        : "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
     private const string WhereTailscaleIs = "from the menu bar";
-    private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
+    private static string DisconnectedDetail => Linux
+        ? "Tailscale is disconnected. Run sudo tailscale up in a terminal, then check again."
+        : "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
 #endif
 
     private readonly IProcessRunner _runner;
     private readonly Func<string?> _locate;
-    private readonly object _logGate = new();
-    private HashSet<string> _loggedLastProbe = new(StringComparer.Ordinal);
+    private readonly ProbeLog _probeLog = new();
 
     /// <param name="runner">Replaces real processes in tests.</param>
     /// <param name="locate">Finds tailscale.exe; null means <see cref="Locate()"/>.</param>
@@ -167,13 +174,16 @@ public sealed partial class TailscaleCli : ITailscale
         if (status.Running && _locate() is { } exe)
             status = status with { Unattended = await ReadUnattendedAsync(exe, lines, ct).ConfigureAwait(false) };
 #endif
-        if (status.Detail is { } detail)
-            lines.Add($"[tailscale] {detail}");
-        else
-            lines.Add($"[tailscale] ready: Funnel publishes this {Computer}'s address to localhost:{Num(port)}");
-        LogChanges(lines);
+        Conclude(status, port, lines);
+        _probeLog.Write(lines);
         return status;
     }
+
+    /// <summary>A probe's last line: what's wrong, or that Funnel reaches Issun.</summary>
+    internal static void Conclude(TailscaleStatus status, int port, List<string> lines) =>
+        lines.Add(status.Detail is { } detail
+            ? $"[tailscale] {detail}"
+            : $"[tailscale] ready: Funnel publishes this {Computer}'s address to localhost:{Num(port)}");
 
     /// <summary>
     /// Every line this class logs goes through here. The log gets pasted into
@@ -200,16 +210,22 @@ public sealed partial class TailscaleCli : ITailscale
     /// made the same change in 1.3.1, when the padding notice went from once
     /// per second to once per value.
     /// </summary>
-    private void LogChanges(List<string> lines)
+    internal sealed class ProbeLog
     {
-        lock (_logGate)
+        private readonly Lock _gate = new();
+        private HashSet<string> _last = new(StringComparer.Ordinal);
+
+        public void Write(List<string> lines)
         {
-            foreach (var line in lines)
+            lock (_gate)
             {
-                if (!_loggedLastProbe.Contains(line))
-                    Say(line);
+                foreach (var line in lines)
+                {
+                    if (!_last.Contains(line))
+                        Say(line);
+                }
+                _last = new HashSet<string>(lines, StringComparer.Ordinal);
             }
-            _loggedLastProbe = new HashSet<string>(lines, StringComparer.Ordinal);
         }
     }
 
@@ -240,17 +256,8 @@ public sealed partial class TailscaleCli : ITailscale
                 "Tailscale answered with something Issun couldn't read. Updating Tailscale may fix it.");
         }
 
-        if (self.BackendState != "Running")
-        {
-            log.Add($"[tailscale] backend state {self.BackendState}");
-            return new TailscaleStatus(true, false, self.DnsName, false, false, DescribeBackendState(self.BackendState));
-        }
-        if (self.DnsName is null || self.MagicDnsEnabled == false)
-        {
-            log.Add("[tailscale] no MagicDNS name for this machine");
-            return new TailscaleStatus(true, true, self.DnsName, false, false,
-                "MagicDNS is off for your tailnet, and Funnel needs it. Turn it on under DNS in the Tailscale admin console, then check again.");
-        }
+        if (NotReady(self, log) is { } notReady)
+            return notReady;
 
         var funnel = await _runner.RunAsync(exe, ["funnel", "status", "--json"], ProbeTimeout, ct).ConfigureAwait(false);
         if (Unanswered(funnel, "funnel status --json", log) is { } funnelUnanswered)
@@ -263,19 +270,50 @@ public sealed partial class TailscaleCli : ITailscale
                 $"Issun couldn't read Tailscale Funnel's settings. Tailscale said: {said}");
         }
 
+        return Judge(self, funnel.StdOut, "funnel status --json", port, log);
+    }
+
+    /// <summary>
+    /// Why Tailscale isn't ready for Funnel, or null when it's connected with a
+    /// MagicDNS name. Shared with <see cref="TailscaleLocalApi"/>, which reads
+    /// the same status from tailscaled's socket on Linux.
+    /// </summary>
+    internal static TailscaleStatus? NotReady(SelfStatus self, List<string> log)
+    {
+        if (self.BackendState != "Running")
+        {
+            log.Add($"[tailscale] backend state {self.BackendState}");
+            return new TailscaleStatus(true, false, self.DnsName, false, false, DescribeBackendState(self.BackendState));
+        }
+        if (self.DnsName is null || self.MagicDnsEnabled == false)
+        {
+            log.Add("[tailscale] no MagicDNS name for this machine");
+            return new TailscaleStatus(true, true, self.DnsName, false, false,
+                "MagicDNS is off for your tailnet, and Funnel needs it. Turn it on under DNS in the Tailscale admin console, then check again.");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A connected Tailscale's status, from its Funnel settings: a ServeConfig,
+    /// as <c>tailscale funnel status --json</c> prints it and tailscaled's
+    /// socket answers it. <paramref name="what"/> names where it came from, for the log.
+    /// </summary>
+    internal static TailscaleStatus Judge(SelfStatus self, string serveConfig, string what, int port, List<string> log)
+    {
         FunnelConfig config;
         try
         {
-            config = FunnelConfig.Parse(funnel.StdOut);
+            config = FunnelConfig.Parse(serveConfig);
         }
         catch (JsonException ex)
         {
-            log.Add($"[tailscale] couldn't parse funnel status --json: {ex.Message}");
+            log.Add($"[tailscale] couldn't parse {what}: {ex.Message}");
             return new TailscaleStatus(true, true, self.DnsName, false, false,
                 "Tailscale answered with Funnel settings Issun couldn't read. Updating Tailscale may fix it.");
         }
 
-        var (targets, detail) = Assess(config, self.DnsName, port, self.FunnelAllowed == false || self.HttpsAllowed == false);
+        var (targets, detail) = Assess(config, self.DnsName!, port, self.FunnelAllowed == false || self.HttpsAllowed == false);
         return new TailscaleStatus(true, true, self.DnsName, config.FunnelOn, targets, detail);
     }
 
@@ -304,10 +342,18 @@ public sealed partial class TailscaleCli : ITailscale
 
     public static string DescribeBackendState(string state) => state switch
     {
+#if !WINDOWS
+        "NeedsLogin" when Linux => "Tailscale isn't signed in. Run sudo tailscale up in a terminal and sign in, then check again.",
+        "NeedsMachineAuth" when Linux =>
+            "This computer is waiting for approval in the Tailscale admin console, at login.tailscale.com/admin/machines.",
+#endif
         "NeedsLogin" => $"Tailscale isn't signed in. Open Tailscale {WhereTailscaleIs} and log in, then check again.",
         "NeedsMachineAuth" => $"This {Computer} is waiting to be approved in the Tailscale admin console (login.tailscale.com/admin/machines).",
         "Stopped" => DisconnectedDetail,
         "Starting" => "Tailscale is still connecting. Give it a moment, then check again.",
+#if !WINDOWS
+        _ when Linux => $"Tailscale isn't connected. It reports \"{state}\". Run sudo tailscale up in a terminal, then check again.",
+#endif
         _ => $"Tailscale isn't connected (it reports \"{state}\"). Open it {WhereTailscaleIs} and make sure it's connected.",
     };
 
@@ -348,6 +394,14 @@ public sealed partial class TailscaleCli : ITailscale
         if (config.FunnelOn)
             return (false, $"Funnel is on for something else on this {Computer}, but not for Issun. Turning Funnel on from Issun adds it.");
 
+#if !WINDOWS
+        // On Linux, only root and Tailscale's operator may change Funnel, so the
+        // command has sudo, and it comes last, after the link's sentence.
+        if (Linux)
+            return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. "
+                           + (needsPermission ? "Tailscale first gives you a link to allow Funnel for your tailnet. " : "")
+                           + $"Turn it on from Issun, or run: sudo {command}");
+#endif
         return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
                        + $"or run: {command}"
                        + (needsPermission
@@ -578,7 +632,7 @@ public sealed partial class TailscaleCli : ITailscale
         return a.Length == 0 ? b : b.Length == 0 ? a : a + Environment.NewLine + b;
     }
 
-    private static string FirstLine(params string[] texts)
+    internal static string FirstLine(params string[] texts)
     {
         foreach (var text in texts)
         {
@@ -589,12 +643,12 @@ public sealed partial class TailscaleCli : ITailscale
         return "(nothing)";
     }
 
-    private static string OneLine(string text) => NewLines().Replace(text.Trim(), " | ");
+    internal static string OneLine(string text) => NewLines().Replace(text.Trim(), " | ");
 
-    private static string Clip(string text) => text.Length <= 400 ? text : text[..400] + "…";
+    internal static string Clip(string text) => text.Length <= 400 ? text : text[..400] + "…";
 
-    private static string Num(long n) => n.ToString(CultureInfo.InvariantCulture);
-    private static string Num(double d) => d.ToString("0.#", CultureInfo.InvariantCulture);
+    internal static string Num(long n) => n.ToString(CultureInfo.InvariantCulture);
+    internal static string Num(double d) => d.ToString("0.#", CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"\s*(\r\n|\r|\n)+\s*")]
     private static partial Regex NewLines();
@@ -698,6 +752,9 @@ public sealed partial class TailscaleCli : ITailscale
                 return config;       // nothing served, nothing funneled
 
             using var doc = JsonDocument.Parse(json);
+            // tailscaled's socket answers null when nothing has ever been served.
+            if (doc.RootElement.ValueKind == JsonValueKind.Null)
+                return config;
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
                 throw new JsonException("expected a JSON object");
             config.Add(doc.RootElement, foreground: false);

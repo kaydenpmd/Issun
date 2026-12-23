@@ -44,11 +44,15 @@ public sealed class ReceiverLoop
 
     private Task _started = Task.CompletedTask;
 
-    public ReceiverLoop(IIssunHost host, TextReader input, Stream output)
+    private readonly Action? _askingTailscale;
+
+    /// <param name="askingTailscale">Called when the app asks Tailscale again; the Linux app's sandbox watch looks then too.</param>
+    public ReceiverLoop(IIssunHost host, TextReader input, Stream output, Action? askingTailscale = null)
     {
         _host = host;
         _input = input;
         _output = output;
+        _askingTailscale = askingTailscale;
     }
 
     public async Task RunAsync(CancellationToken ct = default)
@@ -154,7 +158,7 @@ public sealed class ReceiverLoop
             catch (Exception ex)
             {
                 Log.Write($"[receiver] {command.Op} failed: {ex.GetType().Name}: {ex.Message}");
-                Reply(command.Id, false, w => w.WriteString("error", ex.Message));
+                Reply(command.Id, false, w => w.WriteString("error", ReceiverEvents.Prose(ex.Message)));
             }
         });
     }
@@ -178,6 +182,7 @@ public sealed class ReceiverLoop
 
     private async Task RefreshTailscaleAsync(ReceiverCommand command)
     {
+        _askingTailscale?.Invoke();
         await _host.RefreshTailscaleAsync().ConfigureAwait(false);
         Reply(command.Id, true);
     }
@@ -185,7 +190,7 @@ public sealed class ReceiverLoop
     private async Task EnableFunnelAsync(ReceiverCommand command)
     {
         var (ok, output) = await _host.EnableFunnelAsync().ConfigureAwait(false);
-        Reply(command.Id, ok, w => w.WriteString("output", output));
+        Reply(command.Id, ok, w => w.WriteString("output", ReceiverEvents.Prose(output)));
     }
 
     private Task UptimeSummaryAsync(ReceiverCommand command)
@@ -254,6 +259,17 @@ public sealed class ReceiverLoop
         }
         buffer.Write("\n"u8);
         return buffer.WrittenSpan.ToArray();
+    }
+
+    /// <summary>
+    /// Sends nothing more, without a line in the log. The receiver calls it
+    /// before it stops for a new sandbox (Program.cs), because its output
+    /// closes before the host's last change would reach the app.
+    /// </summary>
+    public void StopSending()
+    {
+        lock (_writeGate)
+            _outputLost = true;
     }
 
     /// <summary>Lines from different threads never interleave.</summary>

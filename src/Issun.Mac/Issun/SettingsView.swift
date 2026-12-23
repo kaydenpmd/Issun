@@ -96,9 +96,14 @@ struct GeneralPane: View {
             GroupSeparator()
             settingsRow {
                 Toggle(isOn: publicRead) {
+                    // Windows' second line, which Windows marks with a warning icon
+                    // while the switch is on. The design library has no macOS settings
+                    // row with a warning mark, so the line is a note alone.
                     VStack(alignment: .leading) {
                         Text("Public now playing")
                         Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
+                            .noteStyle()
+                        Text("Anyone who has the address can then see what you’re listening to.")
                             .noteStyle()
                     }
                 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What GNOME Software and Discover show about Issun. The Flatpak's build fills in
+     the version and date from version.env, which CI writes. -->
+<component type="desktop-application">
+  <id>io.github.kaydenpmd.Issun</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Issun</name>
+  <summary>Show what’s playing on Discord</summary>
+  <developer id="io.github.kaydenpmd">
+    <name>kaydenpmd</name>
+  </developer>
+  <description>
+    <p>Issun shows what you’re playing on Discord, as Rich Presence. It runs beside the Discord desktop app.</p>
+  </description>
+  <launchable type="desktop-id">io.github.kaydenpmd.Issun.desktop</launchable>
+  <url type="homepage">https://apps.kaydenpmd.net/app/issun</url>
+  <url type="vcs-browser">https://github.com/kaydenpmd/Issun</url>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

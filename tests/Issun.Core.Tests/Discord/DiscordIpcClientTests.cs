@@ -372,6 +372,17 @@ public class DiscordIpcClientTests
             Assert.Contains(Path.TrimEndingDirectorySeparator(tmp), folders);
         Assert.Equal(folders.Distinct(StringComparer.Ordinal), folders);
     }
+
+    [Fact]
+    public void On_linux_the_folders_of_discords_flatpak_and_snap_follow_the_runtime_folder()
+    {
+        var environment = new Dictionary<string, string> { ["XDG_RUNTIME_DIR"] = "/run/user/1000/", ["TMPDIR"] = "/var/tmp" };
+
+        Assert.Equal(
+            ["/run/user/1000", "/run/user/1000/app/com.discordapp.Discord", "/run/user/1000/snap.discord", "/var/tmp", "/tmp"],
+            DiscordIpcClient.DiscordFolders(environment.GetValueOrDefault, linux: true));
+        Assert.Equal(["/run/user/1000", "/var/tmp", "/tmp"], DiscordIpcClient.DiscordFolders(environment.GetValueOrDefault, linux: false));
+    }
 #endif
 
     [Fact]

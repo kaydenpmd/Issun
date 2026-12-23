@@ -393,6 +393,13 @@ public class PresenceWorkerTests
         rig.Start();
 
         await Until(() => rig.Count("[rpc] Discord refused the payload, skipping it") == 1, "the final refusal");
+        // The worker logs the refusal before it stamps the push's time, and its
+        // next tick comes only after the stamp, so the clock moves after a few
+        // ticks, as in the refusal tests above. Moved in between, the stamp took
+        // the moved time, and the next track waited for a push gap that the
+        // test's clock never passed. That matches the test's failure on ARM in
+        // CI run 51254203070, where it waited 10 s for the next track.
+        await rig.Ticks(5);
         rig.Clock.Advance(30);
         await rig.Ticks(5);
         Assert.Equal(2, frames.Count);         // not re-sent while nothing changed

@@ -8,10 +8,11 @@ namespace Issun.Core.Tests.Platform;
 /// throwaway HKCU\Software\IssunTests\&lt;guid&gt; key, never the real
 /// Uninstall key or %LOCALAPPDATA%\Programs\Issun, where the owner's live copy runs.
 /// </summary>
+[Collection(AutostartTests.TestsRoot)]
 public sealed class SelfInstallTests : IDisposable
 {
     private readonly TempFolder _dir = new();
-    private readonly string _keyPath = $@"Software\IssunTests\{Guid.NewGuid():N}\Uninstall\Issun";
+    private readonly string _keyPath = $@"{AutostartTests.TestsRoot}\{Guid.NewGuid():N}\Uninstall\Issun";
 
     public void Dispose()
     {

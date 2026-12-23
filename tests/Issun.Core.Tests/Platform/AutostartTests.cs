@@ -5,11 +5,14 @@ namespace Issun.Core.Tests.Platform;
 
 /// <summary>
 /// Every test works under HKCU\Software\IssunTests\&lt;guid&gt;, never the real
-/// Run or StartupApproved keys, and deletes that key afterwards.
+/// Run or StartupApproved keys, and deletes that key afterwards. It deletes
+/// IssunTests too once nothing is left in it, so SelfInstallTests, which also
+/// works there, shares a collection with it: xunit runs the two in turn.
 /// </summary>
+[Collection(TestsRoot)]
 public class AutostartTests : IDisposable
 {
-    private const string TestsRoot = @"Software\IssunTests";
+    internal const string TestsRoot = @"Software\IssunTests";
     private const string Exe = @"C:\Program Files\Issun\Issun.exe";
     private const string Name = "Issun";
 

@@ -346,6 +346,25 @@ class Gnome:
     # made before any window starts.
     POINTER = "(globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0))"
 
+    def window_js(self, script):
+        """Runs script in GNOME Shell with w as Issun's window, or returns 'no window'."""
+        return self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return 'no window'; {script} }})()")
+
+    def focus(self):
+        """Leaves the overview and brings Issun's window to the front."""
+        say(f"focus: {self.window_js('Main.overview.hide(); Main.activateWindow(w); return w.get_title();')}")
+        time.sleep(1)
+
+    def move(self, x, y):
+        """Moves the pointer to x, y in the stage's points, across and then down, and returns
+        where it was. The pointer starts in the top-left corner, on the two barriers of GNOME
+        Shell 51.2's hot corner (js/ui/layout.js), which let it leave only straight right or
+        straight down. Mutter 51.2 stops a move both ways at once at the first barrier it
+        finds (meta-barrier-native.c), so in CI run 51251255488 the pointer stopped at
+        (720, 0) in dark and at (0, 412) in light, short of the QR Code row."""
+        return self.js(f"(() => {{ const p = {self.POINTER}, [px, py] = global.get_pointer(); "
+                       f"p.notify_absolute_motion(0, {x}, py); p.notify_absolute_motion(0, {x}, {y}); return [px, py]; }})()")
+
     def prepare(self):
         """Hides the overview Shell starts in, makes the pointer, and puts the monitor at
         200%, as on a laptop's display, so the pictures have twice the window's pixels."""
@@ -369,15 +388,14 @@ class Gnome:
     def picture(self, path):
         """Takes Shell's picture of the window, which has its shadow round it, and returns
         where the window starts in it and how wide it is there, in pixels, or None."""
-        say(f"focus: {self.js(f'(() => {{ Main.overview.hide(); const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; Main.activateWindow(w); return w.get_title(); }})()')}")
-        time.sleep(1)
+        self.focus()
         try:
             say(f"window picture: {call('org.gnome.Shell.Screenshot', '/org/gnome/Shell/Screenshot', 'org.gnome.Shell.Screenshot', 'ScreenshotWindow', GLib.Variant('(bbbs)', (True, False, False, str(path))))}")
         except GLib.Error as error:
             say(f"window picture failed: {error}")
             return None
         # The picture is the window's buffer, and the frame is the window without its shadow.
-        rects = self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; const f = w.get_frame_rect(), b = w.get_buffer_rect(); return [f.x - b.x, f.y - b.y, f.width, b.width]; }})()")
+        rects = self.window_js("const f = w.get_frame_rect(), b = w.get_buffer_rect(); return [f.x - b.x, f.y - b.y, f.width, b.width];")
         if not isinstance(rects, list) or not path.exists():
             say(f"the window's place in the picture: {rects}")
             return None
@@ -400,7 +418,13 @@ class Gnome:
         return None
 
     def whole_screen(self, path):
-        say(f"focus: {self.js(f'(() => {{ Main.overview.hide(); const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; Main.activateWindow(w); return w.get_title(); }})()')}")
+        """The site's picture, as a person sees the screen: the pointer over the wallpaper,
+        where it highlights nothing, and no icon for --unsafe-mode, which only a test's
+        session has (UnsafeModeIndicator in GNOME Shell 51.2's js/ui/panel.js)."""
+        self.focus()
+        say(f"pointer: from {self.move(1400, 860)} to the wallpaper")
+        indicator = "Main.panel.statusArea.quickSettings._unsafeMode"
+        say(f"unsafe mode's icon shown: {self.js(f'({indicator}._indicator.visible = false, {indicator}.visible)')}")
         time.sleep(1)
         self.screen(path)
 
@@ -416,25 +440,21 @@ class Gnome:
             return f"nothing named {name!r} on screen"
         frame = atspi.rect_of(windows[0])
         x, y, width, height = atspi.rect_of(rows[0])
-
-        def shell(script):
-            return self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return 'no window'; {script} }})()")
-
-        say(f"focus: {shell('Main.overview.hide(); Main.activateWindow(w); return w.has_focus();')}")
-        time.sleep(1)
-        # Clutter's numbers: time 0 is now, button 1 is the primary one, and its state is 1
-        # while pressed and 0 once released. Each step waits for the one before, as a hand's would.
-        at = shell(f"""const f = w.get_frame_rect(), k = f.width / {frame[2]};
-            const x = f.x + ({x} + {width} / 2) * k, y = f.y + ({y} + {height} / 2) * k;
-            {self.POINTER}.notify_absolute_motion(0, x, y);
-            return [x, y, k];""")
+        self.focus()
+        at = self.window_js(f"const f = w.get_frame_rect(), k = f.width / {frame[2]}; "
+                            f"return [f.x + ({x} + {width} / 2) * k, f.y + ({y} + {height} / 2) * k, k];")
+        if not isinstance(at, list):
+            return f"the window's place: {at}"
+        moved = self.move(at[0], at[1])
         time.sleep(0.5)
         # What's under the pointer: the window's actor, if the click can reach the window.
         under = self.js("(() => { const [x, y] = global.get_pointer(); return [x, y, String(global.stage.get_actor_at_pos(1, x, y))]; })()")
+        # Clutter's numbers: time 0 is now, button 1 is the primary one, and its state is 1
+        # while pressed and 0 once released. Each step waits for the one before, as a hand's would.
         self.js(f"{self.POINTER}.notify_button(0, 1, 1)")
         time.sleep(0.1)
         self.js(f"{self.POINTER}.notify_button(0, 1, 0)")
-        say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer at {under}")
+        say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer from {moved} to {under}")
         return at
 
     def before_close(self, results):

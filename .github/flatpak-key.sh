@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Imports the signing key of Issun's own Flatpak repository from the
 # FLATPAK_SIGNING_KEY secret into this runner's GnuPG, for linux.yml's Flatpak
-# job and build.yml's repository job, and writes its fingerprint to the step's
-# output. The key has to be the one whose public half the bundles carry,
+# and repository jobs, and writes its fingerprint to the step's output. The
+# key has to be the one whose public half the bundles contain,
 # src/Issun.Linux/flatpak/issun-repo.gpg, or Flatpak would refuse the builds.
 set -euo pipefail
 if [ -z "${FLATPAK_SIGNING_KEY:-}" ]; then

@@ -16,8 +16,11 @@ case $desktop in
     packages=(gnome-shell xdg-desktop-portal-gnome adwaita-fonts adwaita-icon-theme gnome-backgrounds)
     session_env=(XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome) ;;
   kde)
+    # Discover, Dolphin and Firefox are three of the four apps Plasma 6.8.4's panel pins by
+    # default (applets/taskmanager/main.xml), with System Settings. Without them, the site's
+    # picture had a blank page in the panel.
     packages=(kwin spectacle breeze breeze-icons plasma-integration plasma-workspace plasma-desktop noto-fonts
-      qt6-wayland xdg-desktop-portal-kde libkscreen)
+      qt6-wayland xdg-desktop-portal-kde libkscreen discover dolphin firefox)
     session_env=(XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
       QT_QPA_PLATFORMTHEME=kde QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_FORCE_STDERR_LOGGING=1) ;;
   *)

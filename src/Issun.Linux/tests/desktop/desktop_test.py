@@ -23,7 +23,8 @@ It drives the window through the accessibility bus:
    from the tray icon's menu. Kirigami's main menu button takes no action from the
    accessibility bus.
 6. issun.log has the window's lines, the song and the quit.
-7. In dark mode, the site's picture: the whole desktop, with the demo's main page.
+7. In dark mode, the site's picture: the whole desktop, with the demo's main page. The KDE window
+   gets taller first, so that its bottom edge falls between two rows.
 
 It keeps Issun's rules. The receiver listens on a free port, never 8787. The only Discord
 is this test's fake, and no Tailscale runs here.
@@ -165,8 +166,8 @@ def rows_showing(name):
     """How many rows named NAME are on show. On GNOME that counts the main window's rows
     behind setup's dialog too."""
     app = window_app()
-    nodes = atspi.find_all(app, name, role="list item") if app else []
-    return len([n for n in nodes if atspi.safe(n.get_name, "") == name and atspi.is_showing(n)])
+    nodes = atspi.named(app, name, role="list item") if app else []
+    return len([n for n in nodes if atspi.is_showing(n)])
 
 
 def dump(out, name):
@@ -460,6 +461,9 @@ class Gnome:
         """GNOME Shell draws its top bar and wallpaper already."""
         return None
 
+    def fit_listing(self, results):
+        """GNOME's window shows its whole page at the size it opens at."""
+
     def whole_screen(self, path):
         """The site's picture, as a person sees the screen: the pointer over the wallpaper,
         where it highlights nothing, and no icon for --unsafe-mode, which only a test's
@@ -555,6 +559,10 @@ class Kde:
         except GLib.Error as error:
             return f"error: {error}"
 
+    def window_js(self, script):
+        """Runs script in KWin with w as each of Issun's windows."""
+        return self.kwin(f"for (const w of workspace.windowList()) if ({self.match}(w)) {{ {script} }}")
+
     def prepare(self):
         """KWin's outputs, with their scale, which session.sh sets to 200%."""
         try:
@@ -566,7 +574,7 @@ class Kde:
             return False, f"no support information from KWin: {error}"
 
     def picture(self, path):
-        say(f"focus: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) workspace.activeWindow = w;')}")
+        say(f"focus: {self.window_js('workspace.activeWindow = w;')}")
         time.sleep(1)
         self._spectacle("--activewindow", path)
         # The KDE window's cover, which Qt Quick draws, isn't checked.
@@ -583,7 +591,7 @@ class Kde:
         say(f"spectacle {mode}: exit code {done.returncode} {done.stderr.strip()[-300:]}")
 
     def close_window(self):
-        say(f"closed: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) w.closeWindow();')}")
+        say(f"closed: {self.window_js('w.closeWindow();')}")
 
     def start_shell(self):
         """Plasma's shell, for its panel and wallpaper, which KWin alone doesn't draw. It starts
@@ -600,13 +608,62 @@ class Kde:
     def whole_screen(self, path):
         self.screen(path)
 
+    # The Settings card's rows in the page's order, and the Diagnostics row under that card.
+    # The KDE window is as tall as KDE Connect's, and its page scrolls. In the site's picture
+    # of Dec 23, 2026, the window's bottom edge cut through Public now playing's second line.
+    PUBLIC = "Public now playing"
+    TRAY = "Show icon in system tray"
+    LISTING_ROWS = (("Start at login", "check box"), (PUBLIC, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
+
+    def fit_listing(self, results):
+        """For the site's picture alone, makes the window as tall as the lowest row end that
+        fits above the panel, centers it there, and checks that the new bottom edge goes
+        through no element on show. A row ends halfway to what comes after it: right after
+        the row where a separator follows, and in the gap between cards after a card's last
+        row. The window still opens at its own size."""
+        what = "the KDE window ends between two rows for the site's picture"
+        app = window_app()
+        windows = atspi.showing_windows(app) if app else []
+        before = atspi.rect_of(windows[0]) if windows else None
+        rects = []
+        for name, role in self.LISTING_ROWS:
+            nodes = atspi.named(app, name, role) if app else []
+            rects.append(atspi.rect_of(nodes[0]) if nodes else None)
+        if not all(map(atspi.sane, [before, *rects])):
+            results.check(False, what, f"window {before}, rows {rects}")
+            return
+        # Where each row ends, in the window's coordinates, which start under its title bar.
+        ends = {name: (rect[1] + rect[3] + following[1]) // 2
+                for (name, _), rect, following in zip(self.LISTING_ROWS, rects, rects[1:])}
+        say(f"listing window: {before[2]} by {before[3]} points, the rows end at {ends}")
+        # KWin's frame has the title bar too, and its area for maximized windows ends above
+        # the panel.
+        script = (f"const area = workspace.clientArea(KWin.MaximizeArea, w), frame = w.frameGeometry;\n"
+                  f"const height = {list(ends.values())}.map(end => end + frame.height - {before[3]}).filter(h => h <= area.height).pop();\n"
+                  "if (height !== undefined)\n"
+                  "    w.frameGeometry = {x: frame.x, y: area.y + Math.floor((area.height - height) / 2), width: frame.width, height: height};\n")
+        say(f"listing window: {self.window_js(script)}")
+
+        def fitted():
+            rect = atspi.rect_of(windows[0])
+            return next((name for name, end in ends.items() if atspi.sane(rect) and abs(rect[3] - end) <= 1), None)
+        row = wait_until(fitted, 10)
+        # A second for Qt to draw the window at its new size.
+        time.sleep(1)
+        height = (atspi.rect_of(windows[0]) or before)[3]
+        cut = [atspi.safe(n.get_name, "") or atspi.safe(n.get_role_name, "") for _, n in atspi.walk(windows[0])
+               if not atspi.safe(n.get_child_count, 0) and atspi.is_showing(n)
+               and atspi.sane(extent := atspi.rect_of(n)) and extent[1] + 1 < height < extent[1] + extent[3] - 1]
+        results.check(row is not None and not cut, what,
+                      f"{before[3]} points tall before and {height} after, which ends after {row!r} and cuts through {cut}")
+
     @staticmethod
     def open_row(name):
         """Presses the row named NAME. A row out of view gets the focus first, which makes
         Kirigami Addons' FormCardPage scroll to it (FormCardPage.qml at 3adffef), so the
         next picture shows it."""
         app = window_app()
-        rows = [n for n in atspi.find_all(app, name) if atspi.safe(n.get_name, "") == name] if app else []
+        rows = atspi.named(app, name) if app else []
         if rows and not any(atspi.is_showing(n) for n in rows):
             focused = any(atspi.safe(lambda n=n: atspi.Atspi.Component.grab_focus(n), False) for n in rows)
             say(f"{name!r} is out of view, so it gets the focus: {focused}")
@@ -622,14 +679,12 @@ class Kde:
             self._spectacle("--activewindow", path)
             check_picture(results, path, scheme, "the copied endpoint's notification", page=True)
 
-    PUBLIC = "Public now playing"
-
     def before_close(self, results):
         """Turns the tray icon on, which shows while something's wrong and the window is
         closed. Something is, here: no Tailscale runs. Returns the lines issun.log gets."""
         self.tray = FakeTray()
-        results.check(press("Show icon in system tray", seconds=3) is not None, "the tray icon setting")
-        return ["[ui] settings: Show icon in system tray on"]
+        results.check(press(self.TRAY, seconds=3) is not None, "the tray icon setting")
+        return [f"[ui] settings: {self.TRAY} on"]
 
     def quit(self, results, scheme):
         """The closed window's tray icon registers with the test's stand-in for Plasma's
@@ -895,6 +950,7 @@ def listing(desktop, results, out, scheme):
     try:
         finish_setup(results, "the demo opens setup for the site's picture", "the demo's setup closes")
         time.sleep(3)
+        desktop.fit_listing(results)
         path = out / f"listing-{desktop.name}.png"
         desktop.whole_screen(path)
         check_picture(results, path, scheme, "the whole desktop for the site")

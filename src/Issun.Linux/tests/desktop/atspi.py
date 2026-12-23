@@ -147,6 +147,11 @@ def find_all(app, name, role=None):
     return [node for _, node in sorted(found, key=lambda pair: pair[0])]
 
 
+def named(app, name, role=None):
+    """The elements named exactly NAME, in find_all's order."""
+    return [node for node in find_all(app, name, role) if safe(node.get_name, "") == name]
+
+
 def _plain(text):
     return text.lower().replace("\u2019", "'")
 

@@ -3,8 +3,9 @@
 # build. Before that, CI builds the receiver with Native AOT and puts it in receiver/,
 # and writes version.env, with the version and the date it's built from.
 #
-# The package has both windows: Kirigami's for KDE Plasma and LXQt, and libadwaita's
-# for every other desktop. The launcher, src/Issun.Linux/issun, picks one. KDE's
+# The package has both windows: Kirigami's for KDE Plasma and LXQt (src/Issun.Linux/kde),
+# and libadwaita's for every other desktop (src/Issun.Linux/gnome). The launcher,
+# src/Issun.Linux/issun, picks one. KDE's
 # runtime has Qt and Kirigami and no GTK 4, so the modules below build GTK 4,
 # libadwaita and PyGObject at the versions GNOME 51.2 has. Those need newer GLib and
 # Pango than the runtime has, so GLib and Pango are built too.
@@ -194,6 +195,24 @@ modules:
         path: ../gnome
         skip:
           - tests
+
+  # The KDE window, against the runtime's Qt, Kirigami and Kirigami Addons, with its
+  # tray icons. Its tests run here, against the GNOME window's fake receiver, which
+  # binds nothing and reaches nothing, so the folder comes whole and the build is
+  # in kde/.
+  - name: issun-kde
+    buildsystem: cmake-ninja
+    subdir: kde
+    builddir: true
+    run-tests: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - -DBUILD_TESTING=ON
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - flatpak
 
   # The launcher, the desktop entry, the AppStream file and the icon. The
   # AppStream file takes the version and date from version.env, which CI writes,

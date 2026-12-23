@@ -6,7 +6,10 @@ nothing. Its first argument says how it behaves:
                   input closes
   already         says another receiver is running, and exits with 3
   crash           hello, then exits with 1
+  sandbox         hello, then exits with 75, as a receiver that wants a new sandbox does
   linger          like normal, but stays 30 s after its input closes, until SIGTERM
+
+The KDE window's tests (kde/tests/tst_receiver.cpp) use it too.
 """
 
 import json
@@ -39,6 +42,8 @@ def main(mode):
           "logFile": "/tmp/issun-test/issun.log", "settingsFile": "/tmp/issun-test/settings.json"})
     if mode == "crash":
         sys.exit(1)
+    if mode == "sandbox":
+        sys.exit(75)
     send({"event": "settings", "key": KEY, "port": 48123, "publicRead": False})
     send(snapshot())
     if mode == "linger":

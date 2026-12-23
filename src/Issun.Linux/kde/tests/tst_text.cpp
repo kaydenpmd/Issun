@@ -1,0 +1,165 @@
+// The KDE window's words (issuntext.cpp), with the same cases as the GNOME window's
+// test_text.py where the two windows share a rule.
+#include "issuntext.h"
+
+#include <QJsonDocument>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace IssunText;
+
+namespace
+{
+const QString NotRunning = u"Discord isn’t running. Open the Discord desktop app and Issun will connect by itself."_s;
+
+QJsonObject merged(QJsonObject base, const QJsonObject &fields)
+{
+    for (auto it = fields.begin(); it != fields.end(); ++it)
+        base.insert(it.key(), it.value());
+    return base;
+}
+
+QJsonObject snapshot(const QJsonObject &fields = {})
+{
+    return merged({{u"track"_s, QJsonValue::Null},
+                   {u"artworkUrl"_s, QJsonValue::Null},
+                   {u"lastCheckinAt"_s, 0},
+                   {u"phoneSilent"_s, false},
+                   {u"discord"_s, QJsonObject{{u"state"_s, u"connected"_s}}},
+                   {u"server"_s, QJsonObject{{u"listening"_s, true}, {u"port"_s, 48000}}},
+                   {u"tailscale"_s, QJsonValue::Null},
+                   {u"endpointUrl"_s, QJsonValue::Null}},
+                  fields);
+}
+
+QJsonObject tailscale(const QJsonObject &fields = {})
+{
+    return merged({{u"installed"_s, true},
+                   {u"running"_s, true},
+                   {u"dnsName"_s, u"mypc.example-tailnet.ts.net"_s},
+                   {u"funnelOn"_s, true},
+                   {u"funnelTargetsPort"_s, true},
+                   {u"detail"_s, QJsonValue::Null}},
+                  fields);
+}
+}
+
+class TextTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void sentences()
+    {
+        QCOMPARE(sentence(u"Lost the connection"_s), u"Lost the connection."_s);
+        QCOMPARE(sentence(u" Is it on? "_s), u"Is it on?"_s);
+        QCOMPARE(sentence(QString()), QString());
+    }
+
+    void links()
+    {
+        QCOMPARE(linked(u"See https://tailscale.com/download."_s),
+                 u"<span>See <a href=\"https://tailscale.com/download\">https://tailscale.com/download</a>.</span>"_s);
+        QCOMPARE(linked(u"Sign in at login.tailscale.com/admin/machines, then try again."_s),
+                 u"<span>Sign in at <a href=\"https://login.tailscale.com/admin/machines\">login.tailscale.com/admin/machines</a>, then try again.</span>"_s);
+        // Always rich text, so what the text holds shows as itself.
+        QCOMPARE(linked(u"\"a\" & b\nc"_s), u"<span>&quot;a&quot; &amp; b<br>c</span>"_s);
+    }
+
+    void discord()
+    {
+        QVERIFY(!discordProblem({{u"state"_s, u"connected"_s}}, std::nullopt));
+        const auto problem = discordProblem({{u"state"_s, u"disconnected"_s}, {u"detail"_s, NotRunning}}, std::nullopt);
+        QVERIFY(problem);
+        QCOMPARE(problem->text, NotRunning);
+        QCOMPARE(problem->type, u"warning"_s);
+        QVERIFY(problem->actions.isEmpty());
+        // While Issun tries again, the message on show stays.
+        QCOMPARE(discordProblem({{u"state"_s, u"connecting"_s}}, problem), problem);
+        QVERIFY(!discordProblem({{u"state"_s, u"disconnected"_s}}, std::nullopt));
+    }
+
+    void receiver()
+    {
+        QVERIFY(!receiverProblem({{u"listening"_s, true}}, u"/s.json"_s));
+        const QJsonObject server{{u"listening"_s, false},
+                                 {u"port"_s, 48000},
+                                 {u"error"_s, u"Another program is using port 48000."_s},
+                                 {u"portUnavailable"_s, true}};
+        const auto problem = receiverProblem(server, u"/home/me/.var/app/io.github.kaydenpmd.Issun/config/issun/settings.json"_s);
+        QVERIFY(problem);
+        QCOMPARE(problem->type, u"error"_s);
+        QCOMPARE(problem->text,
+                 u"Another program is using port 48000. To use another port, quit Issun, change “port” in "
+                 u"/home/me/.var/app/io.github.kaydenpmd.Issun/config/issun/settings.json, and open Issun again."_s);
+    }
+
+    void tailscaleProblems()
+    {
+        QVERIFY(!tailscaleProblem(tailscale(), 48000));
+        QVERIFY(!tailscaleProblem(QJsonObject(), 48000));
+
+        const auto off = tailscaleProblem(tailscale({{u"funnelOn"_s, false}, {u"funnelTargetsPort"_s, false}}), 48000);
+        QVERIFY(off);
+        QCOMPARE(off->text, u"Funnel is off, so nothing outside your tailnet can reach this computer."_s);
+        QCOMPARE(off->actions, QStringList({u"funnel"_s, u"check"_s}));
+
+        const auto missing = tailscaleProblem(tailscale({{u"installed"_s, false}, {u"running"_s, false}, {u"funnelOn"_s, false}}), 48000);
+        QVERIFY(missing);
+        QCOMPARE(missing->text, u"Tailscale isn’t installed."_s);
+        QCOMPARE(missing->actions, QStringList({u"check"_s}));
+
+        const auto detail = tailscaleProblem(tailscale({{u"detail"_s, u"Funnel reaches Issun, but it was started in a terminal without --bg"_s}}), 48000);
+        QVERIFY(detail);
+        QCOMPARE(detail->text, u"Funnel reaches Issun, but it was started in a terminal without --bg."_s);
+        QVERIFY(detail->actions.contains(u"funnel"_s));
+    }
+
+    void statusLines()
+    {
+        const QJsonObject track{{u"title"_s, u"Don't Chart"_s}, {u"artist"_s, u"Cardi B"_s}};
+        QCOMPARE(statusLine(snapshot({{u"track"_s, track}}), true, QString()), u"Don't Chart · Cardi B"_s);
+        QCOMPARE(statusLine(QJsonObject(), false, QString()), u"Starting"_s);
+        QCOMPARE(statusLine(QJsonObject(), false, u"Issun’s receiver stopped."_s), u"Issun’s receiver stopped."_s);
+        QCOMPARE(statusLine(snapshot({{u"server"_s, QJsonObject{{u"listening"_s, false}, {u"port"_s, 48000}}}}), true, QString()),
+                 u"Not listening on port 48000"_s);
+        QCOMPARE(statusLine(snapshot(), true, QString()), u"Waiting for the first push"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"phoneSilent"_s, true}}), true, QString()), u"The source stopped checking in"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"discord"_s, QJsonObject{{u"state"_s, u"disconnected"_s}}}}), true, QString()),
+                 u"Discord isn’t connected"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}}), true, QString()), u"Not playing"_s);
+
+        const QJsonObject longTrack{{u"title"_s, QString(80, u't')}, {u"artist"_s, QString(80, u'a')}};
+        const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), true, QString());
+        QVERIFY(line.size() < 96);
+        QVERIFY(line.endsWith(u'…'));
+    }
+
+    void addresses()
+    {
+        QCOMPARE(address(u"mypc.example-tailnet.ts.net"_s), std::optional(u"https://mypc.example-tailnet.ts.net"_s));
+        QCOMPARE(address(u" https://mypc.example-tailnet.ts.net/now-playing/ "_s), std::optional(u"https://mypc.example-tailnet.ts.net"_s));
+        QCOMPARE(address(u"  "_s), std::optional(QString()));
+        for (const QString &typed : {u"http://mypc.example-tailnet.ts.net"_s, u"localhost"_s, u"https://a.b/x?y=1"_s, u"a b.c"_s})
+            QVERIFY2(!address(typed), qPrintable(typed));
+    }
+
+    void codeEndpoints()
+    {
+        const QString own = u"https://mypc.example-tailnet.ts.net/now-playing"_s;
+        QCOMPARE(codeEndpoint(u"https://relay.example.com"_s, own), u"https://relay.example.com/now-playing"_s);
+        QCOMPARE(codeEndpoint(QString(), own), QString());
+        QCOMPARE(codeEndpoint(std::nullopt, own), own);
+    }
+
+    void payloads()
+    {
+        const QString payload = IssunText::payload(u"https://mypc.example-tailnet.ts.net/now-playing"_s, u"abc"_s);
+        QCOMPARE(payload, u"{\"endpoint\":\"https://mypc.example-tailnet.ts.net/now-playing\",\"key\":\"abc\"}"_s);
+        QCOMPARE(QJsonDocument::fromJson(payload.toUtf8()).object().value(u"key").toString(), u"abc"_s);
+        QCOMPARE(IssunText::payload(QString(), u"abc"_s), u"{\"key\":\"abc\"}"_s);
+    }
+};
+
+QTEST_GUILESS_MAIN(TextTest)
+#include "tst_text.moc"

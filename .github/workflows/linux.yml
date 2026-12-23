@@ -126,7 +126,8 @@ jobs:
 
   flatpak:
     # The Flatpak, built in Flathub's builder container for KDE's runtime 6.11 on each
-    # kind of runner, with the receiver the job above built. Then it's installed in the
+    # kind of runner, with the receiver the job above built. The KDE window's tests
+    # run while it builds (run-tests in the manifest). Then it's installed in the
     # same container, to check what the receiver sees from Flatpak's sandbox.
     needs: receiver
     strategy:
@@ -202,12 +203,17 @@ jobs:
     # a virtual X display, which the builder container has no way to install. The
     # receiver runs in the window's own sandbox here, because the demo needs
     # neither Discord nor Tailscale, binds no port and writes only to its own temp
-    # folder. The pictures go in the app's own folder, which the sandbox can write to.
+    # folder. The pictures and the demo's songs go in the app's own folder, which
+    # the sandbox can read and write.
     needs: flatpak
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      APP_FOLDER: /home/runner/.var/app/io.github.kaydenpmd.Issun
 
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           name: flatpak-x86_64
@@ -225,22 +231,57 @@ jobs:
           flatpak install --user -y --noninteractive issun.flatpak
           flatpak info --user io.github.kaydenpmd.Issun
 
+      # The demo's songs with their covers from Apple's catalog, as the Windows
+      # sandbox fetches them. Without them, the demo shows no cover.
+      - name: Fetch the demo's songs
+        run: python3 -I tools/demo_songs.py "$APP_FOLDER/demo-songs"
+
+      # Big enough for the KDE window at twice its size. Both windows draw their
+      # pictures at twice their size: the GNOME window by its own code, and the KDE
+      # window by Qt's scale factor, as on a display at 200%.
+      - name: Start a virtual display
+        run: |
+          set -euo pipefail
+          nohup Xvfb :99 -ac -screen 0 2560x2048x24 > /tmp/xvfb.log 2>&1 &
+          mkdir -p -m 700 /tmp/runtime-$(id -u)
+          {
+            echo DISPLAY=:99
+            echo XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
+          } >> "$GITHUB_ENV"
+          mkdir -p "$APP_FOLDER/pictures" pictures
+
       - name: Draw the GNOME window
         run: |
           set -euo pipefail
-          Xvfb :99 -ac -screen 0 1280x1024x24 &
-          export DISPLAY=:99
-          export XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
-          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
-          pictures=$HOME/.var/app/io.github.kaydenpmd.Issun/pictures
-          mkdir -p "$pictures" pictures
           for theme in dark light; do
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver io.github.kaydenpmd.Issun \
-              --desktop gnome --screenshot "$pictures/gnome-$theme.png" --theme "$theme" --expanded
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver io.github.kaydenpmd.Issun \
-              --desktop gnome --screenshot "$pictures/gnome-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
+              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" io.github.kaydenpmd.Issun \
+              --desktop gnome --screenshot "$APP_FOLDER/pictures/gnome-$theme.png" --theme "$theme" --expanded
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
+              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" io.github.kaydenpmd.Issun \
+              --desktop gnome --screenshot "$APP_FOLDER/pictures/gnome-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
           done
-          cp "$pictures"/*.png pictures/
+
+      # As on Plasma, which names itself KDE, so Qt loads KDE's platform theme.
+      - name: Draw the KDE window
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          for theme in dark light; do
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
+              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" --env=XDG_CURRENT_DESKTOP=KDE --env=QT_SCALE_FACTOR=2 \
+              io.github.kaydenpmd.Issun \
+              --desktop kde --screenshot "$APP_FOLDER/pictures/kde-$theme.png" --theme "$theme" --expanded
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
+              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" --env=XDG_CURRENT_DESKTOP=KDE --env=QT_SCALE_FACTOR=2 \
+              io.github.kaydenpmd.Issun \
+              --desktop kde --screenshot "$APP_FOLDER/pictures/kde-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
+          done
+
+      - name: Collect the pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cp "$APP_FOLDER"/pictures/*.png pictures/ || true
           ls -l pictures
 
       - uses: actions/upload-artifact@v7

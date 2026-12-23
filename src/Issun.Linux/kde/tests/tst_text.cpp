@@ -137,15 +137,15 @@ private Q_SLOTS:
         QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}}), QString()), u"Not playing"_s);
 
         // A quiet source, in the locale's short time, and with the month and day on
-        // another day, as Windows' tray says it.
+        // another day, as Windows' tray says it. statusLine makes each run of spaces one
+        // plain space, so the narrow one that CLDR puts before AM becomes plain too.
         QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
         const QDateTime at(QDate(2026, 12, 23), QTime(10, 45));
         const QJsonObject quiet{{u"lastCheckinAt"_s, double(at.toSecsSinceEpoch())}, {u"phoneSilent"_s, true}};
-        const QString time = QLocale().toString(QTime(10, 45), QLocale::ShortFormat);
-        QVERIFY(time.startsWith(u"10:45"_s) && time.endsWith(u"AM"_s));
-        QCOMPARE(statusLine(snapshot(quiet), QString(), QDateTime(QDate(2026, 12, 23), QTime(21, 14))), u"Source quiet since "_s + time);
+        QCOMPARE(QLocale().toString(QTime(10, 45), QLocale::ShortFormat).simplified(), u"10:45 AM"_s);
+        QCOMPARE(statusLine(snapshot(quiet), QString(), QDateTime(QDate(2026, 12, 23), QTime(21, 14))), u"Source quiet since 10:45 AM"_s);
         QCOMPARE(statusLine(snapshot(quiet), QString(), QDateTime(QDate(2026, 12, 24), QTime(9, 0))),
-                 u"Source quiet since December 23, "_s + time);
+                 u"Source quiet since December 23, 10:45 AM"_s);
 
         const QJsonObject longTrack{{u"title"_s, QString(80, u't')}, {u"artist"_s, QString(80, u'a')}};
         const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), QString());

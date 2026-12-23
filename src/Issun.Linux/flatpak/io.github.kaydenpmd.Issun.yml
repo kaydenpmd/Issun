@@ -195,6 +195,11 @@ modules:
     subdir: kde
     builddir: true
     run-tests: true
+    build-options:
+      env:
+        # CTest prints a failed test's own output, so the build's log says which
+        # check failed (CI run 51347369087 said only that tst_text failed).
+        CTEST_OUTPUT_ON_FAILURE: '1'
     config-opts:
       - -DCMAKE_BUILD_TYPE=RelWithDebInfo
       - -DBUILD_TESTING=ON

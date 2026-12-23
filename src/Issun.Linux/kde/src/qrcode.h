@@ -1,7 +1,9 @@
 // The QR code with the endpoint and the key, from libqrencode at error correction M,
 // as the GNOME window, Windows and the Mac make it: black on white, or white on black
 // in the dark, with the standard quiet zone of four modules. Each module is a whole
-// number of device pixels, so the code stays sharp at any scale.
+// number of device pixels, so the code stays sharp at any scale. KDE Frameworks'
+// Prison makes its codes with libqrencode too, but at error correction Q whenever
+// the text fits, with no setting for the level, so it can't make the same code.
 #pragma once
 
 #include <QImage>

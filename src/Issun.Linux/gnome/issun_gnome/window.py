@@ -78,7 +78,7 @@ class SourceRows:
         self.key.add_suffix(copy_button(self._copy_key))
         self.rows.append(self.key)
 
-        new_key = Adw.ButtonRow(title="_Generate New Key", use_underline=True)
+        new_key = Adw.ButtonRow(title="_New Key", use_underline=True)
         new_key.connect("activated", self._new_key)
         self.rows.append(new_key)
 
@@ -155,14 +155,14 @@ class SourceRows:
             self._copy(key, "Key copied to clipboard")
 
     def _new_key(self, _row):
-        self.log("[ui] Generate New Key")
+        self.log("[ui] New Key")
 
         def done(reply):
             if reply.get("ok"):
                 self.log("[ui] the receiver made a new key")
             else:
                 self.log(f"[ui] couldn't make a new key: {reply.get('error')}")
-                self.toast("Couldn’t generate a new key")
+                self.toast("Couldn’t make a new key")
 
         self.receiver.request("newKey", None, done)
 

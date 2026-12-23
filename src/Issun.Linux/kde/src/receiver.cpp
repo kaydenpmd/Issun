@@ -12,6 +12,12 @@
 
 namespace
 {
+// The receiver's exit codes: another receiver is running, and a new sandbox would
+// find more (Program.cs, FlatpakSandbox.Unix.cs).
+constexpr int AlreadyRunning = 3;
+constexpr int RestartForSandbox = 75;
+// The most log lines kept while the receiver isn't running.
+constexpr int PendingLimit = 500;
 constexpr int Delays[] = {1, 2, 5, 10, 30};
 
 void printLine(const QString &line)
@@ -181,7 +187,6 @@ void Receiver::handle(const QByteArray &line)
         m_settings = event;
     } else if (kind == u"snapshot") {
         m_snapshot = event;
-        m_hasSnapshot = true;
     } else if (kind == u"reply") {
         const auto callback = m_waiting.take(event.value(u"id").toInteger());
         if (callback)

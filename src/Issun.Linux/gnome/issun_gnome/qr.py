@@ -51,9 +51,18 @@ def modules(text):
         library.QRcode_free(code)
 
 
-def rgba(rows, dark):
-    """One pixel a module, black on white, or white on black for the dark style, as
-    Windows draws it (the owner, Nov 12, 2026). Bytes for a GdkMemoryTexture in
-    R8G8B8A8 order."""
-    ink, paper = (b"\xff\xff\xff\xff", b"\x00\x00\x00\xff") if dark else (b"\x00\x00\x00\xff", b"\xff\xff\xff\xff")
-    return b"".join(ink if module else paper for row in rows for module in row)
+def runs(rows):
+    """Each row's runs of dark modules, as (row, first column, length), which the
+    window draws as one rectangle each."""
+    found = []
+    for y, row in enumerate(rows):
+        x = 0
+        while x < len(row):
+            if not row[x]:
+                x += 1
+                continue
+            start = x
+            while x < len(row) and row[x]:
+                x += 1
+            found.append((y, start, x - start))
+    return found

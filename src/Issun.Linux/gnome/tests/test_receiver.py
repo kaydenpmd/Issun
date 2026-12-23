@@ -106,8 +106,7 @@ class Receiving(unittest.TestCase):
         patcher = mock.patch.object(receiver_module, "time", types.SimpleNamespace(monotonic=lambda: next(clock)))
         patcher.start()
         self.addCleanup(patcher.stop)
-        script = "import sys; print('{\"event\": \"hello\", \"version\": \"x\", \"commit\": \"x\"}', flush=True); sys.exit(75)"
-        with mock.patch.object(receiver_module, "command", lambda arguments: [sys.executable, "-I", "-c", script]):
+        with mock.patch.object(receiver_module, "command", fake("sandbox")):
             receiver = receiver_module.Receiver([])
             starts = []
             receiver.listen(lambda kind: starts.append(kind) if kind == "hello" else None)

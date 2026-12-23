@@ -6,7 +6,7 @@ writes.
 import html
 import re
 
-from gi.repository import Adw, Gdk, GLib, Graphene, Gsk, Gtk, Pango
+from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk, Pango
 
 from . import qr
 
@@ -19,6 +19,10 @@ COVER_RADIUS = 6
 STROKE_ALPHA = 0.15
 PLACEHOLDER_ALPHA = 0.08
 QR_SIZE = 200
+# The QR code's two colors, black on white, or white on black in the dark style, as
+# Windows draws it (the owner, Nov 12, 2026).
+BLACK = Gdk.RGBA(red=0, green=0, blue=0, alpha=1)
+WHITE = Gdk.RGBA(red=1, green=1, blue=1, alpha=1)
 
 
 def _rounded(width, height, radius):
@@ -58,8 +62,12 @@ class Cover(Gtk.Widget):
             snapshot.append_color(_alpha(color, PLACEHOLDER_ALPHA), rect)
             snapshot.pop()
             return
+        # A plain texture node, as Gtk.Picture draws one, which GTK mipmaps itself when
+        # it's shrunk to less than half. GTK 4.24.2 draws a scaled texture under any
+        # scale, such as 2x, in a pass of its own at 1x, and with trilinear filtering
+        # that pass left the page round the cover blank in CI run 51226636477.
         snapshot.push_rounded_clip(rounded)
-        snapshot.append_scaled_texture(self._texture, Gsk.ScalingFilter.TRILINEAR, rect)
+        snapshot.append_texture(self._texture, rect)
         snapshot.pop()
         stroke = _alpha(color, STROKE_ALPHA)
         snapshot.append_border(rounded, [1, 1, 1, 1], [stroke, stroke, stroke, stroke])
@@ -67,7 +75,10 @@ class Cover(Gtk.Widget):
 
 class QrCode(Gtk.Widget):
     """The QR code, black on white or white on black in the dark style, as Windows and
-    the Mac draw it, with every module the same whole number of pixels."""
+    the Mac draw it, with every module the same whole number of pixels. Each run of
+    dark modules is a rectangle, which stays sharp at any scale. A texture drawn
+    with nearest filtering came out soft at 2x, because GTK 4.24.2 draws a scaled
+    texture under a scale at 1x and then scales that up."""
 
     __gtype_name__ = "IssunQrCode"
 
@@ -77,9 +88,9 @@ class QrCode(Gtk.Widget):
         self.set_size_request(QR_SIZE, QR_SIZE)
         self.set_halign(Gtk.Align.CENTER)
         self._payload = None
-        self._rows = None
-        self._texture = None
-        Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._draw_texture())
+        self._size = 0
+        self._runs = None
+        Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.queue_draw())
 
     def set_text(self, payload):
         """Makes the code for payload, or none for None. Returns an error's text, or None."""
@@ -87,32 +98,28 @@ class QrCode(Gtk.Widget):
             return None
         self._payload = payload
         try:
-            self._rows = qr.modules(payload) if payload else None
+            rows = qr.modules(payload) if payload else None
             error = None
         except (OSError, ValueError) as failure:
-            self._rows = None
+            rows = None
             error = str(failure)
-        self._draw_texture()
+        self._size = len(rows) if rows else 0
+        self._runs = qr.runs(rows) if rows else None
+        self.queue_draw()
         return error
 
-    def _draw_texture(self):
-        if self._rows is None:
-            self._texture = None
-        else:
-            size = len(self._rows)
-            data = qr.rgba(self._rows, Adw.StyleManager.get_default().get_dark())
-            self._texture = Gdk.MemoryTexture.new(size, size, Gdk.MemoryFormat.R8G8B8A8, GLib.Bytes.new(data), size * 4)
-        self.queue_draw()
-
     def do_snapshot(self, snapshot):
-        if self._texture is None:
+        if self._runs is None:
             return
-        modules = self._texture.get_width()
-        side = (min(self.get_width(), self.get_height()) // modules) * modules
+        module = min(self.get_width(), self.get_height()) // self._size
+        side = module * self._size
         left = (self.get_width() - side) // 2
         top = (self.get_height() - side) // 2
-        snapshot.append_scaled_texture(self._texture, Gsk.ScalingFilter.NEAREST,
-                                       Graphene.Rect().init(left, top, side, side))
+        dark = Adw.StyleManager.get_default().get_dark()
+        ink, paper = (WHITE, BLACK) if dark else (BLACK, WHITE)
+        snapshot.append_color(paper, Graphene.Rect().init(left, top, side, side))
+        for y, x, length in self._runs:
+            snapshot.append_color(ink, Graphene.Rect().init(left + x * module, top + y * module, length * module, module))
 
 
 _ADDRESS = re.compile(r"(https?://[^\s<>()]+[^\s<>().,;:!?]|(?:login\.)?tailscale\.com/[^\s<>()]*[^\s<>().,;:!?])")

@@ -11,23 +11,13 @@ import io.github.kaydenpmd.issun
 FormCard.FormCard {
     id: card
 
-    property bool withStatus: true
     property bool withPort: true
 
-    // The endpoint the code and the copy button hold. The dependencies are named,
-    // because QML can't see what the controller reads.
-    readonly property string codeEndpoint: {
-        issun.ownEndpoint;
-        return issun.codeEndpoint(endpointField.text);
-    }
-    readonly property string codePayload: {
-        issun.key;
-        issun.ownEndpoint;
-        return issun.codePayload(endpointField.text);
-    }
+    // The endpoint the code and the copy button hold, and the code's text.
+    readonly property string codeEndpoint: issun.codeEndpoint(endpointField.text, issun.ownEndpoint)
+    readonly property string codePayload: issun.payload(card.codeEndpoint, issun.key)
 
     FormCard.FormTextDelegate {
-        visible: card.withStatus
         text: "Status"
         description: issun.sourceConnected ? "Connected" : "Waiting…"
         trailing: QQC2.BusyIndicator {
@@ -39,7 +29,6 @@ FormCard.FormCard {
     }
 
     FormCard.FormDelegateSeparator {
-        visible: card.withStatus
         below: collapsible.itemBelowPrev
     }
 
@@ -84,7 +73,6 @@ FormCard.FormCard {
         property bool edited: false
 
         label: "Endpoint"
-        text: issun.ownEndpoint
         status: Kirigami.MessageType.Error
         // The Windows app's words for the same mistake.
         statusMessage: issun.isAddress(text) ? "" : "Enter an endpoint that starts with https://."
@@ -95,6 +83,9 @@ FormCard.FormCard {
             edited = now;
         }
 
+        // Not a binding: Kirigami Addons keeps the caller's binding while the field
+        // is typed in, so every snapshot would put Issun's endpoint back.
+        Component.onCompleted: text = issun.ownEndpoint
         Connections {
             target: issun
             function onChanged() {

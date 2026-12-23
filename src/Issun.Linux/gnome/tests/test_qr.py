@@ -27,14 +27,16 @@ class Modules(unittest.TestCase):
         self.assertTrue(all(self.rows[q + 2][q + 2:q + 5]))
 
 
-class Pixels(unittest.TestCase):
-    def test_black_on_white(self):
-        rows = [[True, False]]
-        self.assertEqual(qr.rgba(rows, dark=False), bytes([0, 0, 0, 255, 255, 255, 255, 255]))
+class Runs(unittest.TestCase):
+    def test_each_run_of_dark_modules(self):
+        rows = [[False, True, True, False, True], [False] * 5, [True] * 5]
+        self.assertEqual(qr.runs(rows), [(0, 1, 2), (0, 4, 1), (2, 0, 5)])
 
-    def test_white_on_black_in_the_dark(self):
-        rows = [[True, False]]
-        self.assertEqual(qr.rgba(rows, dark=True), bytes([255, 255, 255, 255, 0, 0, 0, 255]))
+    def test_the_runs_cover_every_dark_module(self):
+        rows = qr.modules(PAYLOAD)
+        drawn = {(y, x + i) for y, x, length in qr.runs(rows) for i in range(length)}
+        dark = {(y, x) for y, row in enumerate(rows) for x, module in enumerate(row) if module}
+        self.assertEqual(drawn, dark)
 
 
 if __name__ == "__main__":

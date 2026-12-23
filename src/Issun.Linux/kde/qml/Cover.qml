@@ -38,7 +38,7 @@ Item {
         border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
         onStatusChanged: {
             if (status === Image.Ready)
-                issun.log(`[ui] loaded the cover, ${image.implicitWidth} by ${image.implicitHeight} px`);
+                issun.log(`[ui] loaded the cover, ${image.sourceSize.width} by ${image.sourceSize.height} px`);
             else if (status === Image.Error)
                 issun.log(`[ui] couldn't load the cover from ${String(cover.source).split("?")[0].slice(0, 80)}`);
         }

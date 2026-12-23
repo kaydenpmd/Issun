@@ -238,7 +238,8 @@ jobs:
 
       # Big enough for the KDE window at twice its size. Both windows draw their
       # pictures at twice their size: the GNOME window by its own code, and the KDE
-      # window by Qt's scale factor, as on a display at 200%.
+      # window by Qt's scale factor, which it sets for a picture, as on a display at
+      # 200%.
       - name: Start a virtual display
         run: |
           set -euo pipefail
@@ -248,45 +249,37 @@ jobs:
             echo DISPLAY=:99
             echo XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
           } >> "$GITHUB_ENV"
-          mkdir -p "$APP_FOLDER/pictures" pictures
+          mkdir -p "$APP_FOLDER/pictures"
 
-      - name: Draw the GNOME window
+      # Each window, light and dark, on its main page and on setup's first step. The
+      # KDE window runs as on Plasma, which names itself KDE, so Qt loads KDE's
+      # platform theme. A picture that fails doesn't stop the others, and the step
+      # fails at the end.
+      - name: Draw the windows
         run: |
-          set -euo pipefail
-          for theme in dark light; do
+          set -uo pipefail
+          failed=0
+          draw() {
+            local desktop=$1 name=$2
+            shift 2
+            local desktop_env=()
+            if [ "$desktop" = kde ]; then desktop_env=(--env=XDG_CURRENT_DESKTOP=KDE); fi
             dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
-              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" io.github.kaydenpmd.Issun \
-              --desktop gnome --screenshot "$APP_FOLDER/pictures/gnome-$theme.png" --theme "$theme" --expanded
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
-              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" io.github.kaydenpmd.Issun \
-              --desktop gnome --screenshot "$APP_FOLDER/pictures/gnome-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
+              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" "${desktop_env[@]}" io.github.kaydenpmd.Issun \
+              --desktop "$desktop" --screenshot "$APP_FOLDER/pictures/$name.png" "$@" || failed=1
+          }
+          for desktop in gnome kde; do
+            for theme in dark light; do
+              draw "$desktop" "$desktop-$theme" --theme "$theme" --expanded
+              draw "$desktop" "$desktop-setup-$theme" --theme "$theme" --setup-page 0 --demo-tailscale 2
+            done
           done
-
-      # As on Plasma, which names itself KDE, so Qt loads KDE's platform theme.
-      - name: Draw the KDE window
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          for theme in dark light; do
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
-              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" --env=XDG_CURRENT_DESKTOP=KDE --env=QT_SCALE_FACTOR=2 \
-              io.github.kaydenpmd.Issun \
-              --desktop kde --screenshot "$APP_FOLDER/pictures/kde-$theme.png" --theme "$theme" --expanded
-            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver \
-              --env=ISSUN_DEMO_SONGS="$APP_FOLDER/demo-songs" --env=XDG_CURRENT_DESKTOP=KDE --env=QT_SCALE_FACTOR=2 \
-              io.github.kaydenpmd.Issun \
-              --desktop kde --screenshot "$APP_FOLDER/pictures/kde-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
-          done
-
-      - name: Collect the pictures
-        if: ${{ !cancelled() }}
-        run: |
-          cp "$APP_FOLDER"/pictures/*.png pictures/ || true
-          ls -l pictures
+          ls -l "$APP_FOLDER/pictures"
+          exit "$failed"
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pictures
-          path: pictures/*.png
+          path: ${{ env.APP_FOLDER }}/pictures/*.png
           if-no-files-found: warn

@@ -21,20 +21,24 @@ find_package(KF6KirigamiAddons 1.16 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(QRENCODE REQUIRED IMPORTED_TARGET libqrencode)
 
+# Kasts' policies for its QML module.
 qt_policy(SET QTP0001 NEW)
+if(QT_KNOWN_POLICY_QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
 
-# What the window and the tests share: its words, the receiver and the portal.
+# What the window and the tests share: its words and the receiver.
 add_library(issun-kde-core STATIC
     src/issuntext.cpp
     src/receiver.cpp
-    src/portal.cpp
 )
 target_include_directories(issun-kde-core PUBLIC src)
-target_link_libraries(issun-kde-core PUBLIC Qt6::Core Qt6::DBus)
+target_link_libraries(issun-kde-core PUBLIC Qt6::Core)
 
 qt_add_executable(issun-kde
     src/main.cpp
     src/controller.cpp
+    src/portal.cpp
     src/qrcode.cpp
 )
 
@@ -54,6 +58,7 @@ qt_add_qml_module(issun-kde
 
 target_link_libraries(issun-kde PRIVATE
     issun-kde-core
+    Qt6::DBus
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
@@ -72,18 +77,13 @@ install(TARGETS issun-kde RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # The tray icon's pictures, which the controller reads from /app/share/issun.
 install(FILES icons/tray-24.png icons/tray-40.png DESTINATION ${CMAKE_INSTALL_DATADIR}/issun)
 
+# KDE's own way to add tests, from ECM.
 if(BUILD_TESTING)
+    include(ECMAddTests)
+    ecm_add_tests(tests/tst_text.cpp tests/tst_receiver.cpp LINK_LIBRARIES issun-kde-core Qt6::Test)
     # The fake receiver the GNOME window's tests use too. It binds nothing and
     # reaches nothing.
-    set(ISSUN_FAKE_RECEIVER "${CMAKE_CURRENT_SOURCE_DIR}/../gnome/tests/fake_receiver.py")
-    foreach(test text receiver)
-        add_executable(tst_${test} tests/tst_${test}.cpp)
-        target_link_libraries(tst_${test} PRIVATE issun-kde-core Qt6::Test)
-        target_compile_definitions(tst_${test} PRIVATE ISSUN_FAKE_RECEIVER="${ISSUN_FAKE_RECEIVER}")
-        add_test(NAME ${test} COMMAND tst_${test})
-    endforeach()
-    add_executable(tst_qrcode tests/tst_qrcode.cpp src/qrcode.cpp)
+    target_compile_definitions(tst_receiver PRIVATE ISSUN_FAKE_RECEIVER="${CMAKE_CURRENT_SOURCE_DIR}/../gnome/tests/fake_receiver.py")
+    ecm_add_test(tests/tst_qrcode.cpp src/qrcode.cpp TEST_NAME tst_qrcode LINK_LIBRARIES Qt6::Quick Qt6::Test PkgConfig::QRENCODE)
     target_include_directories(tst_qrcode PRIVATE src)
-    target_link_libraries(tst_qrcode PRIVATE Qt6::Quick Qt6::Test PkgConfig::QRENCODE)
-    add_test(NAME qrcode COMMAND tst_qrcode)
 endif()

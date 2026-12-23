@@ -54,6 +54,10 @@ private Q_SLOTS:
         QCOMPARE(sentence(u"Lost the connection"_s), u"Lost the connection."_s);
         QCOMPARE(sentence(u" Is it on? "_s), u"Is it on?"_s);
         QCOMPARE(sentence(QString()), QString());
+        // A command or an address at the end stays as people copy it.
+        const QString command = u"Turn it on from Issun, or run: tailscale funnel --bg --https=443 localhost:8787"_s;
+        QCOMPARE(sentence(command), command);
+        QCOMPARE(sentence(u"Sign in at https://login.tailscale.com/f/funnel"_s), u"Sign in at https://login.tailscale.com/f/funnel"_s);
     }
 
     void links()
@@ -103,6 +107,7 @@ private Q_SLOTS:
         QVERIFY(off);
         QCOMPARE(off->text, u"Funnel is off, so nothing outside your tailnet can reach this computer."_s);
         QCOMPARE(off->actions, QStringList({u"funnel"_s, u"check"_s}));
+        QCOMPARE(off->type, u"error"_s);
 
         const auto missing = tailscaleProblem(tailscale({{u"installed"_s, false}, {u"running"_s, false}, {u"funnelOn"_s, false}}), 48000);
         QVERIFY(missing);
@@ -113,26 +118,41 @@ private Q_SLOTS:
         QVERIFY(detail);
         QCOMPARE(detail->text, u"Funnel reaches Issun, but it was started in a terminal without --bg."_s);
         QVERIFY(detail->actions.contains(u"funnel"_s));
+        // Funnel reaches Issun, so it's a warning, as on Windows.
+        QCOMPARE(detail->type, u"warning"_s);
     }
 
     void statusLines()
     {
         const QJsonObject track{{u"title"_s, u"Don't Chart"_s}, {u"artist"_s, u"Cardi B"_s}};
-        QCOMPARE(statusLine(snapshot({{u"track"_s, track}}), true, QString()), u"Don't Chart · Cardi B"_s);
-        QCOMPARE(statusLine(QJsonObject(), false, QString()), u"Starting"_s);
-        QCOMPARE(statusLine(QJsonObject(), false, u"Issun’s receiver stopped."_s), u"Issun’s receiver stopped."_s);
-        QCOMPARE(statusLine(snapshot({{u"server"_s, QJsonObject{{u"listening"_s, false}, {u"port"_s, 48000}}}}), true, QString()),
+        QCOMPARE(statusLine(snapshot({{u"track"_s, track}}), QString()), u"Don't Chart · Cardi B"_s);
+        QCOMPARE(statusLine(QJsonObject(), QString()), u"Starting"_s);
+        QCOMPARE(statusLine(QJsonObject(), u"Issun’s receiver stopped."_s), u"Issun’s receiver stopped."_s);
+        QCOMPARE(statusLine(snapshot({{u"server"_s, QJsonObject{{u"listening"_s, false}, {u"port"_s, 48000}}}}), QString()),
                  u"Not listening on port 48000"_s);
-        QCOMPARE(statusLine(snapshot(), true, QString()), u"Waiting for the first push"_s);
-        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"phoneSilent"_s, true}}), true, QString()), u"The source stopped checking in"_s);
-        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"discord"_s, QJsonObject{{u"state"_s, u"disconnected"_s}}}}), true, QString()),
+        QCOMPARE(statusLine(snapshot(), QString()), u"Waiting for the first push"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"phoneSilent"_s, true}}), QString()), u"The source stopped checking in"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}, {u"discord"_s, QJsonObject{{u"state"_s, u"disconnected"_s}}}}), QString()),
                  u"Discord isn’t connected"_s);
-        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}}), true, QString()), u"Not playing"_s);
+        QCOMPARE(statusLine(snapshot({{u"lastCheckinAt"_s, 5}}), QString()), u"Not playing"_s);
 
         const QJsonObject longTrack{{u"title"_s, QString(80, u't')}, {u"artist"_s, QString(80, u'a')}};
-        const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), true, QString());
+        const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), QString());
         QVERIFY(line.size() < 96);
         QVERIFY(line.endsWith(u'…'));
+    }
+
+    void coverUrls()
+    {
+        const QString endpoint = u"https://mypc.example-tailnet.ts.net/now-playing"_s;
+        const QString apple = u"https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg"_s;
+        QCOMPARE(coverUrl(u"https://mypc.example-tailnet.ts.net/art/0123abcd.jpg"_s, endpoint, 48000), u"http://127.0.0.1:48000/art/0123abcd.jpg"_s);
+        QCOMPARE(coverUrl(u"https://MYPC.example-tailnet.ts.net/art/0123abcd.jpg"_s, u"https://mypc.example-tailnet.ts.net/"_s, 48000),
+                 u"http://127.0.0.1:48000/art/0123abcd.jpg"_s);
+        QCOMPARE(coverUrl(apple, endpoint, 48000), apple);
+        // With no port to read from, Issun's own address stays as it is.
+        QCOMPARE(coverUrl(u"https://mypc.example-tailnet.ts.net/art/0123abcd.jpg"_s, endpoint, 0), u"https://mypc.example-tailnet.ts.net/art/0123abcd.jpg"_s);
+        QCOMPARE(coverUrl(QString(), endpoint, 48000), QString());
     }
 
     void addresses()

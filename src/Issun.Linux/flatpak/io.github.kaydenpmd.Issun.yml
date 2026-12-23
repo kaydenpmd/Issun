@@ -171,16 +171,6 @@ modules:
         url: https://download.gnome.org/sources/pygobject/3.58/pygobject-3.58.2.tar.gz
         sha256: 8247a76cf09b259e604d2d57320aecd5f4e904c20ce85604030f8678e3ea49e9
 
-  # The receiver, built by CI with Native AOT: Issun.Receiver for this machine's
-  # architecture, which needs only the C library.
-  - name: issun-receiver
-    buildsystem: simple
-    build-commands:
-      - install -Dm755 issun-receiver /app/bin/issun-receiver
-    sources:
-      - type: file
-        path: receiver/issun-receiver
-
   # The GNOME window: its Python package, compiled here because /app can't be
   # written to when Issun runs, and its program, which the launcher runs.
   - name: issun-gnome
@@ -213,6 +203,19 @@ modules:
         path: ..
         skip:
           - flatpak
+
+  # The receiver, built by CI with Native AOT: Issun.Receiver for this machine's
+  # architecture, which needs only the C library. Its file changes with every
+  # commit, and flatpak-builder builds again every module after one that changed,
+  # so it comes after the windows, which then come from the cache while their
+  # code stays the same.
+  - name: issun-receiver
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 issun-receiver /app/bin/issun-receiver
+    sources:
+      - type: file
+        path: receiver/issun-receiver
 
   # The launcher, the desktop entry, the AppStream file and the icon. The
   # AppStream file takes the version and date from version.env, which CI writes,

@@ -6,7 +6,6 @@
 
 #include "issuntext.h"
 
-#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -58,7 +57,6 @@ class Controller : public QObject
     Q_PROPERTY(bool offerFunnel READ offerFunnel NOTIFY changed)
     Q_PROPERTY(bool tailscaleMissing READ tailscaleMissing NOTIFY changed)
     Q_PROPERTY(bool funnelBusy READ funnelBusy NOTIFY changed)
-    Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool showQrCode READ showQrCode CONSTANT)
 
 public:
@@ -82,11 +80,7 @@ public:
     bool offerFunnel() const;
     bool tailscaleMissing() const;
     bool funnelBusy() const { return m_funnelBusy; }
-    QString version() const { return m_version; }
     bool showQrCode() const { return m_options.expanded; }
-
-    // The build's version, which CI writes into the Flatpak, or empty outside it.
-    static QString buildVersion();
 
     void start(QQuickWindow *window);
     // A second start of Issun, which KDBusService passes on: shows the window,
@@ -105,8 +99,10 @@ public:
     Q_INVOKABLE void refreshHistory();
     Q_INVOKABLE void dismissProblem(const QString &name);
     Q_INVOKABLE void quit(const QString &from);
-    Q_INVOKABLE QString codePayload(const QString &typedEndpoint) const;
-    Q_INVOKABLE QString codeEndpoint(const QString &typedEndpoint) const;
+    // The endpoint the QR code holds, from the field's text and Issun's own.
+    Q_INVOKABLE QString codeEndpoint(const QString &typedEndpoint, const QString &ownEndpoint) const;
+    // The QR code's text, or none while there's no key.
+    Q_INVOKABLE QString payload(const QString &endpoint, const QString &key) const;
     Q_INVOKABLE bool isAddress(const QString &typed) const;
     Q_INVOKABLE void finishSetup(bool startAtLogin);
 
@@ -120,11 +116,11 @@ Q_SIGNALS:
 
 private:
     void receiverChanged(const QString &kind);
+    // Works out what's wrong, then shows or hides the tray icon to match.
     void updateProblems();
     void updateTray();
+    QString statusLine() const;
     void windowVisibleChanged(bool visible);
-    // Keeps what the portal says at startup, which the switch then shows.
-    void keepStartAtLogin(bool on);
     void loadPrefs();
     void savePrefs();
     QString prefsPath() const;
@@ -140,7 +136,6 @@ private:
     std::optional<IssunText::Problem> m_tailscale;
     QString m_funnelFailure;
     QVariantList m_problems;
-    QString m_version;
     // The switch's new position while the receiver hasn't answered yet.
     std::optional<bool> m_publicReadWanted;
     bool m_startAtLogin = false;

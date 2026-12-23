@@ -1,7 +1,6 @@
 // The Diagnostics page: the source's last report, the check-in history and the log,
 // as the GNOME window's and the Windows app's Diagnostics have them.
 import QtQuick
-import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
@@ -12,14 +11,12 @@ FormCard.FormCardPage {
 
     title: "Diagnostics"
 
-    function refresh(asked) {
-        if (asked)
-            issun.log("[ui] Refresh, on the check-in history");
+    function refresh() {
         page.history = "Loading…";
         issun.refreshHistory();
     }
 
-    Component.onCompleted: refresh(false)
+    Component.onCompleted: refresh()
 
     Connections {
         target: issun
@@ -46,7 +43,10 @@ FormCard.FormCardPage {
                 text: "Refresh"
                 icon.name: "view-refresh"
                 shortcut: StandardKey.Refresh
-                onTriggered: page.refresh(true)
+                onTriggered: {
+                    issun.log("[ui] Refresh, on the check-in history");
+                    page.refresh();
+                }
             }
         ]
     }

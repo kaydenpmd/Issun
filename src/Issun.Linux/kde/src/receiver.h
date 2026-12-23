@@ -27,10 +27,6 @@ class Receiver : public QObject
     Q_OBJECT
 
 public:
-    static constexpr int AlreadyRunning = 3;
-    static constexpr int RestartForSandbox = 75;
-    static constexpr int PendingLimit = 500;
-
     // sandboxMinimumMs is how long a receiver has to run before an exit with 75
     // means a new sandbox, not a failure; tests set it to 0.
     explicit Receiver(const QStringList &arguments, int sandboxMinimumMs = 10000, QObject *parent = nullptr);
@@ -53,7 +49,7 @@ public:
     const QJsonObject &hello() const { return m_hello; }
     const QJsonObject &settings() const { return m_settings; }
     const QJsonObject &snapshot() const { return m_snapshot; }
-    bool hasSnapshot() const { return m_hasSnapshot; }
+    bool hasSnapshot() const { return !m_snapshot.isEmpty(); }
     bool running() const { return m_process != nullptr; }
     // Why the receiver isn't running when it should be, as a sentence, or empty.
     QString problem() const { return m_problem; }
@@ -82,7 +78,6 @@ private:
     QJsonObject m_hello;
     QJsonObject m_settings;
     QJsonObject m_snapshot;
-    bool m_hasSnapshot = false;
     QString m_problem;
     int m_restarts = 0;
     bool m_stopping = false;

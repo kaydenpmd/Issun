@@ -45,8 +45,7 @@ FormCard.FormCardPage {
             return;
         }
         issun.finishSetup(page.startAtLogin);
-        while (window.pageStack.layers.depth > 1)
-            window.pageStack.layers.pop();
+        window.pageStack.layers.clear();
     }
 
     // Turning Funnel on can fail here, over the main page's messages, so its

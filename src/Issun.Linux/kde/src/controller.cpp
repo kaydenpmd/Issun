@@ -3,6 +3,7 @@
 #include "portal.h"
 #include "receiver.h"
 
+#include <KAboutData>
 #include <KStatusNotifierItem>
 
 #include <QClipboard>
@@ -21,7 +22,6 @@
 #include <QTimer>
 
 #include <cstdio>
-#include <memory>
 
 using IssunText::Problem;
 
@@ -52,7 +52,6 @@ Controller::Controller(const Options &options, QObject *parent)
     , m_options(options)
     , m_receiver(new Receiver(options.receiverArguments(), 10000, this))
     , m_portal(new BackgroundPortal(m_receiver, Receiver::inFlatpak() && !options.demo, this))
-    , m_version(buildVersion())
 {
     connect(m_receiver, &Receiver::changed, this, &Controller::receiverChanged);
     if (!m_options.demo)
@@ -60,19 +59,6 @@ Controller::Controller(const Options &options, QObject *parent)
 }
 
 Controller::~Controller() = default;
-
-QString Controller::buildVersion()
-{
-    QFile file(QStringLiteral("/app/share/issun/version.env"));
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return {};
-    while (!file.atEnd()) {
-        const QString line = QString::fromUtf8(file.readLine()).trimmed();
-        if (line.startsWith(QStringLiteral("VERSION=")))
-            return line.mid(8).remove(u'"').remove(u'\'');
-    }
-    return {};
-}
 
 QString Controller::trackTitle() const
 {
@@ -86,20 +72,11 @@ QString Controller::trackArtist() const
 
 QUrl Controller::coverUrl() const
 {
-    // Issun's own covers are read from 127.0.0.1, because the public address goes
-    // out through Tailscale Funnel and back, and fails whenever Funnel is down
-    // (CoverUrl.cs).
     const QJsonObject snapshot = m_receiver->snapshot();
     if (snapshot.value(u"track").toObject().isEmpty())
         return {};
-    const QString url = snapshot.value(u"artworkUrl").toString();
-    QString base = ownEndpoint();
-    if (base.endsWith(QStringLiteral("/now-playing")))
-        base.chop(QStringLiteral("/now-playing").size());
-    const QString prefix = base + QStringLiteral("/art/");
-    if (!base.isEmpty() && url.startsWith(prefix, Qt::CaseInsensitive))
-        return QUrl(QStringLiteral("http://127.0.0.1:%1/art/%2").arg(port()).arg(url.mid(prefix.size())));
-    return QUrl(url);
+    return QUrl(IssunText::coverUrl(snapshot.value(u"artworkUrl").toString(), ownEndpoint(),
+                                    snapshot.value(u"server").toObject().value(u"port").toInt()));
 }
 
 QVariantList Controller::problems() const
@@ -165,17 +142,18 @@ void Controller::start(QQuickWindow *window)
     const QString reason = qEnvironmentVariable("ISSUN_WINDOW_REASON", QStringLiteral("it was started directly"));
     const QStringList arguments = QCoreApplication::arguments().mid(1);
     log(QStringLiteral("[ui] the KDE window, %1, because %2; arguments: %3")
-            .arg(m_version.isEmpty() ? QStringLiteral("outside the Flatpak") : m_version, reason,
-                 arguments.isEmpty() ? QStringLiteral("none") : arguments.join(u' ')));
+            .arg(KAboutData::applicationData().version(), reason, arguments.isEmpty() ? QStringLiteral("none") : arguments.join(u' ')));
     connect(window, &QWindow::visibleChanged, this, &Controller::windowVisibleChanged);
     m_receiver->start();
     if (!m_options.demo) {
         // The portal's answer says whether Issun still starts at login, which System
         // Settings' Autostart page can turn off too.
-        m_portal->request(m_startAtLogin, [this](bool answered, bool, bool autostart) {
+        m_portal->request(m_startAtLogin, [this](bool answered, bool autostart) {
             if (answered && autostart != m_startAtLogin) {
                 log(QStringLiteral("[portal] start at login is %1, so the setting follows").arg(onOff(autostart)));
-                keepStartAtLogin(autostart);
+                m_startAtLogin = autostart;
+                savePrefs();
+                Q_EMIT changed();
             }
         });
     }
@@ -203,8 +181,7 @@ bool Controller::activate(const QStringList &arguments)
 void Controller::receiverChanged(const QString &kind)
 {
     updateProblems();
-    const QString receiverProblem = m_receiver->problem();
-    m_portal->setStatus(IssunText::statusLine(m_receiver->snapshot(), m_receiver->hasSnapshot(), receiverProblem));
+    m_portal->setStatus(statusLine());
     if (kind == u"settings")
         m_publicReadWanted.reset();
     if (kind == u"hello" && m_receiver->hello().value(u"firstRun").toBool() && !m_setupShown && m_options.screenshot.isEmpty()) {
@@ -213,7 +190,6 @@ void Controller::receiverChanged(const QString &kind)
         Q_EMIT showRequested();
         Q_EMIT setupRequested(0);
     }
-    updateTray();
     Q_EMIT changed();
 }
 
@@ -267,6 +243,12 @@ void Controller::updateProblems()
         m_problems = list;
         Q_EMIT problemsChanged();
     }
+    updateTray();
+}
+
+QString Controller::statusLine() const
+{
+    return IssunText::statusLine(m_receiver->snapshot(), m_receiver->problem());
 }
 
 void Controller::updateTray()
@@ -283,15 +265,17 @@ void Controller::updateTray()
         }
         return;
     }
-    QIcon icon;
-    icon.addFile(QStringLiteral("/app/share/issun/tray-24.png"), QSize(24, 24));
-    icon.addFile(QStringLiteral("/app/share/issun/tray-40.png"), QSize(40, 40));
     if (!m_tray) {
+        QIcon icon;
+        icon.addFile(QStringLiteral("/app/share/issun/tray-24.png"), QSize(24, 24));
+        icon.addFile(QStringLiteral("/app/share/issun/tray-40.png"), QSize(40, 40));
         m_tray = new KStatusNotifierItem(QStringLiteral("io.github.kaydenpmd.Issun"), this);
         m_tray->setCategory(KStatusNotifierItem::ApplicationStatus);
         m_tray->setTitle(QStringLiteral("Issun"));
         m_tray->setStandardActionsEnabled(false);
         m_tray->setIconByPixmap(icon);
+        m_tray->setToolTipIconByPixmap(icon);
+        m_tray->setToolTipTitle(QStringLiteral("Issun"));
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
         QMenu *menu = m_tray->contextMenu();
         menu->addAction(QStringLiteral("Show Issun"), this, [this] {
@@ -307,7 +291,7 @@ void Controller::updateTray()
         });
         log(QStringLiteral("[ui] tray icon shown"));
     }
-    m_tray->setToolTip(icon, QStringLiteral("Issun"), IssunText::statusLine(m_receiver->snapshot(), m_receiver->hasSnapshot(), m_receiver->problem()));
+    m_tray->setToolTipSubTitle(statusLine());
 }
 
 void Controller::windowVisibleChanged(bool visible)
@@ -331,7 +315,7 @@ void Controller::copyToClipboard(const QString &text, const QString &what)
 
 void Controller::newKey()
 {
-    log(QStringLiteral("[ui] Generate New Key"));
+    log(QStringLiteral("[ui] New Key"));
     m_receiver->request(QStringLiteral("newKey"), {}, [this](const QJsonObject &reply) {
         if (reply.value(u"ok").toBool()) {
             log(QStringLiteral("[ui] the receiver made a new key"));
@@ -359,7 +343,6 @@ void Controller::turnOnFunnel()
             : said.isEmpty() ? QStringLiteral("Tailscale couldn’t turn on Funnel, and didn’t say why.")
                              : QStringLiteral("Tailscale couldn’t turn on Funnel: %1").arg(IssunText::sentence(said));
         updateProblems();
-        updateTray();
         Q_EMIT changed();
     });
 }
@@ -398,7 +381,7 @@ void Controller::setStartAtLogin(bool on)
     const bool before = m_startAtLogin;
     m_startAtLogin = on;
     Q_EMIT changed();
-    m_portal->request(on, [this, on, before](bool answered, bool, bool autostart) {
+    m_portal->request(on, [this, on, before](bool answered, bool autostart) {
         // Outside a Flatpak there's no portal, and only the choice is kept.
         bool result = on;
         if (!answered && Receiver::inFlatpak()) {
@@ -420,15 +403,6 @@ void Controller::setTrayIcon(bool on)
     m_trayIcon = on;
     savePrefs();
     updateTray();
-    Q_EMIT changed();
-}
-
-void Controller::keepStartAtLogin(bool on)
-{
-    if (on != m_startAtLogin) {
-        m_startAtLogin = on;
-        savePrefs();
-    }
     Q_EMIT changed();
 }
 
@@ -468,8 +442,6 @@ void Controller::dismissProblem(const QString &name)
     log(QStringLiteral("[ui] closed the message about Funnel"));
     m_funnelFailure.clear();
     updateProblems();
-    updateTray();
-    Q_EMIT changed();
 }
 
 void Controller::quit(const QString &from)
@@ -487,15 +459,14 @@ void Controller::quit(const QString &from)
     });
 }
 
-QString Controller::codeEndpoint(const QString &typedEndpoint) const
+QString Controller::codeEndpoint(const QString &typedEndpoint, const QString &ownEndpoint) const
 {
-    return IssunText::codeEndpoint(IssunText::address(typedEndpoint), ownEndpoint());
+    return IssunText::codeEndpoint(IssunText::address(typedEndpoint), ownEndpoint);
 }
 
-QString Controller::codePayload(const QString &typedEndpoint) const
+QString Controller::payload(const QString &endpoint, const QString &key) const
 {
-    const QString key = this->key();
-    return key.isEmpty() ? QString() : IssunText::payload(codeEndpoint(typedEndpoint), key);
+    return key.isEmpty() ? QString() : IssunText::payload(endpoint, key);
 }
 
 bool Controller::isAddress(const QString &typed) const
@@ -523,8 +494,7 @@ void Controller::loadPrefs()
     QFile file(prefsPath());
     if (!file.exists())
         return;
-    QJsonParseError error;
-    const QJsonDocument document = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll(), &error) : QJsonDocument();
+    const QJsonDocument document = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()) : QJsonDocument();
     if (!document.isObject()) {
         log(QStringLiteral("[ui] couldn't read %1, so the window's settings are the defaults").arg(file.fileName()));
         return;
@@ -551,10 +521,9 @@ void Controller::takeScreenshot()
     // Waits for the demo's first snapshot, opens setup's page if asked, waits for
     // the window to draw, then saves the picture and quits.
     auto *timer = new QTimer(this);
-    auto ticks = std::make_shared<int>(0);
     timer->setInterval(100);
-    connect(timer, &QTimer::timeout, this, [this, timer, ticks] {
-        if (!m_receiver->hasSnapshot() && ++*ticks < ScreenshotWaitTicks)
+    connect(timer, &QTimer::timeout, this, [this, timer, ticks = 0]() mutable {
+        if (!m_receiver->hasSnapshot() && ++ticks < ScreenshotWaitTicks)
             return;
         timer->stop();
         timer->deleteLater();

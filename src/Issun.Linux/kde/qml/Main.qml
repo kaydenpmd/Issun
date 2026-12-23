@@ -36,10 +36,9 @@ Kirigami.ApplicationWindow {
     // Setup's steps are layers over the main page, one a step, so the toolbar's
     // back button goes to the step before and leaves setup from the first.
     function openSetup(step) {
-        while (root.pageStack.layers.depth > 1)
-            root.pageStack.layers.pop();
+        root.pageStack.layers.clear();
         for (let i = 0; i <= step; ++i)
-            root.pageStack.layers.push(setupPage, { step: i }, i < step ? QQC2.StackView.Immediate : QQC2.StackView.PushTransition);
+            root.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: i }, i < step ? QQC2.StackView.Immediate : QQC2.StackView.PushTransition);
         issun.log(`[setup] opened on step ${step + 1}`);
     }
 
@@ -75,11 +74,6 @@ Kirigami.ApplicationWindow {
     }
 
     pageStack.initialPage: MainPage {}
-
-    Component {
-        id: setupPage
-        SetupPage {}
-    }
 
     Component {
         id: aboutPage

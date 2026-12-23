@@ -8,7 +8,8 @@
 //   --demo-phase N        the demo's step to start at
 //   --demo-tailscale N    the demo's Tailscale: 0 not installed, 1 not signed in,
 //                         2 Funnel off, 3 Funnel on
-//   --screenshot PNG      draw the window into PNG and quit; always the demo
+//   --screenshot PNG      draw the window into PNG, at twice its size, and quit;
+//                         always the demo
 //   --theme light|dark    the Breeze color scheme to draw in
 //   --expanded            open the QR code before a screenshot
 //   --setup-page N        open setup at step N (0 to 2) before a screenshot
@@ -23,12 +24,14 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFile>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
 
 #include <cstdio>
+#include <cstring>
 #include <memory>
 
 namespace
@@ -36,6 +39,20 @@ namespace
 void fail(const QString &message)
 {
     std::fprintf(stderr, "issun-kde: %s\n", qUtf8Printable(message));
+}
+
+// The build's version, which CI writes into the Flatpak, or empty outside it.
+QString buildVersion()
+{
+    QFile file(QStringLiteral("/app/share/issun/version.env"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    while (!file.atEnd()) {
+        const QString line = QString::fromUtf8(file.readLine()).trimmed();
+        if (line.startsWith(QStringLiteral("VERSION=")))
+            return line.mid(8).remove(u'"').remove(u'\'');
+    }
+    return {};
 }
 
 // A whole number from first to last, or none with a message.
@@ -56,10 +73,20 @@ std::optional<int> number(const QCommandLineParser &parser, const QString &name,
 
 int main(int argc, char *argv[])
 {
+    // A picture is drawn at twice the window's size, as the GNOME window draws its
+    // pictures. Qt reads the scale before the application starts.
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--screenshot") == 0 || std::strncmp(argv[i], "--screenshot=", 13) == 0) {
+            if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+                qputenv("QT_SCALE_FACTOR", "2");
+            break;
+        }
+    }
+
     QApplication app(argc, argv);
     KirigamiAppDefaults::apply(&app);
 
-    const QString version = Controller::buildVersion();
+    const QString version = buildVersion();
     KAboutData about(QStringLiteral("Issun"),
                      QStringLiteral("Issun"),
                      version.isEmpty() ? QStringLiteral("local") : version,

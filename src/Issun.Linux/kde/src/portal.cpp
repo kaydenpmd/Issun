@@ -16,6 +16,8 @@ namespace
 const QString Service = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString Path = QStringLiteral("/org/freedesktop/portal/desktop");
 const QString Interface = QStringLiteral("org.freedesktop.portal.Background");
+const QString RequestInterface = QStringLiteral("org.freedesktop.portal.Request");
+const QString Response = QStringLiteral("Response");
 const QString Reason = QStringLiteral("Issun keeps showing what’s playing on Discord while its window is closed");
 }
 
@@ -26,29 +28,24 @@ BackgroundPortal::BackgroundPortal(Receiver *receiver, bool available, QObject *
 {
 }
 
-void BackgroundPortal::request(bool autostart, const std::function<void(bool, bool, bool)> &done)
+void BackgroundPortal::request(bool autostart, const std::function<void(bool, bool)> &done)
 {
-    if (!m_available) {
-        m_receiver->log(QStringLiteral("[portal] not in a Flatpak, so there's no Background portal to ask"));
+    const auto refuse = [this, done](const QString &why) {
+        m_receiver->log(why);
         QTimer::singleShot(0, this, [done] {
-            done(false, false, false);
+            done(false, false);
         });
-        return;
-    }
-    if (m_done) {
-        m_receiver->log(QStringLiteral("[portal] a request is still waiting, so this one is dropped"));
-        QTimer::singleShot(0, this, [done] {
-            done(false, false, false);
-        });
-        return;
-    }
+    };
+    if (!m_available)
+        return refuse(QStringLiteral("[portal] not in a Flatpak, so there's no Background portal to ask"));
+    if (m_done)
+        return refuse(QStringLiteral("[portal] a request is still waiting, so this one is dropped"));
     QDBusConnection bus = QDBusConnection::sessionBus();
     const QString token = QStringLiteral("issun_%1").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
     const QString sender = bus.baseService().mid(1).replace(u'.', u'_');
     m_handle = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
     m_done = done;
-    bus.connect(Service, m_handle, QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"), this,
-                SLOT(answered(uint, QVariantMap)));
+    bus.connect(Service, m_handle, RequestInterface, Response, this, SLOT(answered(uint, QVariantMap)));
 
     const QStringList commandLine{QStringLiteral("issun"), QStringLiteral("--background")};
     QDBusMessage call = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("RequestBackground"));
@@ -65,17 +62,20 @@ void BackgroundPortal::request(bool autostart, const std::function<void(bool, bo
         if (!finished->isError())
             return;
         m_receiver->log(QStringLiteral("[portal] RequestBackground failed: %1").arg(finished->error().message()));
-        QDBusConnection::sessionBus().disconnect(Service, m_handle, QStringLiteral("org.freedesktop.portal.Request"),
-                                                 QStringLiteral("Response"), this, SLOT(answered(uint, QVariantMap)));
+        disconnectResponse();
         const auto done = std::exchange(m_done, {});
-        done(false, false, false);
+        done(false, false);
     });
+}
+
+void BackgroundPortal::disconnectResponse()
+{
+    QDBusConnection::sessionBus().disconnect(Service, m_handle, RequestInterface, Response, this, SLOT(answered(uint, QVariantMap)));
 }
 
 void BackgroundPortal::answered(uint response, const QVariantMap &results)
 {
-    QDBusConnection::sessionBus().disconnect(Service, m_handle, QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"), this,
-                                             SLOT(answered(uint, QVariantMap)));
+    disconnectResponse();
     const bool background = results.value(QStringLiteral("background")).toBool();
     const bool autostart = results.value(QStringLiteral("autostart")).toBool();
     m_receiver->log(QStringLiteral("[portal] RequestBackground answered %1: background %2, autostart %3")
@@ -83,7 +83,7 @@ void BackgroundPortal::answered(uint response, const QVariantMap &results)
                         .arg(background ? QStringLiteral("true") : QStringLiteral("false"), autostart ? QStringLiteral("true") : QStringLiteral("false")));
     const auto done = std::exchange(m_done, {});
     if (done)
-        done(response == 0, background, autostart);
+        done(response == 0, autostart);
 }
 
 void BackgroundPortal::setStatus(const QString &line)

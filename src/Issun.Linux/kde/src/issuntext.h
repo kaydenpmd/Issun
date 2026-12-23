@@ -21,7 +21,8 @@ struct Problem {
     bool operator==(const Problem &) const = default;
 };
 
-// The text with a period at its end, for an inline message.
+// The text with a period at its end, for an inline message, unless its last word
+// holds a colon or a slash, as a command or an address does, which people copy.
 QString sentence(const QString &text);
 
 // The text as rich text, with each web address in it a link, as Windows'
@@ -35,13 +36,13 @@ std::optional<Problem> discordProblem(const QJsonObject &discord, const std::opt
 // Why the receiver isn't listening, and how to change the port when the port is why.
 std::optional<Problem> receiverProblem(const QJsonObject &server, const QString &settingsFile);
 
-bool funnelReachesIssun(const QJsonObject &tailscale);
-bool clean(const QJsonObject &tailscale);
 // Tailscale's state as a sentence. An empty object means Issun hasn't asked yet.
 QString tailscaleSentence(const QJsonObject &tailscale, int port);
 // Whether to offer Turn On Funnel: whenever Funnel isn't cleanly reaching Issun,
 // once Tailscale is installed and signed in.
 bool offerFunnel(const QJsonObject &tailscale);
+// What Tailscale still needs, as Windows shows it: a warning while Funnel reaches
+// Issun, and an error otherwise (StatusText.TailscaleProblemIsWarning).
 std::optional<Problem> tailscaleProblem(const QJsonObject &tailscale, int port);
 
 // Whether a source is checking in, for the Status row.
@@ -50,7 +51,14 @@ bool sourceConnected(const QJsonObject &snapshot);
 // One line for the Background portal's status and the tray icon's tooltip: what's
 // playing, otherwise the thing most worth knowing, in the order of Windows' tray
 // tooltip (TrayText.cs). The portal asks for fewer than 96 characters.
-QString statusLine(const QJsonObject &snapshot, bool hasSnapshot, const QString &receiverProblem);
+// An empty snapshot means the receiver hasn't sent one yet.
+QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem);
+
+// Where the window fetches a cover, by Windows' CoverUrl.ForWindow and the GNOME
+// window's covers.for_window: Issun's own covers from 127.0.0.1, because the public
+// address goes out through Tailscale Funnel and back, and fails whenever Funnel is
+// down. Every other address stays as it is.
+QString coverUrl(const QString &url, const QString &endpointUrl, int port);
 
 // What a typed endpoint means as an address, by Windows' NormaliseAddress: an
 // empty string for a blank field, and none when it can't be one.

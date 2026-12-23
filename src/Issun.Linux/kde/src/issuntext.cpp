@@ -14,12 +14,25 @@ QString present(const QJsonValue &value)
 }
 
 constexpr int StatusLimit = 95;
+
+bool funnelReachesIssun(const QJsonObject &t)
+{
+    return t.value(u"funnelOn").toBool() && t.value(u"funnelTargetsPort").toBool();
+}
+
+bool clean(const QJsonObject &t)
+{
+    return funnelReachesIssun(t) && present(t.value(u"detail")).isEmpty();
+}
 }
 
 QString sentence(const QString &text)
 {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() || trimmed.endsWith(u'.') || trimmed.endsWith(u'?') || trimmed.endsWith(u'!'))
+        return trimmed;
+    const QString lastWord = trimmed.section(u' ', -1);
+    if (lastWord.contains(u':') || lastWord.contains(u'/'))
         return trimmed;
     return trimmed + u'.';
 }
@@ -71,16 +84,6 @@ std::optional<Problem> receiverProblem(const QJsonObject &server, const QString 
     return Problem{error, QStringLiteral("error"), {}};
 }
 
-bool funnelReachesIssun(const QJsonObject &t)
-{
-    return t.value(u"funnelOn").toBool() && t.value(u"funnelTargetsPort").toBool();
-}
-
-bool clean(const QJsonObject &t)
-{
-    return funnelReachesIssun(t) && present(t.value(u"detail")).isEmpty();
-}
-
 QString tailscaleSentence(const QJsonObject &t, int port)
 {
     if (t.isEmpty())
@@ -112,7 +115,7 @@ std::optional<Problem> tailscaleProblem(const QJsonObject &t, int port)
     if (offerFunnel(t))
         actions << QStringLiteral("funnel");
     actions << QStringLiteral("check");
-    return Problem{tailscaleSentence(t, port), QStringLiteral("warning"), actions};
+    return Problem{tailscaleSentence(t, port), funnelReachesIssun(t) ? QStringLiteral("warning") : QStringLiteral("error"), actions};
 }
 
 bool sourceConnected(const QJsonObject &snapshot)
@@ -120,14 +123,14 @@ bool sourceConnected(const QJsonObject &snapshot)
     return snapshot.value(u"lastCheckinAt").toDouble() > 0 && !snapshot.value(u"phoneSilent").toBool();
 }
 
-QString statusLine(const QJsonObject &snapshot, bool hasSnapshot, const QString &receiverProblem)
+QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem)
 {
     QString line;
     const QJsonObject server = snapshot.value(u"server").toObject();
     const QJsonObject track = snapshot.value(u"track").toObject();
     if (!receiverProblem.isEmpty())
         line = receiverProblem;
-    else if (!hasSnapshot)
+    else if (snapshot.isEmpty())
         line = QStringLiteral("Starting");
     else if (!track.isEmpty())
         line = QStringLiteral("%1 · %2").arg(track.value(u"title").toString(), track.value(u"artist").toString());
@@ -145,6 +148,21 @@ QString statusLine(const QJsonObject &snapshot, bool hasSnapshot, const QString 
     if (line.size() > StatusLimit)
         line = line.left(StatusLimit - 1).trimmed() + u'…';
     return line;
+}
+
+QString coverUrl(const QString &url, const QString &endpointUrl, int port)
+{
+    if (url.isEmpty() || endpointUrl.isEmpty() || port < 1 || port > 65535)
+        return url;
+    QString base = endpointUrl;
+    if (base.endsWith(QStringLiteral("/now-playing")))
+        base.chop(QStringLiteral("/now-playing").size());
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QString prefix = base + QStringLiteral("/art/");
+    if (!url.startsWith(prefix, Qt::CaseInsensitive))
+        return url;
+    return QStringLiteral("http://127.0.0.1:%1/art/%2").arg(QString::number(port), url.mid(prefix.size()));
 }
 
 std::optional<QString> address(const QString &typed)

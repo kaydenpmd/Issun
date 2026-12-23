@@ -47,12 +47,13 @@ public class TailscaleCliTests
     // probe doesn't read Run unattended, which is Windows' alone. On Linux,
     // where CI runs these tests too, the advice is for tailscaled and a
     // terminal, though the Linux app reads Tailscale through TailscaleLocalApi.
+    // TailscaleLocalApiTests checks the local API's text against the same fields.
 #if WINDOWS
     private const string Exe = @"C:\Program Files\Tailscale\tailscale.exe";
     private const string NotFoundLine = "tailscale.exe not found on PATH or in Program Files";
-    private const string NotRunningDetail =
+    internal const string NotRunningDetail =
         "Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again.";
-    private const string SignedOutDetail = "Tailscale isn't signed in. Open Tailscale from the system tray and log in, then check again.";
+    internal const string SignedOutDetail = "Tailscale isn't signed in. Open Tailscale from the system tray and log in, then check again.";
     private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the system tray and click Connect.";
     private const string Computer = "PC";
     private static readonly bool? Unattended = true;
@@ -61,10 +62,10 @@ public class TailscaleCliTests
     private const string Exe = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
     private const string NotFoundLine = "tailscale not found on PATH, in /usr/local/bin or /opt/homebrew/bin, or in Tailscale.app";
     private static readonly bool Linux = OperatingSystem.IsLinux();
-    private static readonly string NotRunningDetail = Linux
+    internal static readonly string NotRunningDetail = Linux
         ? "Tailscale is installed but isn't running. Start it with sudo systemctl enable --now tailscaled, then check again."
         : "Tailscale is installed but isn't running. Open Tailscale from your Applications folder, then check again.";
-    private static readonly string SignedOutDetail = Linux
+    internal static readonly string SignedOutDetail = Linux
         ? "Tailscale isn't signed in. Run sudo tailscale up in a terminal and sign in, then check again."
         : "Tailscale isn't signed in. Open Tailscale from the menu bar and log in, then check again.";
     private static readonly string DisconnectedDetail = Linux

@@ -11,6 +11,10 @@ namespace Issun.Core.Tests.Platform;
 /// <summary>
 /// The Linux app's Tailscale, against <see cref="FakeTailscaled"/>. The port
 /// numbers here are only data in Funnel's settings, and nothing binds them.
+/// The text comes from TailscaleCli, which picks it for the system it runs on,
+/// so the Mac's run of these tests checks the Mac's text, from the fields of
+/// <see cref="TailscaleCliTests"/>. With Linux's alone, three tests failed on
+/// the Mac in CI run 51274726813.
 /// </summary>
 public class TailscaleLocalApiTests
 {
@@ -75,18 +79,18 @@ public class TailscaleLocalApiTests
 
         Assert.True(status.Installed);
         Assert.False(status.Running);
-        Assert.Equal("Tailscale is installed but isn't running. Start it with sudo systemctl enable --now tailscaled, then check again.", status.Detail);
+        Assert.Equal(TailscaleCliTests.NotRunningDetail, status.Detail);
     }
 
     [Fact]
-    public async Task Signed_out_says_how_to_sign_in_from_a_terminal()
+    public async Task Signed_out_says_how_to_sign_in()
     {
         using var fake = new FakeTailscaled(Tailscaled(StatusNeedsLogin, "null"));
         using var api = Api(fake);
 
         var status = await api.ProbeAsync(8787, CancellationToken.None);
 
-        Assert.Equal("Tailscale isn't signed in. Run sudo tailscale up in a terminal and sign in, then check again.", status.Detail);
+        Assert.Equal(TailscaleCliTests.SignedOutDetail, status.Detail);
         Assert.Single(fake.Requests);
     }
 
@@ -100,7 +104,7 @@ public class TailscaleLocalApiTests
 
         Assert.False(status.FunnelOn);
         Assert.Equal("Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
-                     + "or run: sudo tailscale funnel --bg --https=443 localhost:8787", status.Detail);
+                     + $"or run: {(OperatingSystem.IsLinux() ? "sudo " : "")}tailscale funnel --bg --https=443 localhost:8787", status.Detail);
     }
 
     [Fact]

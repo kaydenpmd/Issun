@@ -284,11 +284,18 @@ def log_lines():
     return log.read_text(errors="replace").splitlines() if log.exists() else []
 
 
-def expect_log(fragment):
-    lines = [line for line in log_lines() if fragment in line]
-    if not lines:
-        fail(f"issun.log has no line with {fragment!r}")
-    say(f"issun.log: {lines[-1]}")
+def expect_log(fragment, seconds=10):
+    """Waits for a line in issun.log. The receiver can write a line just after the
+    snapshot that answered the test's last wait, as it did in CI run 51236363319."""
+    deadline = time.monotonic() + seconds
+    while True:
+        lines = [line for line in log_lines() if fragment in line]
+        if lines:
+            say(f"issun.log: {lines[-1]}")
+            return
+        if time.monotonic() >= deadline:
+            fail(f"issun.log has no line with {fragment!r} after {seconds} s")
+        time.sleep(0.2)
 
 
 def start_helpers():

@@ -33,6 +33,16 @@ QString onOff(bool on)
 {
     return on ? QStringLiteral("on") : QStringLiteral("off");
 }
+
+// Why there's no Background portal to ask, or an empty string when there is one.
+QString noPortalReason(const Options &options)
+{
+    if (options.demo)
+        return QStringLiteral("the demo, which doesn't ask the Background portal");
+    if (!Receiver::inFlatpak())
+        return QStringLiteral("not in a Flatpak, so there's no Background portal to ask");
+    return {};
+}
 }
 
 QStringList Options::receiverArguments() const
@@ -51,11 +61,7 @@ Controller::Controller(const Options &options, QObject *parent)
     : QObject(parent)
     , m_options(options)
     , m_receiver(new Receiver(options.receiverArguments(), 10000, this))
-    , m_portal(new BackgroundPortal(m_receiver,
-                                    options.demo                ? QStringLiteral("the demo, which doesn't ask the Background portal")
-                                        : Receiver::inFlatpak() ? QString()
-                                                                : QStringLiteral("not in a Flatpak, so there's no Background portal to ask"),
-                                    this))
+    , m_portal(new BackgroundPortal(m_receiver, noPortalReason(options), this))
 {
     connect(m_receiver, &Receiver::changed, this, &Controller::receiverChanged);
     if (!m_options.demo)

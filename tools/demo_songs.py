@@ -2,7 +2,7 @@
 
 Usage: python3 tools/demo_songs.py FOLDER
 
-The songs are the demo's own (src/Issun.Core/Demo/DemoHost.cs), real songs the owner offered for Issun's and Ammy's pictures on Dec 16, 2026, and the demo gives each one the cover of the list's song with its catalog ID. Covers are fetched as a run starts and never committed, because this repository is public. The Windows sandbox (tools/sandbox/run.ps1) runs it, and so does the Linux pictures job (.github/workflows/linux.yml). The Mac app draws no cover, so the Mac job doesn't. It exits 1 when it fetched no song.
+The songs are the demo's own (src/Issun.Core/Demo/DemoHost.cs), real songs the owner offered for Issun's and Ammy's pictures on Dec 16, 2026, and the demo gives each one the cover of the list's song with its catalog ID. Covers are fetched as a run starts and never committed, because this repository is public. The Windows sandbox (tools/sandbox/run.ps1) runs it, and so do the Linux desktop tests, in the desktops job of .github/workflows/linux.yml. The Mac app draws no cover, so the Mac job doesn't. It exits 1 when it fetched no song.
 """
 import json
 import os

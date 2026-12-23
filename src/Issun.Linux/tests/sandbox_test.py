@@ -55,6 +55,26 @@ def fail(line):
     raise SystemExit(1)
 
 
+def wait_until(test, seconds):
+    """test()'s first true value within seconds, or its last value."""
+    deadline = time.monotonic() + seconds
+    while True:
+        value = test()
+        if value or time.monotonic() >= deadline:
+            return value
+        time.sleep(0.5)
+
+
+def free_port():
+    """A port the system says is free. Tests never use 8787, the owner's receiver's."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    if port == 8787:
+        fail("the system offered port 8787, which tests never use")
+    return port
+
+
 class FakeDiscord:
     """Discord's IPC socket: a frame is a little-endian op and length, then JSON. It
     answers a handshake with READY, as Discord does (FakeDiscordServer.cs)."""
@@ -287,15 +307,10 @@ def log_lines():
 def expect_log(fragment, seconds=10):
     """Waits for a line in issun.log. The receiver can write a line just after the
     snapshot that answered the test's last wait, as it did in CI run 51236363319."""
-    deadline = time.monotonic() + seconds
-    while True:
-        lines = [line for line in log_lines() if fragment in line]
-        if lines:
-            say(f"issun.log: {lines[-1]}")
-            return
-        if time.monotonic() >= deadline:
-            fail(f"issun.log has no line with {fragment!r} after {seconds} s")
-        time.sleep(0.2)
+    lines = wait_until(lambda: [line for line in log_lines() if fragment in line], seconds)
+    if not lines:
+        fail(f"issun.log has no line with {fragment!r} after {seconds} s")
+    say(f"issun.log: {lines[-1]}")
 
 
 def start_helpers():
@@ -322,9 +337,7 @@ def main():
     helpers = start_helpers()
     shutil.rmtree(HOME, ignore_errors=True)
     HOME.mkdir(parents=True)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    port = free_port()
     (HOME / "settings.json").write_text(json.dumps({"port": port}))
     say(f"the receiver listens on port {port}")
 

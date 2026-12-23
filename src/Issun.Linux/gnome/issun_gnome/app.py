@@ -131,9 +131,14 @@ class Application(Adw.Application):
 
         # Issun keeps running with its window closed.
         self.hold()
-        self.background = portal.Background(
-            log, "the demo, which doesn't ask the Background portal" if self.options.demo
-            else None if in_flatpak() else "not in a Flatpak, so there's no Background portal to ask")
+        # Why there's no Background portal to ask, or None when there is one.
+        if self.options.demo:
+            no_portal = "the demo, which doesn't ask the Background portal"
+        elif not in_flatpak():
+            no_portal = "not in a Flatpak, so there's no Background portal to ask"
+        else:
+            no_portal = None
+        self.background = portal.Background(log, no_portal)
         self.window = Window(self, self.receiver)
         self.window.connect("notify::visible", self._window_visible)
         self.receiver.listen(self._receiver_changed)

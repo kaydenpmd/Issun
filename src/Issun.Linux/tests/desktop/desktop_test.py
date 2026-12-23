@@ -24,9 +24,7 @@ is this test's fake, and no Tailscale runs here.
 Each check adds PASS or FAIL to OUT/results.txt, and the last line is "done".
 """
 import json
-import os
 import shutil
-import socket
 import subprocess
 import sys
 import threading
@@ -36,16 +34,19 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from PIL import Image, ImageStat
+
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atspi  # noqa: E402
 from gi.repository import Gio, GLib  # noqa: E402
-from sandbox_test import FakeDiscord  # noqa: E402
+from sandbox_test import APP, DISCORD_SOCKET, FakeDiscord, free_port, say, wait_until  # noqa: E402
 
-APP = "io.github.kaydenpmd.Issun"
 APP_HOME = Path.home() / ".var" / "app" / APP
 SONGS = APP_HOME / "demo-songs"
-DISCORD_SOCKET = Path(os.environ["XDG_RUNTIME_DIR"]) / "discord-ipc-0"
+DEMO_SONGS = f"ISSUN_DEMO_SONGS={SONGS}"
+# Setup's title, which shows while setup is open.
+SETUP = "Set Up Issun"
 # Part of the window's name on the accessibility bus, in both windows.
 WINDOW = "issun"
 # The demo's explicit song from Apple's catalog (DemoHost.cs), pushed as Ammy pushes it.
@@ -57,12 +58,7 @@ SONG = {"playing": True, "title": "Don't Chart", "artist": "Cardi B", "album": "
 # banner shows each one's first sentence.
 DISCORD_PROBLEMS = ("Discord isn't running", "Lost the connection to Discord", "Couldn't reach Discord",
                     "Discord refused")
-STARTED = time.monotonic()
 BUS = Gio.bus_get_sync(Gio.BusType.SESSION)
-
-
-def say(line):
-    print(f"{time.monotonic() - STARTED:7.2f} {line}", flush=True)
 
 
 class Stop(Exception):
@@ -87,19 +83,8 @@ class Results:
             raise Stop(what)
 
 
-def wait_until(test, seconds):
-    """test()'s first true value within seconds, or its last value."""
-    deadline = time.monotonic() + seconds
-    while True:
-        value = test()
-        if value or time.monotonic() >= deadline:
-            return value
-        time.sleep(0.5)
-
-
 def call(name, path, interface, method, args=None):
-    reply = BUS.call_sync(name, path, interface, method, args, None, Gio.DBusCallFlags.NONE, 30000, None)
-    return reply.unpack() if reply is not None else ()
+    return BUS.call_sync(name, path, interface, method, args, None, Gio.DBusCallFlags.NONE, 30000, None).unpack()
 
 
 def bus_has(name):
@@ -144,7 +129,7 @@ def wait_text(texts, seconds, present=True, on_screen=False):
 
 def window_showing():
     app = window_app()
-    return app is not None and atspi.showing(app)
+    return app is not None and bool(atspi.showing_windows(app))
 
 
 def press(name, seconds=15):
@@ -202,15 +187,6 @@ class App:
         say(f"{self.name}: ended with exit code {self.process.returncode}")
 
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    if port == 8787:
-        raise SystemExit("the system offered port 8787, which tests never use")
-    return port
-
-
 def health(port):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
@@ -252,11 +228,7 @@ def save_log(out, name):
 
 
 def brightness(path):
-    """The mean gray of a picture's opaque pixels, from 0 to 255, or None without Pillow."""
-    try:
-        from PIL import Image, ImageStat
-    except ImportError:
-        return None
+    """The mean gray of a picture's opaque pixels, from 0 to 255."""
     with Image.open(path) as image:
         rgba = image.convert("RGBA")
         opaque = rgba.getchannel("A").point(lambda a: 255 if a > 200 else 0)
@@ -265,13 +237,8 @@ def brightness(path):
 
 def spread(path, box=None):
     """How much part of a picture varies: the standard deviation of its gray, from 0 to
-    255, or None without Pillow. BOX is the part in pixels, and by default it's the
-    middle. A page that drew nothing below its banner is one flat color, 0, as GNOME's
-    was in CI run 51239039860."""
-    try:
-        from PIL import Image, ImageStat
-    except ImportError:
-        return None
+    255. BOX is the part in pixels, and by default it's the middle. A page that drew
+    nothing below its banner is one flat color, 0, as GNOME's was in CI run 51239039860."""
     with Image.open(path) as image:
         width, height = image.size
         part = image.convert("L").crop(box or (width // 10, height * 35 // 100, width * 9 // 10, height * 85 // 100))
@@ -279,7 +246,6 @@ def spread(path, box=None):
 
 
 def width_of(path):
-    from PIL import Image
     with Image.open(path) as image:
         return image.size[0]
 
@@ -288,10 +254,10 @@ def cover_rect():
     """Where the cover is in the window, in points, and the window's width in points, from
     the accessibility bus, or None."""
     app = window_app()
-    windows = [w for w in atspi.children(app) if "showing" in atspi.states_of(w)] if app else []
+    windows = atspi.showing_windows(app) if app else []
     for node in atspi.find_all(app, "Cover", "image") if windows else []:
         rect = atspi.rect_of(node)
-        if atspi.sane(rect) and "showing" in atspi.states_of(node):
+        if atspi.sane(rect) and atspi.is_showing(node):
             return rect, atspi.rect_of(windows[0])[2]
     return None
 
@@ -309,7 +275,7 @@ def check_cover(results, path, cover, frame, what):
     box = tuple(round(v) for v in (left + (x + 4) * scale, top + (y + 4) * scale,
                                    left + (x + width - 4) * scale, top + (y + height - 4) * scale))
     value = spread(path, box)
-    results.check(value is None or value > 8, f"{what} has its cover", f"spread {value} in {box}")
+    results.check(value > 8, f"{what} has its cover", f"spread {value} in {box}")
 
 
 def check_picture(results, path, scheme, what, page=False):
@@ -317,12 +283,10 @@ def check_picture(results, path, scheme, what, page=False):
     if not results.check(path.exists(), f"a picture of {what}", path.name):
         return
     gray = brightness(path)
-    if gray is not None:
-        dark = gray < 128
-        results.check(dark == (scheme == "dark"), f"{what} follows the desktop's {scheme} style", f"mean gray {gray}")
+    results.check((gray < 128) == (scheme == "dark"), f"{what} follows the desktop's {scheme} style", f"mean gray {gray}")
     if page:
         value = spread(path)
-        results.check(value is None or value > 2, f"{what} draws its page", f"spread {value}")
+        results.check(value > 2, f"{what} draws its page", f"spread {value}")
 
 
 class Gnome:
@@ -346,9 +310,12 @@ class Gnome:
     # made before any window starts.
     POINTER = "(globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0))"
 
+    # Issun's windows, in GNOME Shell's JavaScript.
+    WINDOWS = f"global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r})"
+
     def window_js(self, script):
         """Runs script in GNOME Shell with w as Issun's window, or returns 'no window'."""
-        return self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return 'no window'; {script} }})()")
+        return self.js(f"(() => {{ const w = {self.WINDOWS}[0]; if (!w) return 'no window'; {script} }})()")
 
     def focus(self):
         """Leaves the overview and brings Issun's window to the front."""
@@ -410,10 +377,9 @@ class Gnome:
             say(f"screen picture failed: {error}")
 
     def close_window(self):
-        say(f"closed: {self.js(f'(() => {{ const ws = global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r}); ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")
+        say(f"closed: {self.js(f'(() => {{ const ws = {self.WINDOWS}; ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")
 
-    @staticmethod
-    def start_shell(out):
+    def start_shell(self):
         """GNOME Shell draws its top bar and wallpaper already."""
         return None
 
@@ -434,17 +400,19 @@ class Gnome:
         51239039860). The row's place comes from the bus, in the window's points, and the
         window's from Shell, which may count in pixels, hence the ratio of the two widths."""
         app = window_app()
-        windows = [w for w in atspi.children(app) if "showing" in atspi.states_of(w)] if app else []
+        windows = atspi.showing_windows(app) if app else []
         rows = [n for n in atspi.find_all(app, name) if atspi.sane(atspi.rect_of(n))] if app else []
         if not windows or not rows:
-            return f"nothing named {name!r} on screen"
+            say(f"can't click {name!r}: nothing by that name is on screen")
+            return
         frame = atspi.rect_of(windows[0])
         x, y, width, height = atspi.rect_of(rows[0])
         self.focus()
         at = self.window_js(f"const f = w.get_frame_rect(), k = f.width / {frame[2]}; "
                             f"return [f.x + ({x} + {width} / 2) * k, f.y + ({y} + {height} / 2) * k, k];")
         if not isinstance(at, list):
-            return f"the window's place: {at}"
+            say(f"can't click {name!r}: the window's place is {at}")
+            return
         moved = self.move(at[0], at[1])
         time.sleep(0.5)
         # What's under the pointer: the window's actor, if the click can reach the window.
@@ -455,7 +423,6 @@ class Gnome:
         time.sleep(0.1)
         self.js(f"{self.POINTER}.notify_button(0, 1, 0)")
         say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer from {moved} to {under}")
-        return at
 
     def before_close(self, results):
         return []
@@ -464,7 +431,7 @@ class Gnome:
     ITEM = (f"Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]._appsSection"
             f"._getMenuItems().find(i => i.app?.get_id() === '{APP}.desktop')")
 
-    def quit(self, out, results, app):
+    def quit(self, results):
         """Issun's line under Background Apps, then its close button, which asks the app
         to run its quit action."""
         status = wait_until(lambda: self.js(f"(() => {{ const i = {self.ITEM}; return i ? [i.message ?? ''] : null; }})()"), 60)
@@ -510,25 +477,28 @@ class Kde:
     def picture(self, path):
         say(f"focus: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) workspace.activeWindow = w;')}")
         time.sleep(1)
-        done = subprocess.run(["spectacle", "--background", "--nonotify", "--activewindow", "--output", str(path)],
-                              capture_output=True, text=True, timeout=60)
-        say(f"window picture: exit code {done.returncode} {done.stderr.strip()[-300:]}")
+        self._spectacle("--activewindow", path)
         # The KDE window's cover, which Qt Quick draws, isn't checked.
         return None
 
     def screen(self, path):
-        subprocess.run(["spectacle", "--background", "--nonotify", "--fullscreen", "--output", str(path)],
-                       capture_output=True, timeout=60)
+        self._spectacle("--fullscreen", path)
+
+    @staticmethod
+    def _spectacle(mode, path):
+        """Spectacle's picture of the active window or the whole screen, as MODE says."""
+        done = subprocess.run(["spectacle", "--background", "--nonotify", mode, "--output", str(path)],
+                              capture_output=True, text=True, timeout=60)
+        say(f"spectacle {mode}: exit code {done.returncode} {done.stderr.strip()[-300:]}")
 
     def close_window(self):
         say(f"closed: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) w.closeWindow();')}")
 
-    @staticmethod
-    def start_shell(out):
+    def start_shell(self):
         """Plasma's shell, for its panel and wallpaper, which KWin alone doesn't draw. It starts
         only for the site's picture, after the tray's test, because its tray would take the
         name of the test's stand-in."""
-        log = (out / "plasmashell.log").open("w")
+        log = (self.out / "plasmashell.log").open("w")
         shell = subprocess.Popen(["plasmashell", "--no-respawn"], stdout=log, stderr=subprocess.STDOUT)
         ready = wait_until(lambda: bus_has("org.kde.plasmashell"), 60)
         say(f"plasmashell: process {shell.pid}, on the bus: {ready}")
@@ -541,7 +511,7 @@ class Kde:
 
     @staticmethod
     def open_row(name):
-        return press(name)
+        press(name)
 
     def before_close(self, results):
         """Turns the tray icon on, which shows while something's wrong and the window is
@@ -550,7 +520,7 @@ class Kde:
         results.check(press("Show icon in system tray", seconds=3) is not None, "the tray icon setting")
         return ["[ui] settings: Show icon in system tray on"]
 
-    def quit(self, out, results, app):
+    def quit(self, results):
         """The closed window's tray icon registers with the test's stand-in for Plasma's
         tray. Opening Issun again shows the window and takes the icon away, and once the
         window is closed again, Quit in the icon's menu ends Issun."""
@@ -561,7 +531,7 @@ class Kde:
             results.check(values.get("Title") == "Issun" and values.get("Status") == "NeedsAttention",
                           "the tray icon says Issun needs attention",
                           f"title {values.get('Title')!r}, status {values.get('Status')!r}, tooltip {tip[2]!r} {tip[3]!r}")
-        again = App(out, "again")
+        again = App(self.out, "again")
         results.check(wait_until(window_showing, 30), "opening Issun again shows its window")
         say(f"the second start ended with exit code {again.wait(30)}")
         self.close_window()
@@ -627,8 +597,7 @@ class FakeTray:
 
     def wait_item(self, count, seconds):
         """The icon that registered COUNTth, or None when fewer have within seconds."""
-        wait_until(lambda: len(self.items) >= count, seconds)
-        return self.items[count - 1] if len(self.items) >= count else None
+        return self.items[count - 1] if wait_until(lambda: len(self.items) >= count, seconds) else None
 
 
 def tray_icon(item):
@@ -665,13 +634,22 @@ def menu_click(item, label):
     return "clicked"
 
 
+def finish_setup(results, opened, closed):
+    """Waits for setup to open, takes it through Next, Next and Finish, and waits for it to
+    close. OPENED and CLOSED are the two checks' names."""
+    results.need(wait_text(SETUP, 90), opened)
+    for button in ("Next", "Next", "Finish"):
+        results.need(press(button) is not None, f"setup's {button}")
+        time.sleep(1.5)
+    results.need(wait_text(SETUP, 20, present=False), closed)
+
+
 def pictures(desktop, results, out, scheme):
     """The demo's setup and main page, as the site shows them."""
     clear_state()
-    songs = f"ISSUN_DEMO_SONGS={SONGS}"
-    app = App(out, "demo-setup", "--demo", "--demo-tailscale", "2", env=[songs])
+    app = App(out, "demo-setup", "--demo", "--demo-tailscale", "2", env=[DEMO_SONGS])
     try:
-        results.need(wait_text("Set Up Issun", 90), "the demo opens setup")
+        results.need(wait_text(SETUP, 90), "the demo opens setup")
         time.sleep(2)
         path = out / f"{desktop.name}-setup-{scheme}.png"
         desktop.picture(path)
@@ -680,13 +658,9 @@ def pictures(desktop, results, out, scheme):
     finally:
         app.kill()
 
-    app = App(out, "demo", "--demo", env=[songs])
+    app = App(out, "demo", "--demo", env=[DEMO_SONGS])
     try:
-        results.need(wait_text("Set Up Issun", 90), "the demo opens setup again")
-        for button in ("Next", "Next", "Finish"):
-            results.need(press(button) is not None, f"setup's {button}")
-            time.sleep(1.5)
-        results.need(wait_text("Set Up Issun", 20, present=False), "the demo's setup closes")
+        finish_setup(results, "the demo opens setup again", "the demo's setup closes")
         desktop.open_row("QR Code")
         results.check(wait_text("QR code with the endpoint", 10, on_screen=True), "the QR Code row opens")
         time.sleep(3)
@@ -705,7 +679,7 @@ def pictures(desktop, results, out, scheme):
         # The window's own picture, drawn by GTK's renderer at 200%, with nothing round it.
         path = APP_HOME / "pictures" / f"render-{scheme}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        app = App(out, "render", "--screenshot", str(path), "--expanded", env=[songs])
+        app = App(out, "render", "--screenshot", str(path), "--expanded", env=[DEMO_SONGS])
         code = app.wait(90)
         if code is None:
             app.kill()
@@ -728,11 +702,7 @@ def behavior(desktop, results, out, scheme):
     discord = FakeDiscord(DISCORD_SOCKET, "fake Discord 1")
     app = App(out, "issun")
     try:
-        results.need(wait_text("Set Up Issun", 90), "setup opens on the first run")
-        for button in ("Next", "Next", "Finish"):
-            results.need(press(button) is not None, f"setup's {button}")
-            time.sleep(1.5)
-        results.need(wait_text("Set Up Issun", 20, present=False), "setup closes after Finish")
+        finish_setup(results, "setup opens on the first run", "setup closes after Finish")
         say(f"autostart: {sorted(p.name for p in (Path.home() / '.config' / 'autostart').glob('*'))}")
         results.need(wait_until(lambda: health(port) == "ok", 30), f"the receiver answers on port {port}")
 
@@ -763,12 +733,12 @@ def behavior(desktop, results, out, scheme):
         desktop.close_window()
         results.check(wait_until(lambda: not window_showing(), 15), "closing the window hides it")
         results.check(health(port) == "ok", "the receiver keeps running with the window closed")
-        quit_line = desktop.quit(out, results, app)
+        quit_line = desktop.quit(results)
         results.check(app.wait(30) is not None, "Issun quits", f"exit code {app.process.returncode}")
         results.check(wait_until(lambda: health(port) is None, 15), "the receiver stops with it")
 
         text = save_log(out, "behavior")
-        for line, what in ((f"the {'GNOME' if desktop.name == 'gnome' else 'KDE'} window", "the window's start"),
+        for line, what in ((f"the {desktop.name.upper()} window", "the window's start"),
                            ("Chart", "the song"), (quit_line, "the quit"), *((line, "the setting") for line in lines)):
             results.check(line in text, f"issun.log has {what}", line)
     finally:
@@ -782,15 +752,11 @@ def listing(desktop, results, out, scheme):
     Tailscale all on, as Issun's Windows and Mac pictures on apps.kaydenpmd.net have."""
     if scheme != "dark":
         return
-    shell = desktop.start_shell(out)
+    shell = desktop.start_shell()
     clear_state()
-    app = App(out, "listing", "--demo", "--demo-tailscale", "3", env=[f"ISSUN_DEMO_SONGS={SONGS}"])
+    app = App(out, "listing", "--demo", "--demo-tailscale", "3", env=[DEMO_SONGS])
     try:
-        results.need(wait_text("Set Up Issun", 90), "the demo opens setup for the site's picture")
-        for button in ("Next", "Next", "Finish"):
-            results.need(press(button) is not None, f"setup's {button}")
-            time.sleep(1.5)
-        results.need(wait_text("Set Up Issun", 20, present=False), "the demo's setup closes")
+        finish_setup(results, "the demo opens setup for the site's picture", "the demo's setup closes")
         time.sleep(3)
         path = out / f"listing-{desktop.name}.png"
         desktop.whole_screen(path)

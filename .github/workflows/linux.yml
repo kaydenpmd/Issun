@@ -83,12 +83,7 @@ jobs:
       # then still shows. In run 51254203070, PresenceWorker's test of a refusal
       # on one connection waited 10 s for its next track on ARM and failed.
       - name: Test
-        run: |
-          for TRY in 1 2 3 4; do
-            dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj && exit 0
-            echo "::warning::Issun.Core's tests failed on Linux ${{ matrix.arch }}, try $TRY of 4."
-          done
-          exit 1
+        run: bash .github/core-tests.sh "Linux ${{ matrix.arch }}"
 
       - name: Publish the receiver
         run: |
@@ -282,14 +277,15 @@ jobs:
           flatpak install --user -y --noninteractive issun-test io.github.kaydenpmd.Issun
           flatpak info --user io.github.kaydenpmd.Issun
 
-      - name: Pack the repository
-        run: tar -cf repository.tar repo
+      # The repository at repo/ on GitHub Pages, as this run's Pages artifact, which
+      # build.yml's flatpak-repository job deploys after a release. A run with no
+      # release deploys nothing, and the artifact goes after a day.
+      - name: Put the repository in the Pages folder
+        run: mkdir site && mv repo site/repo && du -sh site
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-pages-artifact@v5
         with:
-          name: flatpak-repository
-          path: repository.tar
-          if-no-files-found: error
+          path: site
 
   desktops:
     # The Flatpak on GNOME Shell and on KWin, each started without a display in an Arch

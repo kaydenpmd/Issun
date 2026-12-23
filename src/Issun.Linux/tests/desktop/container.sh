@@ -63,11 +63,11 @@ as_lab() {
     PATH=/usr/local/bin:/usr/bin XDG_RUNTIME_DIR=/run/user/1000 \
     XDG_DATA_DIRS=/home/lab/.local/share/flatpak/exports/share:/usr/local/share:/usr/share "$@"
 }
-# KDE's runtime from Flathub, then Issun. The desktops find Issun's .desktop file in
-# Flatpak's exports, which XDG_DATA_DIRS names.
-as_lab flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-as_lab flatpak install --user -y --noninteractive flathub org.kde.Platform//6.11 >"$out/flatpak-install.log" 2>&1
-as_lab flatpak install --user -y --noninteractive "$PWD/issun.flatpak" >>"$out/flatpak-install.log" 2>&1
+# Issun, as a person installs the file from its release. The bundle names Flathub for its
+# runtime, so Flatpak adds Flathub and installs KDE's runtime from it. The desktops find
+# Issun's .desktop file in Flatpak's exports, which XDG_DATA_DIRS names.
+as_lab flatpak install --user -y --noninteractive "$PWD/issun.flatpak" >"$out/flatpak-install.log" 2>&1
+log "$(as_lab flatpak remotes --user --columns=name,url | tr -s ' ' | tr '\n' ';')"
 log "$(as_lab flatpak info --user io.github.kaydenpmd.Issun | grep -E 'Version|Commit|Runtime' | tr -s ' ' | tr '\n' ' ')"
 apphome=/home/lab/.var/app/io.github.kaydenpmd.Issun
 install -d -o lab -g lab /home/lab/.var /home/lab/.var/app "$apphome"

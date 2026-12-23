@@ -29,7 +29,7 @@ if [ "$desktop" = gnome ]; then
   gnome-shell --headless --unsafe-mode --virtual-monitor 2880x1800 >"$out/gnome-shell.log" 2>&1 &
   for _ in $(seq 120); do
     case "$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
-      --method org.gnome.Shell.Eval '(global.display ? "up" : "down")' 2>&1)" in "(true,"*) break ;; esac
+      --method org.gnome.Shell.Eval '(global.display ? "up" : "down")' 2>&1)" in *'"up"'*) break ;; esac
     sleep 1
   done
   export WAYLAND_DISPLAY=wayland-0

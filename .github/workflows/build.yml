@@ -220,12 +220,7 @@ jobs:
       # tries the tests again"). A failed try leaves a warning on the run, so a
       # test that fails now and then still shows.
       - name: Test
-        run: |
-          for TRY in 1 2 3 4; do
-            dotnet test tests/Issun.Core.Tests/Issun.Core.Tests.csproj && exit 0
-            echo "::warning::Issun.Core's tests failed on the Mac, try $TRY of 4."
-          done
-          exit 1
+        run: bash .github/core-tests.sh "the Mac"
 
       # One program for both kinds of Mac. Native AOT compiles each
       # architecture on its own, and lipo joins the two.
@@ -452,16 +447,10 @@ jobs:
             echo "---"
             echo
             echo "Built from commit ${GITHUB_SHA}."
-            echo
-            echo "SHA-256 of \`${EXE}\`: \`$(sha256sum "$EXE" | cut -d' ' -f1)\`"
-            if [ -f "$ZIP" ]; then
-              echo
-              echo "SHA-256 of \`${ZIP}\`: \`$(sha256sum "$ZIP" | cut -d' ' -f1)\`"
-            fi
-            for FLATPAK in "$FLATPAK_X86" "$FLATPAK_ARM"; do
-              if [ -f "$FLATPAK" ]; then
+            for FILE in "$EXE" "$ZIP" "$FLATPAK_X86" "$FLATPAK_ARM"; do
+              if [ -f "$FILE" ]; then
                 echo
-                echo "SHA-256 of \`${FLATPAK}\`: \`$(sha256sum "$FLATPAK" | cut -d' ' -f1)\`"
+                echo "SHA-256 of \`${FILE}\`: \`$(sha256sum "$FILE" | cut -d' ' -f1)\`"
               fi
             done
             echo
@@ -580,11 +569,14 @@ jobs:
           exit 1
 
   flatpak-repository:
-    # Issun's own Flatpak repository, which linux.yml makes from the release's
-    # two bundles, on GitHub Pages at https://kaydenpmd.github.io/Issun/repo/,
-    # the address every bundle names. Each release replaces it.
+    # Issun's own Flatpak repository, on GitHub Pages at
+    # https://kaydenpmd.github.io/Issun/repo/, the address every bundle names.
+    # linux.yml's repository job makes it from the release's two bundles and
+    # uploads it as this run's Pages artifact, because a called workflow's jobs
+    # are part of the run that called it. Each release replaces it, and a run
+    # with no release, as on any branch but main, deploys nothing.
     needs: [linux, release]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.linux.result == 'success' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -594,20 +586,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}repo/
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: flatpak-repository
-
-      - name: Unpack the repository
-        run: |
-          set -euo pipefail
-          mkdir site
-          tar -xf repository.tar -C site
-          ls site/repo
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
       - id: deploy
         uses: actions/deploy-pages@v5

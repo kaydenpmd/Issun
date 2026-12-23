@@ -297,6 +297,32 @@ public class PhoneDiagnosticsTests
         }, capture.Lines);
     }
 
+    [Fact]
+    public void A_new_signing_expiry_is_logged_once_in_local_time()
+    {
+        var diag = new PhoneDiagnostics();
+        using (Log.Capture())
+            diag.RecordDiag(Json("{\"app_uptime_s\": 10}"), 1);
+
+        using var capture = Log.Capture();
+        diag.RecordDiag(Json("{\"app_uptime_s\": 20, \"signing_expires\": \"2026-12-30T01:53:12Z\"}"), 2);
+        diag.RecordDiag(Json("{\"app_uptime_s\": 30, \"signing_expires\": \"2026-12-30T01:53:12Z\"}"), 3);
+        // Signed again, so a new copy in a new process.
+        diag.RecordDiag(Json("{\"app_uptime_s\": 5, \"signing_expires\": \"2027-01-06T02:00:00Z\"}"), 4);
+        // A build that doesn't send it, one that sends something else, then one that sends it.
+        diag.RecordDiag(Json("{\"app_uptime_s\": 6}"), 5);
+        diag.RecordDiag(Json("{\"app_uptime_s\": 7, \"signing_expires\": 1}"), 6);
+        diag.RecordDiag(Json("{\"app_uptime_s\": 8, \"signing_expires\": \"2027-01-06T02:00:00Z\"}"), 7);
+
+        Assert.Equal(new[]
+        {
+            $"[init] phone reports its signing expires {Local("2026-12-30T01:53:12Z")}",
+            "[keepalive] app restarted: uptime 30s -> 5s, counters reset",
+            $"[init] phone reports its signing expires {Local("2027-01-06T02:00:00Z")}",
+            $"[init] phone reports its signing expires {Local("2027-01-06T02:00:00Z")}",
+        }, capture.Lines);
+    }
+
     // Deliberate deviation: Python's isinstance(True, int) is True, so relay.py
     // would have read a bool as a counter of 0 or 1 and an uptime of 0 or 1 s.
     [Fact]

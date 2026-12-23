@@ -31,8 +31,8 @@ public sealed class DemoHost : IIssunHost
 #if WINDOWS
     private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
 #else
-    // One build of Issun.Receiver for each kind of processor runs on the Mac and on
-    // Linux, so the name is picked when it runs.
+    // The Mac's and Linux's receivers are both made from Issun.Core's net10.0 build,
+    // which has no symbol for either system, so the name is picked when it runs.
     private static readonly string DemoDnsName = OperatingSystem.IsLinux()
         ? "issun-linux.example-tailnet.ts.net"
         : "issun-mac.example-tailnet.ts.net";

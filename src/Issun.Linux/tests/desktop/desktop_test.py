@@ -6,8 +6,8 @@ throwaway Arch Linux container, with the Flatpak CI built installed for the test
 It drives the window through the accessibility bus:
 
 1. Pictures of the demo, taken by the desktop's own screenshot tool: setup's first step,
-   and the main page with the QR code open. On GNOME, the window's own --screenshot too,
-   and each GNOME picture's cover is checked for a picture of its own.
+   and the main page with the QR code open. Then the window's own --screenshot. Each
+   GNOME picture's cover is checked for a picture of its own.
 2. Setup opens on the first run and closes after Finish.
 3. A fake source pushes a song, and the window and a fake Discord get it.
 4. With Discord gone, the window says so, and the message goes when Discord is back.
@@ -675,18 +675,19 @@ def pictures(desktop, results, out, scheme):
         app.kill()
     save_log(out, "pictures")
 
-    if desktop.name == "gnome":
-        # The window's own picture, drawn by GTK's renderer at 200%, with nothing round it.
-        path = APP_HOME / "pictures" / f"render-{scheme}.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        app = App(out, "render", "--screenshot", str(path), "--expanded", env=[DEMO_SONGS])
-        code = app.wait(90)
-        if code is None:
-            app.kill()
-        if results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
-            copy = out / f"gnome-render-{scheme}.png"
-            shutil.copy(path, copy)
-            check_picture(results, copy, scheme, "--screenshot's main page", page=True)
+    # The window's own picture at twice its size, which GTK draws on GNOME and Qt Quick on
+    # KDE, with nothing round it.
+    path = APP_HOME / "pictures" / f"render-{scheme}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    app = App(out, "render", "--screenshot", str(path), "--expanded", env=[DEMO_SONGS])
+    code = app.wait(90)
+    if code is None:
+        app.kill()
+    if results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
+        copy = out / f"{desktop.name}-render-{scheme}.png"
+        shutil.copy(path, copy)
+        check_picture(results, copy, scheme, "--screenshot's main page", page=True)
+        if desktop.name == "gnome":
             check_cover(results, copy, cover, (0, 0, width_of(copy)), "--screenshot's main page")
 
 

@@ -68,5 +68,7 @@ if [ "$desktop" = kde ]; then
   log "kscreen-doctor: exit code $?"
   KSCREEN_BACKEND_INPROCESS=1 kscreen-doctor -o >>"$out/kscreen-doctor.log" 2>&1
 fi
+# Time for the desktop to finish starting after its socket appears. Nobody has measured
+# what it needs, and the tests have passed with 3 s since a263a6d.
 sleep 3
 python3 -I "$here/desktop_test.py" "$desktop" "$scheme" "$out"

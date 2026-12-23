@@ -81,7 +81,8 @@ jobs:
       # owner's request of Dec 17, 2026: "ideally keep trying until it works".
       # A failed try leaves a warning on the run, so a test that fails now and
       # then still shows. In run 51254203070, PresenceWorker's test of a refusal
-      # on one connection waited 10 s for its next track on ARM and failed.
+      # on one connection failed on ARM, from a race in the test that it no
+      # longer has.
       - name: Test
         run: bash .github/core-tests.sh "Linux ${{ matrix.arch }}"
 
@@ -318,12 +319,16 @@ jobs:
       # Flatpak's bubblewrap makes a sandbox as the test's user, which Ubuntu 24.04
       # allows only with AppArmor's leave. KWin renders without a GPU through
       # /dev/udmabuf, which a privileged container gets with the runner's devices.
+      # The container isn't removed, because GitHub discards the runner after the
+      # job. In run 51254762744, KDE's step ended 16.8 s after the test's last line
+      # and GNOME's 3.5 s after it, and removing KDE's larger container may be the
+      # difference.
       - name: Test the window
         run: |
           set -euo pipefail
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo modprobe udmabuf || echo "this runner's kernel has no udmabuf"
-          docker run --rm --privileged -v "$PWD:/w" -w /w archlinux:latest \
+          docker run --privileged -v "$PWD:/w" -w /w archlinux:latest \
             bash src/Issun.Linux/tests/desktop/container.sh '${{ matrix.desktop }}'
 
       - uses: actions/upload-artifact@v7

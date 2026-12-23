@@ -28,7 +28,7 @@ class Background:
         self._last_status = None
 
     @property
-    def available(self):
+    def _available(self):
         return self._unavailable is None
 
     def _connection(self):
@@ -39,11 +39,14 @@ class Background:
     def request(self, autostart, done=None):
         """Asks to run in the background, and to start at login when autostart is
         true, then calls done(background, autostart) with what the portal allowed,
-        or done(None, None) when it didn't answer."""
+        or done(None, None) when it didn't answer. With no portal to ask, outside a
+        Flatpak or in the demo, nothing can refuse, so the answer is what was asked.
+        The demo's picture in CI run 51239039860 showed a toast when the window took
+        that case for a portal that didn't answer."""
         done = done or (lambda background, start: None)
-        if not self.available:
+        if not self._available:
             self._log(f"[portal] {self._unavailable}")
-            GLib.idle_add(lambda: done(None, None) and False)
+            GLib.idle_add(lambda: done(True, autostart) and False)
             return
         try:
             bus = self._connection()
@@ -57,7 +60,6 @@ class Background:
         subscription = None
 
         def answered(_bus, _sender, _path, _interface, _signal, parameters):
-            nonlocal subscription
             bus.signal_unsubscribe(subscription)
             response, results = parameters.unpack()
             background = results.get("background")
@@ -91,7 +93,7 @@ class Background:
     def set_status(self, line):
         """The line under Issun in GNOME Shell's Background Apps. Sent only when it
         changes. KDE shows no such list, and its portal takes the line all the same."""
-        if not self.available or line == self._last_status:
+        if not self._available or line == self._last_status:
             return
         self._last_status = line
         try:

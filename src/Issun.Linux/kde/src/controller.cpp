@@ -392,13 +392,11 @@ void Controller::setStartAtLogin(bool on)
     m_startAtLogin = on;
     Q_EMIT changed();
     m_portal->request(on, [this, on, before](bool answered, bool autostart) {
-        // With no portal to ask, outside a Flatpak or in the demo, only the choice is
-        // kept. The demo's picture in CI run 51239039860 showed the message.
         bool result = on;
-        if (!answered && m_portal->available()) {
+        if (!answered) {
             result = before;
             Q_EMIT passiveMessage(QStringLiteral("Issun couldn’t change starting at login."));
-        } else if (answered && autostart != on) {
+        } else if (autostart != on) {
             result = autostart;
             Q_EMIT passiveMessage(QStringLiteral("Issun isn’t allowed to run in the background."));
         }

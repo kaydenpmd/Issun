@@ -158,12 +158,20 @@ def holds(app, texts, on_screen=False):
     after it slides away, at a height of 0."""
     wanted = [_plain(text) for text in ((texts,) if isinstance(texts, str) else texts)]
     for _, node in walk(app):
-        if on_screen and not (is_showing(node) and sane(rect_of(node))):
+        # Each read is a call that the window's main thread answers, so the name comes
+        # first, the description and text only when the name doesn't match, and the
+        # states and size only for an element that matches.
+        if not any(value and any(text in _plain(value) for text in wanted) for value in _texts(node)):
             continue
-        for value in (safe(node.get_name, ""), safe(node.get_description, ""), text_of(node)):
-            if value and any(text in _plain(value) for text in wanted):
-                return node
+        if not on_screen or (is_showing(node) and sane(rect_of(node))):
+            return node
     return None
+
+
+def _texts(node):
+    yield safe(node.get_name, "")
+    yield safe(node.get_description, "")
+    yield text_of(node)
 
 
 def showing_windows(app):

@@ -199,13 +199,9 @@ class Application(Adw.Application):
         log(f"[ui] settings: Start at Login {'on' if wanted else 'off'}")
 
         def answered(background, autostart):
-            if background is None and self.background.available:
+            if background is None:
                 self.window.toast("Couldn’t change Start at Login")
                 autostart = self.prefs["startAtLogin"]
-            elif background is None:
-                # With no portal to ask, outside a Flatpak or in the demo, only the choice
-                # is kept. The demo's picture in CI run 51239039860 showed the toast.
-                autostart = wanted
             elif autostart != wanted:
                 self.window.toast("Issun isn’t allowed to run in the background")
             self._keep_start_at_login(bool(autostart))

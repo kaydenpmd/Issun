@@ -36,8 +36,13 @@ void BackgroundPortal::request(bool autostart, const std::function<void(bool, bo
             done(false, false);
         });
     };
-    if (!available())
-        return refuse(QStringLiteral("[portal] %1").arg(m_unavailable));
+    if (!available()) {
+        m_receiver->log(QStringLiteral("[portal] %1").arg(m_unavailable));
+        QTimer::singleShot(0, this, [done, autostart] {
+            done(true, autostart);
+        });
+        return;
+    }
     if (m_done)
         return refuse(QStringLiteral("[portal] a request is still waiting, so this one is dropped"));
     QDBusConnection bus = QDBusConnection::sessionBus();

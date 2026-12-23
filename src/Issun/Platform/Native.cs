@@ -83,6 +83,8 @@ internal static class Native
     [DllImport("user32")] public static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
     public const uint WM_SETICON = 0x80;
     public const nint ICON_SMALL = 0, ICON_BIG = 1;
+    public const int GCLP_HICON = -14, GCLP_HICONSM = -34;
+    [DllImport("user32", EntryPoint = "SetClassLongPtrW")] public static extern nint SetClassLongPtr(nint hwnd, int index, nint value);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint LoadImageW(nint inst, nint name, uint type, int cx, int cy, uint flags);
     [DllImport("user32")] public static extern bool DestroyIcon(nint icon);
     [DllImport("user32")] public static extern uint GetDpiForWindow(nint hwnd);

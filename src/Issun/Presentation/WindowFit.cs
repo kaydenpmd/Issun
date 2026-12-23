@@ -5,14 +5,17 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Windows.Graphics;
 using WinRT.Interop;
 
 namespace Issun.Presentation;
 
 /// <summary>
-/// What every Issun window gets: the icon, Mica, a size in view pixels with a
-/// minimum, centered on its screen, and shrunk to fit a screen too small for it.
+/// What every Issun window gets: the icon, Mica, a title bar in its content's
+/// theme, a size in view pixels with a minimum, centered on its screen, and
+/// shrunk to fit a screen too small for it. Called once the window has its
+/// content.
 ///
 /// The sizes are the window's inside, the client area the content gets, and
 /// Windows adds its own title bar and borders around it at whatever size they
@@ -42,20 +45,42 @@ public static class WindowFit
         // Both icons at this window's DPI: the big one is the taskbar's and
         // Alt+Tab's, the small one the title bar's. One icon for both, as
         // AppWindow.SetIcon takes, left the taskbar a 32 px one at 150%.
+        // They go on the window's class too. The taskbar gets a new window's
+        // icon by sending it WM_GETICON, and reads the class's when the
+        // window's thread is too busy starting to answer. WinUI's class has
+        // none, so after a slow start the button kept Windows' default
+        // picture (HISTORY.md, Dec 23, 2026).
         int bigSize = Native.IconSize(dpi, Native.SM_CXICON), smallSize = Native.IconSize(dpi, Native.SM_CXSMICON);
         nint big = Native.LoadAppIcon(bigSize), small = Native.LoadAppIcon(smallSize);
         if (big != 0 && small != 0)
         {
             Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_BIG, big);
             Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_SMALL, small);
+            Native.SetClassLongPtr(hwnd, Native.GCLP_HICON, big);
+            Native.SetClassLongPtr(hwnd, Native.GCLP_HICONSM, small);
             Log.Write($"[ui] {name} window: icons {bigSize} and {smallSize} px at {dpi} dpi");
         }
         else
             Log.Write($"[ui] {name} window: the icon is missing from the build");
 
-        // The title bar follows the app's theme, so --theme dark draws a dark
-        // one on a light Windows.
-        appWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        // The caption buttons take the theme the window's content resolved,
+        // which --theme can set apart from Windows' own mode, as Microsoft's
+        // Title bar page asks ("Keep caption buttons consistent with the app
+        // theme", updated Dec 14, 2026). UseDefaultAppMode follows Windows'
+        // default app mode alone (HISTORY.md, Dec 22, 2026). WinUI may raise
+        // ActualThemeChanged on content whose window has closed, so the
+        // handler goes with the window, as MicaBackdrop's does.
+        var root = (FrameworkElement)window.Content;
+        void MatchTitleBar()
+        {
+            var theme = root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+            appWindow.TitleBar.PreferredTheme = theme;
+            Log.Write($"[ui] {name} window: title bar {theme}, the theme of its content");
+        }
+        MatchTitleBar();
+        TypedEventHandler<FrameworkElement, object> follow = (_, _) => MatchTitleBar();
+        root.ActualThemeChanged += follow;
+        window.Closed += (_, _) => root.ActualThemeChanged -= follow;
 
         var scale = dpi / 96.0;
         // Windows' title bar and borders, in pixels: the window's outside less

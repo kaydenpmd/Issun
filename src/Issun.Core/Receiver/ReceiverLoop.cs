@@ -261,6 +261,17 @@ public sealed class ReceiverLoop
         return buffer.WrittenSpan.ToArray();
     }
 
+    /// <summary>
+    /// Sends nothing more, without a line in the log. The receiver calls it
+    /// before it stops for a new sandbox (Program.cs), because its output
+    /// closes before the host's last change would reach the app.
+    /// </summary>
+    public void StopSending()
+    {
+        lock (_writeGate)
+            _outputLost = true;
+    }
+
     /// <summary>Lines from different threads never interleave.</summary>
     private void Write(byte[] line)
     {

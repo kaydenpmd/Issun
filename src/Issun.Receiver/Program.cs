@@ -82,7 +82,8 @@ try
             discordConnected: () => host.Snapshot.Discord.State == DiscordLinkState.Connected,
             tailscaleRunning: () => host.Snapshot.Tailscale is { Running: true })
         : null;
-    var running = new ReceiverLoop(host, input, output, watch is null ? null : watch.Nudge).RunAsync();
+    var loop = new ReceiverLoop(host, input, output, watch is null ? null : watch.Nudge);
+    var running = loop.RunAsync();
     if (watch is not null)
     {
         Log.Write("[sandbox] in Flatpak's sandbox: while Discord or tailscaled can't be reached, a new sandbox checks for them every 15 s");
@@ -94,6 +95,7 @@ try
             // lock for the receiver the window starts next. The loop is still
             // reading the app's input, and ends with the process.
             Log.Write($"[sandbox] {reason}: stopping, for the window to start the receiver again");
+            loop.StopSending();
             return FlatpakSandbox.RestartExitCode;
         }
         stopWatching.Cancel();

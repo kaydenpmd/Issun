@@ -98,7 +98,10 @@ class FakeDiscord:
                 body = json.loads(self._read(connection, length))
                 if op == 0:
                     self.handshakes.append(body)
-                    say(f"{self.name}: handshake from client {body.get('client_id')}")
+                    # Never the ID itself, which stays out of the repository and so
+                    # out of its public logs (DiscordApplication.cs).
+                    has_id = str(body.get("client_id", "")).isdigit()
+                    say(f"{self.name}: handshake {'with' if has_id else 'without'} an application ID")
                     self._write(connection, 1, self.READY)
                 elif op == 3:
                     self._write(connection, 4, body)
@@ -227,7 +230,12 @@ class Receiver:
             say(f"{self.name} stderr: {line.rstrip()}")
 
     def wait_for(self, what, test, seconds):
-        """Waits for a snapshot that passes test, and returns it."""
+        """Waits for a snapshot that passes test, and returns it. The last snapshot
+        counts too, because the receiver sends one only when something changes, and
+        one snapshot can answer two waits."""
+        if self.snapshot is not None and test(self.snapshot):
+            say(f"{self.name}: {what}")
+            return self.snapshot
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             try:

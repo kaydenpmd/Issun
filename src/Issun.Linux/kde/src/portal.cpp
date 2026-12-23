@@ -21,10 +21,10 @@ const QString Response = QStringLiteral("Response");
 const QString Reason = QStringLiteral("Issun keeps showing what’s playing on Discord while its window is closed");
 }
 
-BackgroundPortal::BackgroundPortal(Receiver *receiver, bool available, QObject *parent)
+BackgroundPortal::BackgroundPortal(Receiver *receiver, const QString &unavailable, QObject *parent)
     : QObject(parent)
     , m_receiver(receiver)
-    , m_available(available)
+    , m_unavailable(unavailable)
 {
 }
 
@@ -36,8 +36,8 @@ void BackgroundPortal::request(bool autostart, const std::function<void(bool, bo
             done(false, false);
         });
     };
-    if (!m_available)
-        return refuse(QStringLiteral("[portal] not in a Flatpak, so there's no Background portal to ask"));
+    if (!available())
+        return refuse(QStringLiteral("[portal] %1").arg(m_unavailable));
     if (m_done)
         return refuse(QStringLiteral("[portal] a request is still waiting, so this one is dropped"));
     QDBusConnection bus = QDBusConnection::sessionBus();
@@ -88,7 +88,7 @@ void BackgroundPortal::answered(uint response, const QVariantMap &results)
 
 void BackgroundPortal::setStatus(const QString &line)
 {
-    if (!m_available || line == m_lastStatus)
+    if (!available() || line == m_lastStatus)
         return;
     m_lastStatus = line;
     QDBusMessage call = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("SetStatus"));

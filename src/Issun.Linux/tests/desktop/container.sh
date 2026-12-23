@@ -17,7 +17,7 @@ case $desktop in
     session_env=(XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome) ;;
   kde)
     packages=(kwin spectacle breeze breeze-icons plasma-integration plasma-workspace noto-fonts qt6-wayland
-      xdg-desktop-portal-kde)
+      xdg-desktop-portal-kde libkscreen)
     session_env=(XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
       QT_QPA_PLATFORMTHEME=kde QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_FORCE_STDERR_LOGGING=1) ;;
   *)

@@ -131,7 +131,9 @@ class Application(Adw.Application):
 
         # Issun keeps running with its window closed.
         self.hold()
-        self.background = portal.Background(log, in_flatpak() and not self.options.demo)
+        self.background = portal.Background(
+            log, "the demo, which doesn't ask the Background portal" if self.options.demo
+            else None if in_flatpak() else "not in a Flatpak, so there's no Background portal to ask")
         self.window = Window(self, self.receiver)
         self.window.connect("notify::visible", self._window_visible)
         self.receiver.listen(self._receiver_changed)
@@ -149,6 +151,9 @@ class Application(Adw.Application):
             return
         self.receiver.log("[ui] window shown" if first else "[ui] opened again, so the window is shown")
         self.window.present()
+        if first:
+            renderer = self.window.get_renderer()
+            self.receiver.log(f"[ui] GTK draws the window with {renderer.__gtype__.name if renderer else 'no renderer'}")
         if first and self.options.screenshot:
             self._take_screenshot()
 
@@ -189,11 +194,12 @@ class Application(Adw.Application):
         log(f"[ui] settings: Start at Login {'on' if wanted else 'off'}")
 
         def answered(background, autostart):
-            if background is None and in_flatpak():
+            if background is None and self.background.available:
                 self.window.toast("Couldn’t change Start at Login")
                 autostart = self.prefs["startAtLogin"]
             elif background is None:
-                # Outside a Flatpak there's no portal, and only the choice is kept.
+                # With no portal to ask, outside a Flatpak or in the demo, only the choice
+                # is kept. The demo's picture in CI run 51239039860 showed the toast.
                 autostart = wanted
             elif autostart != wanted:
                 self.window.toast("Issun isn’t allowed to run in the background")

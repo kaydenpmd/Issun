@@ -3,8 +3,8 @@ with its window closed, starts it at login, and sets the line GNOME Shell shows 
 it in Background Apps (design library, linux/background-apps/). GNOME's portal 51.0
 allows running in the background without asking, and writes the login entry to
 ~/.config/autostart/ with the command Issun gives, which the portal runs with
-flatpak run. Outside a Flatpak there's no portal to ask, and the window says so in
-the log.
+flatpak run. Outside a Flatpak there's no portal to ask, the demo doesn't ask it, and
+the log says which.
 """
 
 import secrets
@@ -20,11 +20,16 @@ COMMAND = ["issun", "--background"]
 
 
 class Background:
-    def __init__(self, log, available):
+    def __init__(self, log, unavailable=None):
+        """unavailable is why there's no portal to ask, for the log, or None when there's one."""
         self._log = log
-        self._available = available
+        self._unavailable = unavailable
         self._bus = None
         self._last_status = None
+
+    @property
+    def available(self):
+        return self._unavailable is None
 
     def _connection(self):
         if self._bus is None:
@@ -36,8 +41,8 @@ class Background:
         true, then calls done(background, autostart) with what the portal allowed,
         or done(None, None) when it didn't answer."""
         done = done or (lambda background, start: None)
-        if not self._available:
-            self._log("[portal] not in a Flatpak, so there's no Background portal to ask")
+        if not self.available:
+            self._log(f"[portal] {self._unavailable}")
             GLib.idle_add(lambda: done(None, None) and False)
             return
         try:
@@ -86,7 +91,7 @@ class Background:
     def set_status(self, line):
         """The line under Issun in GNOME Shell's Background Apps. Sent only when it
         changes. KDE shows no such list, and its portal takes the line all the same."""
-        if not self._available or line == self._last_status:
+        if not self.available or line == self._last_status:
             return
         self._last_status = line
         try:

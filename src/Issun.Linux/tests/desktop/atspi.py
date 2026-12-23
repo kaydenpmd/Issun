@@ -164,12 +164,21 @@ def find_all(app, name, role=None):
     return sorted(found, key=lambda node: "showing" not in states_of(node))
 
 
-def holds(app, text):
-    """The first element whose name, description or text holds TEXT, or None."""
-    wanted = text.lower()
+def _plain(text):
+    return text.lower().replace("\u2019", "'")
+
+
+def holds(app, texts, on_screen=False):
+    """The first element whose name, description or text holds one of TEXTS, a string or
+    a tuple, or None. Case and curly apostrophes don't count. With on_screen, only an
+    element that's showing and has a size counts, because GNOME's banner keeps its title
+    after it slides away, at a height of 0."""
+    wanted = [_plain(text) for text in ((texts,) if isinstance(texts, str) else texts)]
     for _, node in walk(app):
+        if on_screen and not ("showing" in states_of(node) and sane(rect_of(node))):
+            continue
         for value in (safe(node.get_name, ""), safe(node.get_description, ""), text_of(node)):
-            if value and wanted in value.lower():
+            if value and any(text in _plain(value) for text in wanted):
                 return node
     return None
 

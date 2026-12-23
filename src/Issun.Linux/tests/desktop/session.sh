@@ -19,6 +19,11 @@ if [ "$desktop" = gnome ]; then
   gsettings set org.gnome.desktop.interface enable-animations false
   log "color-scheme $(gsettings get org.gnome.desktop.interface color-scheme), font $(gsettings get org.gnome.desktop.interface font-name)"
   log "$(gnome-shell --version)"
+  # The services the bus starts while GNOME Shell starts get the display the shell is
+  # about to make. The shell's X11 frames helper starts the portals, and without the
+  # display GNOME's portal said "Non-compatible display server, exposing settings only"
+  # and had no Background portal, so Background Apps never listed Issun (CI run 51239039860).
+  dbus-update-activation-environment WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
   # desktop_test.py puts the monitor at 200%, which makes it 1280 by 1100 points, the lab's.
   gnome-shell --headless --unsafe-mode --virtual-monitor 2560x2200 >"$out/gnome-shell.log" 2>&1 &
   for _ in $(seq 120); do
@@ -40,7 +45,11 @@ else
   log "$(kwin_wayland --version 2>&1)"
   # The runner has no GPU. KWin renders with Mesa's software device through /dev/udmabuf.
   export LIBGL_ALWAYS_SOFTWARE=1
-  KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 kwin_wayland --virtual --width 1280 --height 1100 --scale 2 \
+  # --scale makes the screen 2560 by 2200 pixels, but KWin 6.8 left its scale at 100%
+  # (CI run 51239039860), so kscreen-doctor sets 200% below. Its protocol is one KWin keeps
+  # from programs it doesn't know, unless permission checks are off.
+  KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
+    kwin_wayland --virtual --width 1280 --height 1100 --scale 2 \
     --no-lockscreen --no-global-shortcuts --socket wayland-1 >"$out/kwin.log" 2>&1 &
   export WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland
 fi
@@ -53,5 +62,10 @@ export XDG_SESSION_TYPE=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_SESSION_TYPE \
   ${QT_QPA_PLATFORM:+QT_QPA_PLATFORM} ${LIBGL_ALWAYS_SOFTWARE:+LIBGL_ALWAYS_SOFTWARE}
 log "the desktop is up, runtime folder: $(ls "$XDG_RUNTIME_DIR" | tr '\n' ' ')"
+if [ "$desktop" = kde ]; then
+  KSCREEN_BACKEND_INPROCESS=1 kscreen-doctor output.1.scale.2 >"$out/kscreen-doctor.log" 2>&1
+  log "kscreen-doctor: exit code $?"
+  KSCREEN_BACKEND_INPROCESS=1 kscreen-doctor -o >>"$out/kscreen-doctor.log" 2>&1
+fi
 sleep 3
 python3 -I "$here/desktop_test.py" "$desktop" "$scheme" "$out"

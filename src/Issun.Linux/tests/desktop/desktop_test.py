@@ -11,8 +11,9 @@ It drives the window through the accessibility bus:
 3. A fake source pushes a song, and the window and a fake Discord get it.
 4. With Discord gone, the window says so, and the message goes when Discord is back.
 5. Closing the window leaves the receiver running. On GNOME, Shell lists Issun under
-   Background Apps, and Issun quits from there. On KDE, opening Issun again shows the
-   window, and Issun quits from its menu.
+   Background Apps, and Issun quits from there. On KDE, the tray icon shows, opening
+   Issun again shows the window, and Issun quits from the tray icon's menu. Kirigami's
+   main menu button takes no action from the accessibility bus.
 6. issun.log has the window's lines, the song and the quit.
 
 It keeps Issun's rules. The receiver listens on a free port, never 8787. The only Discord
@@ -26,6 +27,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import urllib.error
@@ -48,6 +50,11 @@ WINDOW = "issun"
 SONG = {"playing": True, "title": "Don't Chart", "artist": "Cardi B", "album": "Grand Theft Auto VI: The Album",
         "duration": 164, "elapsed": 12, "store_id": "6812477308", "explicit": True,
         "activity_name": "Apple Music", "app_version": "desktop test"}
+# The receiver's words for a Discord it can't reach (PresenceWorker.cs): Discord gone, the
+# connection lost, the socket refusing, or Discord turning the handshake down. GNOME's
+# banner shows each one's first sentence.
+DISCORD_PROBLEMS = ("Discord isn't running", "Lost the connection to Discord", "Couldn't reach Discord",
+                    "Discord refused")
 STARTED = time.monotonic()
 BUS = Gio.bus_get_sync(Gio.BusType.SESSION)
 
@@ -77,6 +84,12 @@ class Results:
         if not self.check(ok, what, detail):
             raise Stop(what)
 
+    def note(self, line):
+        """A finding that's no check, such as a comparison while a fault is found."""
+        say(f"NOTE {line}")
+        self.file.write(f"NOTE {line}\n")
+        self.file.flush()
+
 
 def wait_until(test, seconds):
     """test()'s first true value within seconds, or its last value."""
@@ -93,6 +106,15 @@ def call(name, path, interface, method, args=None):
     return reply.unpack() if reply is not None else ()
 
 
+def send(name, path, interface, method, args):
+    """A method call that gets no reply, such as dbusmenu's Event, which libdbusmenu-qt
+    declares Q_NOREPLY."""
+    message = Gio.DBusMessage.new_method_call(name, path, interface, method)
+    message.set_body(args)
+    message.set_flags(Gio.DBusMessageFlags.NO_REPLY_EXPECTED)
+    BUS.send_message(message, Gio.DBusSendMessageFlags.NONE)
+
+
 # The window, through the accessibility bus.
 def window_app():
     """Issun on the accessibility bus: the app named for it, or else the app with a window
@@ -106,13 +128,13 @@ def window_app():
     return None
 
 
-def shows(text):
+def shows(texts, on_screen=False):
     app = window_app()
-    return app is not None and atspi.holds(app, text) is not None
+    return app is not None and atspi.holds(app, texts, on_screen) is not None
 
 
-def wait_text(text, seconds, present=True):
-    return wait_until(lambda: shows(text) == present, seconds)
+def wait_text(texts, seconds, present=True, on_screen=False):
+    return wait_until(lambda: shows(texts, on_screen) == present, seconds)
 
 
 def window_showing():
@@ -236,13 +258,31 @@ def brightness(path):
         return round(ImageStat.Stat(rgba.convert("L"), mask=opaque).mean[0])
 
 
-def check_picture(results, path, scheme, what):
+def spread(path):
+    """How much the middle of a picture varies: the standard deviation of its gray, from 0
+    to 255, or None without Pillow. A page that drew nothing below its banner is one flat
+    color, 0, as GNOME's was in CI run 51239039860."""
+    try:
+        from PIL import Image, ImageStat
+    except ImportError:
+        return None
+    with Image.open(path) as image:
+        width, height = image.size
+        middle = image.convert("L").crop((width // 10, height * 35 // 100, width * 9 // 10, height * 85 // 100))
+        return round(ImageStat.Stat(middle).stddev[0], 1)
+
+
+def check_picture(results, path, scheme, what, page=False):
+    """The picture is there and follows the desktop's style. With page, its page drew too."""
     if not results.check(path.exists(), f"a picture of {what}", path.name):
         return
     gray = brightness(path)
     if gray is not None:
         dark = gray < 128
         results.check(dark == (scheme == "dark"), f"{what} follows the desktop's {scheme} style", f"mean gray {gray}")
+    if page:
+        value = spread(path)
+        results.check(value is None or value > 2, f"{what} draws its page", f"spread {value}")
 
 
 class Gnome:
@@ -271,14 +311,14 @@ class Gnome:
             (connector, *_), modes, _ = monitors[0]
             mode = next(m for m in modes if m[6].get("is-current"))
             if 2.0 not in mode[5]:
-                return f"200% isn't offered at {mode[1]} by {mode[2]}: {mode[5]}"
+                return False, f"200% isn't offered at {mode[1]} by {mode[2]}: {mode[5]}"
             config = GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})",
                                   (serial, 1, [(0, 0, 2.0, 0, True, [(connector, mode[0], {})])], {}))
             call("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
                  "org.gnome.Mutter.DisplayConfig", "ApplyMonitorsConfig", config)
-            return f"{connector} at 200%, {mode[1]} by {mode[2]} pixels"
+            return True, f"{connector} at 200%, {mode[1]} by {mode[2]} pixels"
         except (GLib.Error, StopIteration, IndexError, ValueError) as error:
-            return f"the monitor stays at 100%: {error}"
+            return False, f"the monitor stays at 100%: {error}"
 
     def picture(self, path):
         say(f"focus: {self.js(f'(() => {{ Main.overview.hide(); const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; Main.activateWindow(w); return w.get_title(); }})()')}")
@@ -297,6 +337,38 @@ class Gnome:
 
     def close_window(self):
         say(f"closed: {self.js(f'(() => {{ const ws = global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r}); ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")
+
+    def open_row(self, name):
+        """Clicks the middle of the row named NAME with a pointer GNOME Shell makes, because
+        GTK gives an expander row's header no action on the accessibility bus (CI run
+        51239039860). The row's place comes from the bus, in the window's points, and the
+        window's from Shell, which may count in pixels, hence the ratio of the two widths."""
+        app = window_app()
+        windows = [w for w in atspi.children(app) if "showing" in atspi.states_of(w)] if app else []
+        rows = [n for n in atspi.find_all(app, name) if atspi.sane(atspi.rect_of(n))] if app else []
+        if not windows or not rows:
+            return f"nothing named {name!r} on screen"
+        frame = atspi.rect_of(windows[0])
+        x, y, width, height = atspi.rect_of(rows[0])
+        # Clutter's numbers: device type 0 is a pointer, time 0 is now, button 1 is the
+        # primary one, and its state is 1 while pressed and 0 once released.
+        clicked = self.js(f"""(() => {{
+            const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r});
+            if (!w) return 'no window';
+            Main.activateWindow(w);
+            const f = w.get_frame_rect(), k = f.width / {frame[2]};
+            const x = f.x + ({x} + {width} / 2) * k, y = f.y + ({y} + {height} / 2) * k;
+            globalThis.issunPointer ??= global.backend.get_default_seat().create_virtual_device(0);
+            globalThis.issunPointer.notify_absolute_motion(0, x, y);
+            globalThis.issunPointer.notify_button(0, 1, 1);
+            globalThis.issunPointer.notify_button(0, 1, 0);
+            return [Math.round(x), Math.round(y), k];
+        }})()""")
+        say(f"clicked {name!r} at {clicked}, the row at {[x, y, width, height]} in a window of {frame}")
+        return clicked
+
+    def before_close(self, results):
+        return []
 
     # Background Apps in Quick Settings, from GNOME Shell 51.2's js/ui/status/backgroundApps.js.
     ITEM = (f"Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]._appsSection"
@@ -339,9 +411,11 @@ class Kde:
         """KWin's outputs, with their scale, which session.sh sets to 200%."""
         try:
             (info,) = call("org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
-            return "; ".join(line.strip() for line in info.splitlines() if line.strip().startswith(("Scale", "Geometry")))
-        except GLib.Error as error:
-            return f"no support information from KWin: {error}"
+            lines = [line.strip() for line in info.splitlines() if line.strip().startswith(("Scale", "Geometry"))]
+            scales = [float(line.split(":")[-1]) for line in lines if line.startswith("Scale")]
+            return 2.0 in scales, "; ".join(lines)
+        except (GLib.Error, ValueError) as error:
+            return False, f"no support information from KWin: {error}"
 
     def picture(self, path):
         say(f"focus: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) workspace.activeWindow = w;')}")
@@ -357,21 +431,130 @@ class Kde:
     def close_window(self):
         say(f"closed: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) w.closeWindow();')}")
 
+    @staticmethod
+    def open_row(name):
+        return press(name)
+
+    def before_close(self, results):
+        """Turns the tray icon on, which shows while something's wrong and the window is
+        closed. Something is, here: no Tailscale runs. Returns the lines issun.log gets."""
+        self.tray = FakeTray()
+        results.check(press("Show icon in system tray", seconds=3) is not None, "the tray icon setting")
+        return ["[ui] settings: Show icon in system tray on"]
+
     def quit(self, out, results, app):
-        """A closed KDE window keeps Issun running. Opening Issun again shows the window,
-        and Quit in its menu ends it."""
+        """The closed window's tray icon registers with the test's stand-in for Plasma's
+        tray. Opening Issun again shows the window and takes the icon away, and once the
+        window is closed again, Quit in the icon's menu ends Issun."""
+        item = self.tray.wait_item(1, 30)
+        if results.check(item is not None, "the tray icon shows while the window is closed"):
+            values = tray_icon(item)
+            tip = values.get("ToolTip") or ("", [], "", "")
+            results.check(values.get("Title") == "Issun" and values.get("Status") == "NeedsAttention",
+                          "the tray icon says Issun needs attention",
+                          f"title {values.get('Title')!r}, status {values.get('Status')!r}, tooltip {tip[2]!r} {tip[3]!r}")
         again = App(out, "again")
         results.check(wait_until(window_showing, 30), "opening Issun again shows its window")
         say(f"the second start ended with exit code {again.wait(30)}")
-        dump(out, "menu-closed")
-        if not press("Quit", seconds=2):
-            for name in ("Open Menu", "Open menu", "Menu", "Open drawer", "Open Sidebar"):
-                if press(name, seconds=2):
-                    break
-            time.sleep(1)
-            dump(out, "menu-open")
-            results.check(press("Quit", seconds=5) is not None, "the menu's Quit")
-        return "[ui] Quit, from the main menu"
+        self.close_window()
+        results.check(wait_until(lambda: not window_showing(), 15), "closing the window again hides it")
+        item = self.tray.wait_item(2, 30)
+        clicked = menu_click(item, "Quit") if item else "no tray icon"
+        results.check(clicked == "clicked", "the tray icon's Quit", clicked)
+        return "[ui] Quit, from the tray icon's menu"
+
+
+WATCHER = Gio.DBusNodeInfo.new_for_xml("""<node>
+  <interface name="org.kde.StatusNotifierWatcher">
+    <method name="RegisterStatusNotifierItem"><arg name="service" type="s" direction="in"/></method>
+    <method name="RegisterStatusNotifierHost"><arg name="service" type="s" direction="in"/></method>
+    <property name="RegisteredStatusNotifierItems" type="as" access="read"/>
+    <property name="IsStatusNotifierHostRegistered" type="b" access="read"/>
+    <property name="ProtocolVersion" type="i" access="read"/>
+    <signal name="StatusNotifierItemRegistered"><arg type="s"/></signal>
+    <signal name="StatusNotifierItemUnregistered"><arg type="s"/></signal>
+    <signal name="StatusNotifierHostRegistered"/>
+  </interface>
+</node>""").interfaces[0]
+
+
+class FakeTray:
+    """Plasma's system tray, as a tray icon sees it: the StatusNotifierWatcher that icons
+    register with, saying a tray is there to show them. KStatusNotifierItem falls back to
+    an X11 tray icon when no tray says so. Each icon that registers is kept as its bus name
+    and object path."""
+
+    def __init__(self):
+        self.items = []
+        ready = threading.Event()
+        threading.Thread(target=self._serve, args=(ready,), daemon=True).start()
+        ready.wait(10)
+
+    def _serve(self, ready):
+        # The test waits with sleep, so the watcher answers from a main loop of its own.
+        context = GLib.MainContext()
+        context.push_thread_default()
+        BUS.register_object("/StatusNotifierWatcher", WATCHER, self._call, self._get, None)
+        (owned,) = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                        GLib.Variant("(su)", ("org.kde.StatusNotifierWatcher", 4)))
+        say(f"fake tray: RequestName for the watcher answered {owned}")
+        ready.set()
+        GLib.MainLoop(context).run()
+
+    def _call(self, connection, sender, path, interface, method, parameters, invocation):
+        if method == "RegisterStatusNotifierItem":
+            (service,) = parameters.unpack()
+            # An icon gives its bus name, or only its object path on the caller's connection.
+            item = (sender, service) if service.startswith("/") else (service, "/StatusNotifierItem")
+            self.items.append(item)
+            say(f"fake tray: an icon registered, {item[0]} {item[1]}")
+            connection.emit_signal(None, path, interface, "StatusNotifierItemRegistered",
+                                   GLib.Variant("(s)", (item[0] + item[1],)))
+        invocation.return_value(None)
+
+    def _get(self, connection, sender, path, interface, name):
+        return {"RegisteredStatusNotifierItems": GLib.Variant("as", [n + p for n, p in self.items]),
+                "IsStatusNotifierHostRegistered": GLib.Variant("b", True),
+                "ProtocolVersion": GLib.Variant("i", 0)}[name]
+
+    def wait_item(self, count, seconds):
+        """The icon that registered COUNTth, or None when fewer have within seconds."""
+        wait_until(lambda: len(self.items) >= count, seconds)
+        return self.items[count - 1] if len(self.items) >= count else None
+
+
+def tray_icon(item):
+    """The tray icon's properties, as Plasma's tray reads them."""
+    name, path = item
+    try:
+        (values,) = call(name, path, "org.freedesktop.DBus.Properties", "GetAll",
+                         GLib.Variant("(s)", ("org.kde.StatusNotifierItem",)))
+    except GLib.Error as error:
+        say(f"the tray icon's properties: {error}")
+        return {}
+    say(f"the tray icon: {({k: values.get(k) for k in ('Id', 'Category', 'Title', 'Status', 'Menu', 'ItemIsMenu')})}")
+    return values
+
+
+def menu_click(item, label):
+    """Clicks the entry labeled LABEL in the tray icon's menu, as Plasma's tray does,
+    through the menu's com.canonical.dbusmenu interface. Returns "clicked" or what failed."""
+    name, path = item
+    try:
+        (menu,) = call(name, path, "org.freedesktop.DBus.Properties", "Get",
+                       GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")))
+        call(name, menu, "com.canonical.dbusmenu", "AboutToShow", GLib.Variant("(i)", (0,)))
+        _, (_, _, entries) = call(name, menu, "com.canonical.dbusmenu", "GetLayout", GLib.Variant("(iias)", (0, -1, [])))
+    except GLib.Error as error:
+        return f"error: {error}"
+    # KDE adds an accelerator to each entry, which dbusmenu marks with an underscore.
+    labels = {entry: props.get("label", "").replace("_", "").replace("&", "") for entry, props, _ in entries}
+    say(f"the tray icon's menu: {labels}")
+    found = [entry for entry, text in labels.items() if text == label]
+    if not found:
+        return f"no {label!r} in the menu"
+    send(name, menu, "com.canonical.dbusmenu", "Event", GLib.Variant("(isvu)", (found[0], "clicked", GLib.Variant("i", 0), 0)))
+    return "clicked"
 
 
 def pictures(desktop, results, out, scheme):
@@ -396,28 +579,37 @@ def pictures(desktop, results, out, scheme):
             results.need(press(button) is not None, f"setup's {button}")
             time.sleep(1.5)
         results.need(wait_text("Set Up Issun", 20, present=False), "the demo's setup closes")
-        results.check(press("QR Code") is not None, "the QR Code row opens")
+        desktop.open_row("QR Code")
+        results.check(wait_text("QR code with the endpoint", 10, on_screen=True), "the QR Code row opens")
         time.sleep(3)
         path = out / f"{desktop.name}-{scheme}.png"
         desktop.picture(path)
-        check_picture(results, path, scheme, "the main page")
+        check_picture(results, path, scheme, "the main page", page=True)
         dump(out, "demo")
     finally:
         app.kill()
     save_log(out, "pictures")
 
     if desktop.name == "gnome":
-        # The window's own picture, drawn by GTK's renderer on a real desktop, to compare
-        # with the one Xvfb gave in CI run 51231680996, which had no cover.
-        path = APP_HOME / "pictures" / f"render-{scheme}.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        app = App(out, "render", "--screenshot", str(path), "--expanded", env=[songs])
-        code = app.wait(90)
-        if code is None:
-            app.kill()
-        results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}")
-        if path.exists():
-            shutil.copy(path, out / f"gnome-render-{scheme}.png")
+        # The window's own picture, drawn by GTK's renderer, then the same with GTK's
+        # mipmaps off, with Cairo, and with no covers. GNOME Shell's picture of the window
+        # at 200% in CI run 51239039860 was blank below the banner, and Xvfb's at 100% in
+        # run 51231680996 lacked only the cover.
+        for variant, env in (("", [songs]), ("-nomipmap", [songs, "GSK_GPU_DISABLE=mipmap"]),
+                             ("-cairo", [songs, "GSK_RENDERER=cairo"]), ("-nocover", [])):
+            path = APP_HOME / "pictures" / f"render{variant}-{scheme}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            app = App(out, f"render{variant}", "--screenshot", str(path), "--expanded", env=env)
+            code = app.wait(90)
+            if code is None:
+                app.kill()
+            copy = out / f"gnome-render{variant}-{scheme}.png"
+            if path.exists():
+                shutil.copy(path, copy)
+            if variant:
+                results.note(f"--screenshot{variant}: exit code {code}, spread {spread(copy) if copy.exists() else 'no picture'}")
+            elif results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
+                check_picture(results, copy, scheme, "--screenshot's main page", page=True)
 
 
 def behavior(desktop, results, out, scheme):
@@ -449,16 +641,21 @@ def behavior(desktop, results, out, scheme):
         time.sleep(2)
         path = out / f"{desktop.name}-song-{scheme}.png"
         desktop.picture(path)
+        check_picture(results, path, scheme, "the window with the song", page=True)
 
         discord.stop()
-        results.check(wait_text("Discord isn", 40), "the window says when Discord isn't connected")
+        results.check(wait_text(DISCORD_PROBLEMS, 40, on_screen=True), "the window says when Discord isn't connected")
         discord = FakeDiscord(DISCORD_SOCKET, "fake Discord 2")
-        results.check(wait_text("Discord isn", 90, present=False), "the message goes when Discord is back")
-        # The window started a new receiver for the new socket, which has no song yet.
+        # The receiver's sandbox has the first socket, which is gone, so the window starts a
+        # new receiver once a new sandbox sees the second one (FlatpakSandbox.Unix.cs).
+        results.check(wait_text(DISCORD_PROBLEMS, 90, present=False, on_screen=True), "the message goes when Discord is back")
+        results.check(bool(wait_until(lambda: discord.handshakes, 30)), "the new receiver connects to Discord")
+        # The new receiver has no song until the source pushes again, as a phone does.
         status = push(port, key)
         results.check(status == 204, "the new receiver accepts a song", f"HTTP {status}")
         results.check(bool(wait_until(lambda: discord.activities, 20)), "Discord gets the song again")
 
+        lines = desktop.before_close(results)
         desktop.close_window()
         results.check(wait_until(lambda: not window_showing(), 15), "closing the window hides it")
         results.check(health(port) == "ok", "the receiver keeps running with the window closed")
@@ -468,7 +665,7 @@ def behavior(desktop, results, out, scheme):
 
         text = save_log(out, "behavior")
         for line, what in ((f"the {'GNOME' if desktop.name == 'gnome' else 'KDE'} window", "the window's start"),
-                           ("Chart", "the song"), (quit_line, "the quit")):
+                           ("Chart", "the song"), (quit_line, "the quit"), *((line, "the setting") for line in lines)):
             results.check(line in text, f"issun.log has {what}", line)
     finally:
         discord.stop()
@@ -481,7 +678,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     results = Results(out)
     desktop = Gnome(out) if name == "gnome" else Kde(out)
-    say(f"{name}, {scheme}: {desktop.prepare()}")
+    ok, detail = desktop.prepare()
+    results.check(ok, "the screen is at 200%", f"{name}, {scheme}: {detail}")
     # A Flatpak app asks the background portal to start at login. The answer is stored
     # first, so no dialog asks, as for someone who said yes before.
     done = subprocess.run(["flatpak", "permission-set", "background", "background", APP, "yes"], capture_output=True, text=True)

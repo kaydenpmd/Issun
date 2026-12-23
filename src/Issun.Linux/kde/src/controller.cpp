@@ -51,7 +51,11 @@ Controller::Controller(const Options &options, QObject *parent)
     : QObject(parent)
     , m_options(options)
     , m_receiver(new Receiver(options.receiverArguments(), 10000, this))
-    , m_portal(new BackgroundPortal(m_receiver, Receiver::inFlatpak() && !options.demo, this))
+    , m_portal(new BackgroundPortal(m_receiver,
+                                    options.demo                ? QStringLiteral("the demo, which doesn't ask the Background portal")
+                                        : Receiver::inFlatpak() ? QString()
+                                                                : QStringLiteral("not in a Flatpak, so there's no Background portal to ask"),
+                                    this))
 {
     connect(m_receiver, &Receiver::changed, this, &Controller::receiverChanged);
     if (!m_options.demo)
@@ -382,9 +386,10 @@ void Controller::setStartAtLogin(bool on)
     m_startAtLogin = on;
     Q_EMIT changed();
     m_portal->request(on, [this, on, before](bool answered, bool autostart) {
-        // Outside a Flatpak there's no portal, and only the choice is kept.
+        // With no portal to ask, outside a Flatpak or in the demo, only the choice is
+        // kept. The demo's picture in CI run 51239039860 showed the message.
         bool result = on;
-        if (!answered && Receiver::inFlatpak()) {
+        if (!answered && m_portal->available()) {
             result = before;
             Q_EMIT passiveMessage(QStringLiteral("Issun couldn’t change starting at login."));
         } else if (answered && autostart != on) {

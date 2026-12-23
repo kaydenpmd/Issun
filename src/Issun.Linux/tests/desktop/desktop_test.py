@@ -16,6 +16,7 @@ It drives the window through the accessibility bus:
    Issun again shows the window, and Issun quits from the tray icon's menu. Kirigami's
    main menu button takes no action from the accessibility bus.
 6. issun.log has the window's lines, the song and the quit.
+7. In dark mode, the site's picture: the whole desktop, with the demo's main page.
 
 It keeps Issun's rules. The receiver listens on a free port, never 8787. The only Discord
 is this test's fake, and no Tailscale runs here.
@@ -99,6 +100,15 @@ def wait_until(test, seconds):
 def call(name, path, interface, method, args=None):
     reply = BUS.call_sync(name, path, interface, method, args, None, Gio.DBusCallFlags.NONE, 30000, None)
     return reply.unpack() if reply is not None else ()
+
+
+def bus_has(name):
+    """Whether NAME has an owner on the session bus."""
+    try:
+        return call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                    GLib.Variant("(s)", (name,)))[0]
+    except GLib.Error:
+        return False
 
 
 def send(name, path, interface, method, args):
@@ -331,10 +341,16 @@ class Gnome:
         except (GLib.Error, ValueError) as error:
             return f"error: {error}"
 
+    # The pointer that open_row() clicks with, which GNOME Shell makes. The session has no
+    # pointer until it exists, and GTK takes the pointer only when it's offered one, so it's
+    # made before any window starts.
+    POINTER = "(globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0))"
+
     def prepare(self):
-        """Hides the overview Shell starts in, and puts the monitor at 200%, as on a
-        laptop's display, so the pictures have twice the window's pixels."""
+        """Hides the overview Shell starts in, makes the pointer, and puts the monitor at
+        200%, as on a laptop's display, so the pictures have twice the window's pixels."""
         say(f"overview: {self.js('(Main.overview.hide(), Main.overview.visible)')}")
+        say(f"pointer: {self.js(f'String({self.POINTER})')}")
         try:
             serial, monitors, _, _ = call("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
                                           "org.gnome.Mutter.DisplayConfig", "GetCurrentState")
@@ -378,6 +394,16 @@ class Gnome:
     def close_window(self):
         say(f"closed: {self.js(f'(() => {{ const ws = global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r}); ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")
 
+    @staticmethod
+    def start_shell(out):
+        """GNOME Shell draws its top bar and wallpaper already."""
+        return None
+
+    def whole_screen(self, path):
+        say(f"focus: {self.js(f'(() => {{ Main.overview.hide(); const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return null; Main.activateWindow(w); return w.get_title(); }})()')}")
+        time.sleep(1)
+        self.screen(path)
+
     def open_row(self, name):
         """Clicks the middle of the row named NAME with a pointer GNOME Shell makes, because
         GTK gives an expander row's header no action on the accessibility bus (CI run
@@ -390,22 +416,26 @@ class Gnome:
             return f"nothing named {name!r} on screen"
         frame = atspi.rect_of(windows[0])
         x, y, width, height = atspi.rect_of(rows[0])
-        # Clutter's numbers: device type 0 is a pointer, time 0 is now, button 1 is the
-        # primary one, and its state is 1 while pressed and 0 once released.
-        clicked = self.js(f"""(() => {{
-            const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r});
-            if (!w) return 'no window';
-            Main.activateWindow(w);
-            const f = w.get_frame_rect(), k = f.width / {frame[2]};
+
+        def shell(script):
+            return self.js(f"(() => {{ const w = global.display.list_all_windows().find(w => w.get_wm_class() === {APP!r}); if (!w) return 'no window'; {script} }})()")
+
+        say(f"focus: {shell('Main.overview.hide(); Main.activateWindow(w); return w.has_focus();')}")
+        time.sleep(1)
+        # Clutter's numbers: time 0 is now, button 1 is the primary one, and its state is 1
+        # while pressed and 0 once released. Each step waits for the one before, as a hand's would.
+        at = shell(f"""const f = w.get_frame_rect(), k = f.width / {frame[2]};
             const x = f.x + ({x} + {width} / 2) * k, y = f.y + ({y} + {height} / 2) * k;
-            globalThis.issunPointer ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(0);
-            globalThis.issunPointer.notify_absolute_motion(0, x, y);
-            globalThis.issunPointer.notify_button(0, 1, 1);
-            globalThis.issunPointer.notify_button(0, 1, 0);
-            return [Math.round(x), Math.round(y), k];
-        }})()""")
-        say(f"clicked {name!r} at {clicked}, the row at {[x, y, width, height]} in a window of {frame}")
-        return clicked
+            {self.POINTER}.notify_absolute_motion(0, x, y);
+            return [x, y, k];""")
+        time.sleep(0.5)
+        # What's under the pointer: the window's actor, if the click can reach the window.
+        under = self.js("(() => { const [x, y] = global.get_pointer(); return [x, y, String(global.stage.get_actor_at_pos(1, x, y))]; })()")
+        self.js(f"{self.POINTER}.notify_button(0, 1, 1)")
+        time.sleep(0.1)
+        self.js(f"{self.POINTER}.notify_button(0, 1, 0)")
+        say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer at {under}")
+        return at
 
     def before_close(self, results):
         return []
@@ -472,6 +502,22 @@ class Kde:
 
     def close_window(self):
         say(f"closed: {self.kwin(f'for (const w of workspace.windowList()) if ({self.match}(w)) w.closeWindow();')}")
+
+    @staticmethod
+    def start_shell(out):
+        """Plasma's shell, for its panel and wallpaper, which KWin alone doesn't draw. It starts
+        only for the site's picture, after the tray's test, because its tray would take the
+        name of the test's stand-in."""
+        log = (out / "plasmashell.log").open("w")
+        shell = subprocess.Popen(["plasmashell", "--no-respawn"], stdout=log, stderr=subprocess.STDOUT)
+        ready = wait_until(lambda: bus_has("org.kde.plasmashell"), 60)
+        say(f"plasmashell: process {shell.pid}, on the bus: {ready}")
+        # Its panel and wallpaper draw after it takes its name.
+        time.sleep(10)
+        return shell
+
+    def whole_screen(self, path):
+        self.screen(path)
 
     @staticmethod
     def open_row(name):
@@ -711,6 +757,31 @@ def behavior(desktop, results, out, scheme):
         save_log(out, "behavior")
 
 
+def listing(desktop, results, out, scheme):
+    """The site's picture: the whole desktop in dark mode, with the demo's main page and
+    Tailscale all on, as Issun's Windows and Mac pictures on apps.kaydenpmd.net have."""
+    if scheme != "dark":
+        return
+    shell = desktop.start_shell(out)
+    clear_state()
+    app = App(out, "listing", "--demo", "--demo-tailscale", "3", env=[f"ISSUN_DEMO_SONGS={SONGS}"])
+    try:
+        results.need(wait_text("Set Up Issun", 90), "the demo opens setup for the site's picture")
+        for button in ("Next", "Next", "Finish"):
+            results.need(press(button) is not None, f"setup's {button}")
+            time.sleep(1.5)
+        results.need(wait_text("Set Up Issun", 20, present=False), "the demo's setup closes")
+        time.sleep(3)
+        path = out / f"listing-{desktop.name}.png"
+        desktop.whole_screen(path)
+        check_picture(results, path, scheme, "the whole desktop for the site")
+    finally:
+        app.kill()
+        if shell:
+            shell.terminate()
+            shell.wait(15)
+
+
 def main():
     name, scheme, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
@@ -722,7 +793,7 @@ def main():
     # first, so no dialog asks, as for someone who said yes before.
     done = subprocess.run(["flatpak", "permission-set", "background", "background", APP, "yes"], capture_output=True, text=True)
     say(f"background permission: exit code {done.returncode} {done.stderr.strip()}")
-    for part in (pictures, behavior):
+    for part in (pictures, behavior, listing):
         try:
             part(desktop, results, out, scheme)
         except Stop as stop:

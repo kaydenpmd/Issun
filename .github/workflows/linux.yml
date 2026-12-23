@@ -160,19 +160,46 @@ jobs:
             > src/Issun.Linux/flatpak/version.env
           cat src/Issun.Linux/flatpak/version.env
 
+      # Each build is signed with the key of Issun's own Flatpak repository, which only CI
+      # has, in the FLATPAK_SIGNING_KEY secret (made Dec 22, 2026). Its public half is
+      # issun-repo.gpg, which the bundle carries, so Flatpak checks the signature when it
+      # installs the bundle and when it updates Issun from the repository.
+      - name: Import the repository's signing key
+        id: key
+        env:
+          FLATPAK_SIGNING_KEY: ${{ secrets.FLATPAK_SIGNING_KEY }}
+        run: bash .github/flatpak-key.sh
+
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           manifest-path: src/Issun.Linux/flatpak/io.github.kaydenpmd.Issun.yml
-          bundle: issun.flatpak
           branch: stable
           arch: ${{ matrix.arch }}
+          gpg-sign: ${{ steps.key.outputs.fingerprint }}
+          # The bundle below names Issun's repository, which the action's doesn't.
+          build-bundle: false
+          upload-artifact: false
+
+      # Installing the bundle adds Issun's repository, from which Flatpak updates Issun,
+      # and Flathub, which has KDE's runtime.
+      - name: Make the bundle
+        run: |
+          set -euo pipefail
+          flatpak build-bundle repo issun.flatpak io.github.kaydenpmd.Issun stable \
+            --arch=${{ matrix.arch }} \
+            --repo-url=https://kaydenpmd.github.io/Issun/repo/ \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            --gpg-keys=src/Issun.Linux/flatpak/issun-repo.gpg
+          ls -l issun.flatpak
 
       # Flatpak's portal starts the receiver's sandboxes, and the container has no
-      # systemd, so the test runs in a D-Bus session of its own.
+      # systemd, so the test runs in a D-Bus session of its own. The install checks the
+      # bundle's signature.
       - name: Check what the receiver sees from the sandbox
         run: |
           set -euo pipefail
           flatpak install --user -y --noninteractive issun.flatpak
+          flatpak remotes --user --show-details
           export XDG_RUNTIME_DIR=/run/user/$(id -u)
           mkdir -p -m 700 "$XDG_RUNTIME_DIR"
           dbus-run-session -- python3 -I src/Issun.Linux/tests/sandbox_test.py
@@ -195,6 +222,63 @@ jobs:
         with:
           name: flatpak-${{ matrix.arch }}
           path: issun.flatpak
+          if-no-files-found: error
+
+  repository:
+    # Issun's own Flatpak repository, https://kaydenpmd.github.io/Issun/repo/, which every
+    # bundle names, so Flatpak updates Issun from it (the owner's choice of Dec 18, 2026).
+    # It's made from the two bundles, which keep their commits and signatures, and its
+    # summary is signed with the same key. An older Issun updates from any newer commit, so
+    # it keeps no history. Installing Issun from it here checks it, and build.yml's release
+    # puts it on GitHub Pages.
+    needs: flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: flatpak-*
+          path: linux
+
+      - name: Import the repository's signing key
+        id: key
+        env:
+          FLATPAK_SIGNING_KEY: ${{ secrets.FLATPAK_SIGNING_KEY }}
+        run: bash .github/flatpak-key.sh
+
+      - name: Make the repository
+        run: |
+          set -euo pipefail
+          FINGERPRINT=${{ steps.key.outputs.fingerprint }}
+          ostree --repo=repo init --mode=archive
+          for ARCH in x86_64 aarch64; do
+            flatpak build-import-bundle --no-update-summary --gpg-sign="$FINGERPRINT" repo "linux/flatpak-$ARCH/issun.flatpak"
+          done
+          flatpak build-update-repo --gpg-sign="$FINGERPRINT" --title=Issun --default-branch=stable repo
+          ostree --repo=repo refs
+          du -sh repo
+
+      # As someone who added the repository would, with its public key.
+      - name: Install Issun from the repository
+        run: |
+          set -euo pipefail
+          flatpak remote-add --user --gpg-import=src/Issun.Linux/flatpak/issun-repo.gpg issun-test "file://$PWD/repo"
+          flatpak remote-ls --user --show-details issun-test
+          flatpak install --user -y --noninteractive issun-test io.github.kaydenpmd.Issun
+          flatpak info --user io.github.kaydenpmd.Issun
+
+      - name: Pack the repository
+        run: tar -cf repository.tar repo
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-repository
+          path: repository.tar
           if-no-files-found: error
 
   desktops:

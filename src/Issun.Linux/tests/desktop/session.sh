@@ -24,8 +24,9 @@ if [ "$desktop" = gnome ]; then
   # display GNOME's portal said "Non-compatible display server, exposing settings only"
   # and had no Background portal, so Background Apps never listed Issun (CI run 51239039860).
   dbus-update-activation-environment WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
-  # desktop_test.py puts the monitor at 200%, which makes it 1280 by 1100 points, the lab's.
-  gnome-shell --headless --unsafe-mode --virtual-monitor 2560x2200 >"$out/gnome-shell.log" 2>&1 &
+  # desktop_test.py puts the monitor at 200%, which makes it 1440 by 900 points, the 16:10
+  # of Issun's Mac and Windows pictures on the site.
+  gnome-shell --headless --unsafe-mode --virtual-monitor 2880x1800 >"$out/gnome-shell.log" 2>&1 &
   for _ in $(seq 120); do
     case "$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
       --method org.gnome.Shell.Eval '(global.display ? "up" : "down")' 2>&1)" in "(true,"*) break ;; esac
@@ -45,11 +46,11 @@ else
   log "$(kwin_wayland --version 2>&1)"
   # The runner has no GPU. KWin renders with Mesa's software device through /dev/udmabuf.
   export LIBGL_ALWAYS_SOFTWARE=1
-  # --scale makes the screen 2560 by 2200 pixels, but KWin 6.8 left its scale at 100%
+  # --scale makes the screen 2880 by 1800 pixels, but KWin 6.8 left its scale at 100%
   # (CI run 51239039860), so kscreen-doctor sets 200% below. Its protocol is one KWin keeps
   # from programs it doesn't know, unless permission checks are off.
   KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
-    kwin_wayland --virtual --width 1280 --height 1100 --scale 2 \
+    kwin_wayland --virtual --width 1440 --height 900 --scale 2 \
     --no-lockscreen --no-global-shortcuts --socket wayland-1 >"$out/kwin.log" 2>&1 &
   export WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland
 fi

@@ -1,8 +1,9 @@
 name: Build and release Issun
 
 # Every push to main that can change the app is a release. This runs the
-# tests, publishes the single-file Issun.exe and the Mac app, uploads them, and
-# publishes them as one GitHub Release, with no tagging step. That is the rule Ammy has followed
+# tests, publishes the single-file Issun.exe, the Mac app and the Linux
+# Flatpaks, uploads them, and publishes them as one GitHub Release, with no
+# tagging step. That is the rule Ammy has followed
 # since Sept 18, 2026 (see its publish-source.yml), for the same reason. The
 # point is to get a build by pushing, not by remembering a second step.
 #
@@ -382,11 +383,19 @@ jobs:
           path: out
           retention-days: 7
 
+  linux:
+    # Issun for Linux, from linux.yml: the receiver, a signed Flatpak for each
+    # kind of PC, and the tests on GNOME and KDE, which take the site's
+    # pictures. Its jobs work out the same version the build job does, from
+    # the same commit and tags.
+    uses: ./.github/workflows/linux.yml
+    secrets: inherit
+
   release:
     # main only, because a push to main is a release, and a branch builds to
-    # test. Windows is required. The Mac app goes in when its job passed, and
-    # a release without it says so.
-    needs: [build, mac]
+    # test. Windows is required. The Mac app and the Linux Flatpaks go in when
+    # their jobs passed, and a release without one says so.
+    needs: [build, mac, linux]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     env:
@@ -398,6 +407,9 @@ jobs:
       # Without the Mac job's output, ZIP is ".zip", which no file matches.
       EXE: ${{ needs.build.outputs.name }}.exe
       ZIP: ${{ needs.mac.outputs.name }}.zip
+      # linux.yml's bundles, renamed for the release.
+      FLATPAK_X86: ${{ needs.build.outputs.name }}-x86_64.flatpak
+      FLATPAK_ARM: ${{ needs.build.outputs.name }}-aarch64.flatpak
 
     steps:
       - uses: actions/checkout@v7
@@ -410,6 +422,12 @@ jobs:
         if: needs.mac.result == 'success'
         with:
           name: release-mac
+
+      - uses: actions/download-artifact@v8
+        if: needs.linux.result == 'success'
+        with:
+          pattern: flatpak-*
+          path: linux
 
       # The commit that triggered the build already says what changed, so it
       # is the release notes. Trailers are for git, not for someone deciding
@@ -424,6 +442,10 @@ jobs:
           # $(...) drops trailing newlines, which also removes the blank line
           # that separated the removed trailers from the body.
           MESSAGE=$(git log -1 --format='%B' HEAD | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' || true)
+          if [ -d linux ]; then
+            mv linux/flatpak-x86_64/issun.flatpak "$FLATPAK_X86"
+            mv linux/flatpak-aarch64/issun.flatpak "$FLATPAK_ARM"
+          fi
           {
             printf '%s\n' "$MESSAGE"
             echo
@@ -436,6 +458,12 @@ jobs:
               echo
               echo "SHA-256 of \`${ZIP}\`: \`$(sha256sum "$ZIP" | cut -d' ' -f1)\`"
             fi
+            for FLATPAK in "$FLATPAK_X86" "$FLATPAK_ARM"; do
+              if [ -f "$FLATPAK" ]; then
+                echo
+                echo "SHA-256 of \`${FLATPAK}\`: \`$(sha256sum "$FLATPAK" | cut -d' ' -f1)\`"
+              fi
+            done
             echo
             echo "Issun for Windows isn't code-signed, so Windows SmartScreen warns the first time it runs. Select **More info**, and then select **Run anyway**."
             if [ -f "$ZIP" ]; then
@@ -444,6 +472,13 @@ jobs:
             else
               echo
               echo "This build has no Mac app, because the Mac build didn't pass."
+            fi
+            if [ -f "$FLATPAK_X86" ]; then
+              echo
+              echo "Issun for Linux is a Flatpak. \`${FLATPAK_X86}\` is for most PCs, and \`${FLATPAK_ARM}\` is for PCs with an ARM processor. Open the file in GNOME Software or Discover, or run \`flatpak install --user\` with the file's name in a terminal. The first install also downloads KDE's runtime from Flathub. After that, Issun gets its updates from its own Flatpak repository, as your other Flatpak apps get theirs."
+            else
+              echo
+              echo "This build has no Linux app, because the Linux build didn't pass."
             fi
           } > notes.md
           # The site's What's New is the message alone.
@@ -455,6 +490,7 @@ jobs:
           mkdir release
           mv "$EXE" release/
           if [ -f "$ZIP" ]; then mv "$ZIP" release/; fi
+          if [ -f "$FLATPAK_X86" ]; then mv "$FLATPAK_X86" "$FLATPAK_ARM" release/; fi
           ls -l release
 
       # GitHub attaches the files to the tag, and .github/day-number.sh reads
@@ -495,9 +531,11 @@ jobs:
       # Every app's CI pushes to that repository, and Cloudflare Pages deploys
       # each push. Each try starts from main's newest commit, and a push that
       # is rejected because main moved in the meantime is tried again, never
-      # forced. A release without the Mac app keeps the Mac download the site
-      # already had, and a release made again after a newer one leaves the site
-      # as it is (build_site_app.py).
+      # forced. A release without the Mac app or the Flatpaks keeps the
+      # download the site already had for that platform, and a release made
+      # again after a newer one leaves the site as it is (build_site_app.py).
+      # The site's Linux download is the x86_64 Flatpak, which most PCs take,
+      # and the GitHub Release has the ARM one beside it.
       - name: Add to the site
         working-directory: site-repo
         run: |
@@ -510,6 +548,9 @@ jobs:
             DOWNLOADS+=(--download "Mac=$BASE/$ZIP=$GITHUB_WORKSPACE/release/$ZIP")
           fi
           DOWNLOADS+=(--download "Windows=$BASE/$EXE=$GITHUB_WORKSPACE/release/$EXE")
+          if [ -f "$GITHUB_WORKSPACE/release/$FLATPAK_X86" ]; then
+            DOWNLOADS+=(--download "Linux=$BASE/$FLATPAK_X86=$GITHUB_WORKSPACE/release/$FLATPAK_X86")
+          fi
 
           for ATTEMPT in 1 2 3; do
             git fetch -q origin main
@@ -537,3 +578,36 @@ jobs:
           done
           echo "::error::Couldn't push site.json to kaydenpmd/apps after 3 tries."
           exit 1
+
+  flatpak-repository:
+    # Issun's own Flatpak repository, which linux.yml makes from the release's
+    # two bundles, on GitHub Pages at https://kaydenpmd.github.io/Issun/repo/,
+    # the address every bundle names. Each release replaces it.
+    needs: [linux, release]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}repo/
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-repository
+
+      - name: Unpack the repository
+        run: |
+          set -euo pipefail
+          mkdir site
+          tar -xf repository.tar -C site
+          ls site/repo
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

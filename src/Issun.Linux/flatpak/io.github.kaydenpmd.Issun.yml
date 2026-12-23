@@ -176,8 +176,24 @@ modules:
       - type: file
         path: receiver/issun-receiver
 
+  # The GNOME window: its Python package, compiled here because /app can't be
+  # written to when Issun runs, and its program, which the launcher runs.
+  - name: issun-gnome
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 issun-gnome /app/bin/issun-gnome
+      - mkdir -p /app/share/issun/gnome
+      - cp -r issun_gnome /app/share/issun/gnome/
+      - python3 -I -m compileall -q /app/share/issun/gnome
+    sources:
+      - type: dir
+        path: ../gnome
+        skip:
+          - tests
+
   # The launcher, the desktop entry, the AppStream file and the icon. The
-  # AppStream file takes the version and date from version.env, which CI writes.
+  # AppStream file takes the version and date from version.env, which CI writes,
+  # and the windows' About take the version from the copy in /app/share/issun.
   - name: issun
     buildsystem: simple
     build-commands:
@@ -186,6 +202,7 @@ modules:
       - install -Dm644 io.github.kaydenpmd.Issun.png /app/share/icons/hicolor/512x512/apps/io.github.kaydenpmd.Issun.png
       - . ./version.env && sed -e "s/@VERSION@/$VERSION/" -e "s/@DATE@/$DATE/" io.github.kaydenpmd.Issun.metainfo.xml.in > io.github.kaydenpmd.Issun.metainfo.xml
       - install -Dm644 io.github.kaydenpmd.Issun.metainfo.xml /app/share/metainfo/io.github.kaydenpmd.Issun.metainfo.xml
+      - install -Dm644 version.env /app/share/issun/version.env
     sources:
       - type: file
         path: ../issun

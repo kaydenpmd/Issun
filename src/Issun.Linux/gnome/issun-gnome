@@ -1,0 +1,17 @@
+#!/usr/bin/python3 -I
+"""The GNOME window's program in the Flatpak, which the launcher runs. The window's
+package is in /app/share/issun/gnome, and PyGObject in /app's own site-packages."""
+
+import os
+import sys
+import sysconfig
+
+for kind in ("platlib", "purelib"):
+    folder = sysconfig.get_path(kind, vars={"base": "/app", "platbase": "/app"})
+    if os.path.isdir(folder) and folder not in sys.path:
+        sys.path.insert(0, folder)
+sys.path.insert(0, "/app/share/issun/gnome")
+
+from issun_gnome.app import main  # noqa: E402
+
+sys.exit(main(sys.argv))

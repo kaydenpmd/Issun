@@ -129,6 +129,14 @@ class FakeDiscord:
         connection.sendall(struct.pack("<ii", op, len(body)) + body)
 
     def stop(self):
+        """Stops as a Discord that quits does. close() alone doesn't wake the thread in
+        accept(), which then takes one more connection to the deleted socket, from a
+        sandbox that still shows it, as no Discord that has quit can (CI run
+        51215508605). shutdown() wakes it."""
+        try:
+            self.server.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.server.close()
         for connection in self.connections:
             try:
@@ -222,7 +230,9 @@ class Receiver:
                 say(f"{self.name}: not JSON: {line.rstrip()}")
                 continue
             if event.get("event") != "snapshot":
-                say(f"{self.name}: {line.rstrip()[:300]}")
+                # Issun's keys stay out of logs, a test's own throwaway key too.
+                shown = dict(event, key="(the key)") if "key" in event else event
+                say(f"{self.name}: {json.dumps(shown, ensure_ascii=False)[:300]}")
             self.events.put(event)
 
     def _read_errors(self):

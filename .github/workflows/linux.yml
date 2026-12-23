@@ -175,3 +175,47 @@ jobs:
           export XDG_RUNTIME_DIR=/run/user/$(id -u)
           mkdir -p -m 700 "$XDG_RUNTIME_DIR"
           dbus-run-session -- python3 -I src/Issun.Linux/tests/sandbox_test.py
+
+      # In the Flatpak, with its Python, PyGObject and libqrencode. The receiver's
+      # tests use a fake receiver, which binds nothing and reaches nothing.
+      - name: Test the GNOME window
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          dbus-run-session -- flatpak run --command=python3 --filesystem="$PWD/src/Issun.Linux/gnome:ro" \
+            io.github.kaydenpmd.Issun -I "$PWD/src/Issun.Linux/gnome/tests/run.py"
+
+      # The GNOME window on the demo's data, light and dark, drawn in a virtual X
+      # display. The receiver runs in the window's own sandbox here, because the demo
+      # needs neither Discord nor Tailscale. The pictures go in the app's own folder,
+      # which the sandbox can write to.
+      - name: Draw the GNOME window
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          if command -v dnf > /dev/null; then
+            dnf install -y --setopt=install_weak_deps=False xorg-x11-server-Xvfb
+          else
+            apt-get update && apt-get install -y --no-install-recommends xvfb
+          fi
+          Xvfb :99 -ac -screen 0 1280x1024x24 &
+          export DISPLAY=:99
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          pictures=$HOME/.var/app/io.github.kaydenpmd.Issun/pictures
+          mkdir -p "$pictures" pictures
+          for theme in dark light; do
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver io.github.kaydenpmd.Issun \
+              --desktop gnome --screenshot "$pictures/gnome-$theme.png" --theme "$theme" --expanded
+            dbus-run-session -- flatpak run --env=ISSUN_RECEIVER=/app/bin/issun-receiver io.github.kaydenpmd.Issun \
+              --desktop gnome --screenshot "$pictures/gnome-setup-$theme.png" --theme "$theme" --setup-page 0 --demo-tailscale 2
+          done
+          cp "$pictures"/*.png pictures/
+          ls -l pictures
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: gnome-pictures-${{ matrix.arch }}
+          path: pictures/*.png
+          if-no-files-found: warn

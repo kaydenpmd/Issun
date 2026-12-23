@@ -16,6 +16,7 @@ lines go to it through the receiver's log command, and to standard error too.
 
 import json
 import os
+import signal
 import sys
 import time
 
@@ -34,33 +35,19 @@ def in_flatpak():
     return os.path.exists("/.flatpak-info")
 
 
-def demo_arguments(arguments):
-    """The window's own arguments that the receiver takes too: --demo runs it on
-    made-up data for pictures, and --demo-phase and --demo-tailscale pick the
-    demo's state, as on Windows and the Mac."""
-    passed = []
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if argument == "--demo":
-            passed.append(argument)
-        elif argument in ("--demo-phase", "--demo-tailscale") and index + 1 < len(arguments):
-            passed += [argument, arguments[index + 1]]
-            index += 1
-        index += 1
-    return passed
-
-
 def command(arguments):
-    """How to start the receiver. In the Flatpak, in a new sandbox, which stops when
-    this window's connection to the session bus ends. ISSUN_HOME, which tests set,
-    goes with it, because a new sandbox doesn't get this one's environment."""
+    """How to start the receiver. ISSUN_RECEIVER names another program for tests. In
+    the Flatpak, the receiver starts in a new sandbox, which stops when this window's
+    connection to the session bus ends. ISSUN_HOME, which tests set, goes with it,
+    because a new sandbox doesn't get this one's environment."""
+    if os.environ.get("ISSUN_RECEIVER"):
+        return [os.environ["ISSUN_RECEIVER"], *arguments]
     if in_flatpak():
         spawn = ["flatpak-spawn", "--watch-bus"]
         if os.environ.get("ISSUN_HOME"):
             spawn.append(f"--env=ISSUN_HOME={os.environ['ISSUN_HOME']}")
         return spawn + ["/app/bin/issun-receiver", *arguments]
-    return [os.environ.get("ISSUN_RECEIVER", "issun-receiver"), *arguments]
+    return ["issun-receiver", *arguments]
 
 
 class Receiver:
@@ -69,7 +56,7 @@ class Receiver:
         self.hello = None
         self.settings = None
         self.snapshot = None
-        # Why the receiver isn't running, when it should be.
+        # Why the receiver isn't running when it should be, as a text.Problem.
         self.problem = None
         # What's wrong, from each snapshot (text.problems).
         self.reported = {"discord": None, "receiver": None, "tailscale": None}
@@ -85,8 +72,8 @@ class Receiver:
         self._pending = []
 
     def listen(self, callback):
-        """callback(kind) runs on the main thread after each hello, settings,
-        snapshot or change of state."""
+        """callback(kind) runs on the main thread after each hello, settings or
+        snapshot, and when the receiver starts or stops."""
         self._listeners.append(callback)
 
     def _changed(self, kind):
@@ -100,7 +87,7 @@ class Receiver:
         snapshot to say why."""
         shown = dict(self.reported)
         if self.problem:
-            shown["receiver"] = text.Problem(self.problem, self.problem, "none")
+            shown["receiver"] = self.problem
         return shown
 
     def start(self):
@@ -110,7 +97,8 @@ class Receiver:
         try:
             process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE)
         except GLib.Error as error:
-            self.problem = f"Issun’s receiver couldn’t start. {error.message}"
+            self.problem = text.Problem("Issun’s receiver couldn’t start",
+                                        f"Issun’s receiver couldn’t start. {error.message}")
             self.log(f"[ui] couldn't start the receiver with {' '.join(argv)}: {error.message}")
             self._changed("state")
             self._restart_later()
@@ -130,8 +118,8 @@ class Receiver:
         self._changed("state")
 
     def stop(self, done):
-        """Asks the receiver to stop, waits for it five seconds at most, then ends it,
-        and calls done."""
+        """Asks the receiver to stop, waits for it five seconds at most, then sends it
+        SIGTERM, which it logs (Program.cs), and calls done once it has ended."""
         self._stopping = True
         process = self._process
         if process is None:
@@ -144,13 +132,19 @@ class Receiver:
         except GLib.Error:
             pass
         deadline = time.monotonic() + STOP_TIMEOUT
+        signaled = False
 
         def check():
+            nonlocal signaled
             if self._process is None:
                 done()
                 return False
-            if time.monotonic() >= deadline:
-                print("[ui] the receiver didn't stop within five seconds, so it was ended", file=sys.stderr, flush=True)
+            if not signaled and time.monotonic() >= deadline:
+                print("[ui] the receiver didn't stop within five seconds, so it got SIGTERM", file=sys.stderr, flush=True)
+                process.send_signal(signal.SIGTERM)
+                signaled = True
+            elif signaled and time.monotonic() >= deadline + STOP_TIMEOUT:
+                print("[ui] the receiver outlived SIGTERM by five seconds, so it was ended", file=sys.stderr, flush=True)
                 process.force_exit()
                 done()
                 return False
@@ -170,16 +164,19 @@ class Receiver:
         """Sends a command, and calls callback(reply) with the receiver's reply. A
         receiver that stops first answers for it with a failure."""
         callback = callback or (lambda reply: None)
+
+        def fail(error):
+            GLib.idle_add(lambda: callback({"ok": False, "error": error}) and False)
+
         if self._input is None:
-            GLib.idle_add(lambda: callback({"ok": False, "error": "Issun’s receiver isn’t running."}) and False)
+            fail("Issun’s receiver isn’t running.")
             return
         request_id = self._next_id
         self._next_id += 1
         self._waiting[request_id] = callback
-        message = dict(fields or {}, op=op, id=request_id)
-        if not self._send(message):
+        if not self._send(dict(fields or {}, op=op, id=request_id)):
             self._waiting.pop(request_id, None)
-            GLib.idle_add(lambda: callback({"ok": False, "error": "Issun couldn’t reach its receiver."}) and False)
+            fail("Issun couldn’t reach its receiver.")
 
     def _send(self, message):
         if self._input is None:
@@ -267,17 +264,19 @@ class Receiver:
             return
         ran = time.monotonic() - self._started_at
         if status == ALREADY_RUNNING:
-            self.problem = "Another copy of Issun is already running on this computer."
+            self.problem = text.Problem("Another copy of Issun is running",
+                                        "Another copy of Issun is already running on this computer.", "none")
             self._changed("state")
             return
         if status == RESTART_FOR_SANDBOX and ran > 10:
-            # Not a failure: a new sandbox can reach Discord or tailscaled, and this
-            # one can't. One that does this again within 10 s waits as a failure does.
+            # Not a failure: a new sandbox can connect to Discord or tailscaled, and
+            # this one can't. One that does this again within 10 s waits as a failure does.
             self.log("[ui] the receiver stopped for a new sandbox, so it's starting again now")
             self._restarts = 0
             GLib.idle_add(lambda: self.start() and False)
             return
-        self.problem = "Issun’s receiver stopped, so Issun is starting it again."
+        self.problem = text.Problem("Issun’s receiver stopped, starting it again",
+                                    "Issun’s receiver stopped, so Issun is starting it again.", "none")
         # One that ran for a minute has its next restart come quickly again.
         if ran > 60:
             self._restarts = 0

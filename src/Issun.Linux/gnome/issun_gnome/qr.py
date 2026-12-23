@@ -37,7 +37,7 @@ def modules(text):
     library = _qrencode()
     code = library.QRcode_encodeString8bit(text.encode("utf-8"), 0, _EC_LEVEL_M)
     if not code:
-        raise ValueError("libqrencode couldn’t make a code for this text")
+        raise ValueError("libqrencode couldn't make a code for this text")
     try:
         width = code.contents.width
         data = code.contents.data

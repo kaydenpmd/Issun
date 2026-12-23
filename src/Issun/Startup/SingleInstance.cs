@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Issun.Core;
@@ -12,14 +13,25 @@ namespace Issun.Startup;
 /// A second launch, usually from double-clicking the .exe while Issun is in the tray,
 /// sets a named event and exits; the first copy is waiting on that
 /// event and brings its window forward.
+///
+/// The first copy closes that event as it starts to quit, since Microsoft
+/// Learn advises an app to stop taking launches before it ends (App instancing
+/// with the app lifecycle API, "Unregister for redirection"). A launch that
+/// finds no event waits for the first copy to quit and starts in its place. It
+/// can't start sooner, because the first copy has the port and Discord's pipe
+/// until its host has stopped.
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
+    /// <summary>How long a launch waits for a copy that's quitting. Stopping its host takes 5 s at most (App).</summary>
+    private static readonly TimeSpan QuitPatience = TimeSpan.FromSeconds(10);
+
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _showRequest;
     private readonly EventWaitHandle _quitRequest;
     private RegisteredWaitHandle? _wait;
     private RegisteredWaitHandle? _quitWait;
+    private bool _askedToQuit;
     private bool _disposed;
 
     private SingleInstance(Mutex mutex, EventWaitHandle showRequest, EventWaitHandle quitRequest)
@@ -80,7 +92,7 @@ public sealed class SingleInstance : IDisposable
     /// <summary>
     /// Becomes the one instance, or, when another already is, asks it to
     /// show its window (unless <paramref name="signalExisting"/> is false) and
-    /// returns null.
+    /// returns null. When the other is quitting, waits until it has.
     /// </summary>
     /// <param name="scope">"Issun", or "Issun-demo" so a demo can run beside the real one.</param>
     public static SingleInstance? TryAcquire(string scope, bool signalExisting)
@@ -91,10 +103,13 @@ public sealed class SingleInstance : IDisposable
         // second launch arriving while the first is still starting finds the
         // event already there. It is auto-reset. A signal set before the first
         // copy begins waiting stays set until it does.
-        var showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, baseName + "-show");
+        var showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, baseName + "-show", out var nobodyListens);
         var mutex = new Mutex(initiallyOwned: true, baseName, out var createdNew);
 
-        if (createdNew)
+        // A mutex without the event is a copy that's quitting. Of two launches
+        // at the same moment, the second can look like that to the first,
+        // which then gives up after its wait and asks as usual.
+        if (createdNew || (nobodyListens && WaitForQuit(mutex)))
             return new SingleInstance(mutex, showRequest, new EventWaitHandle(false, EventResetMode.AutoReset, baseName + "-quit"));
 
         if (signalExisting)
@@ -109,6 +124,27 @@ public sealed class SingleInstance : IDisposable
         mutex.Dispose();
         showRequest.Dispose();
         return null;
+    }
+
+    /// <summary>True once the copy that's quitting has let go of the mutex, which is then this thread's.</summary>
+    private static bool WaitForQuit(Mutex mutex)
+    {
+        Log.Write("[ui] another copy of Issun is quitting, so this one waits for it");
+        var waited = Stopwatch.StartNew();
+        try
+        {
+            if (!mutex.WaitOne(QuitPatience))
+            {
+                Log.Write($"[ui] the other copy was still quitting after {QuitPatience.TotalSeconds:0} s, so this one doesn't start");
+                return false;
+            }
+        }
+        catch (AbandonedMutexException)
+        {
+            // It ended without letting go, as a crash does. The mutex is this thread's all the same.
+        }
+        Log.Write($"[ui] the other copy quit after {waited.ElapsedMilliseconds} ms, so this one starts");
+        return true;
     }
 
     /// <summary>Calls <paramref name="onShowRequested"/> on a thread-pool thread each time another launch asks.</summary>
@@ -126,10 +162,24 @@ public sealed class SingleInstance : IDisposable
     {
         _quitWait ??= ThreadPool.RegisterWaitForSingleObject(_quitRequest, (_, _) =>
         {
+            _askedToQuit = true;
             Log.Write("[ui] asked to quit by another copy of Issun (an update or uninstall)");
             try { onQuitRequested(); }
             catch (Exception ex) { Log.Write($"[ui] couldn't quit when asked: {ex.Message}"); }
         }, null, Timeout.Infinite, executeOnlyOnce: true);
+    }
+
+    /// <summary>
+    /// From here a launch waits for this copy to quit, unless another copy
+    /// asked for that. The other copy waits until the mutex is gone, and a
+    /// launch that waited for the mutex too would keep it.
+    /// </summary>
+    public void StartQuitting()
+    {
+        if (_askedToQuit)
+            return;
+        _wait?.Unregister(null);
+        _showRequest.Dispose();
     }
 
     /// <summary>Idempotent, because Quit and application exit both call it.</summary>

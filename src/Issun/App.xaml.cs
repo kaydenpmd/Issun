@@ -298,6 +298,7 @@ public partial class App : Application
         if (_quitting)
             return;
         _quitting = true;
+        _instance?.StartQuitting();
         Log.Write("[ui] quitting");
 
         _setupWindow?.Close();
@@ -347,6 +348,7 @@ public partial class App : Application
         if (_quitting)
             return;
         _quitting = true;
+        _instance?.StartQuitting();
         Log.Write($"[ui] Windows is {TrayIcon.Describe(why)}; stopping");
         _tray?.Dispose();
         _vm?.Dispose();

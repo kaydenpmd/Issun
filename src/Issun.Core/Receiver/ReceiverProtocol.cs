@@ -39,6 +39,31 @@ public sealed record ReceiverCommand(string Op, long? Id, string? Line, bool? Pu
 /// <summary>The events <see cref="ReceiverLoop"/> sends the app, as JSON.</summary>
 public static class ReceiverEvents
 {
+    /// <summary>
+    /// Issun's own sentences, as a window shows them. GNOME's and KDE's rules
+    /// ask for curly quotes and apostrophes (the interface-text rulebook, Dec
+    /// 18, 2026), so on Linux the receiver curls the straight ones in its
+    /// sentences. Windows and the Mac show them as they are.
+    /// </summary>
+    public static string? Prose(string? text) => text is null || !OperatingSystem.IsLinux() ? text : Curl(text);
+
+    /// <summary>A quote mark after a space, a bracket or nothing opens; any other closes, as an apostrophe does.</summary>
+    internal static string Curl(string text)
+    {
+        var chars = text.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            var opens = i == 0 || char.IsWhiteSpace(chars[i - 1]) || chars[i - 1] is '(' or '[' or '\u201C' or '\u2018';
+            chars[i] = chars[i] switch
+            {
+                '\'' => opens ? '\u2018' : '\u2019',
+                '"' => opens ? '\u201C' : '\u201D',
+                var c => c,
+            };
+        }
+        return new string(chars);
+    }
+
     /// <summary>Which receiver this is, the log it writes, for Open Log, and the settings file, which the advice for a taken port names. The first line it sends.</summary>
     public static void Hello(Utf8JsonWriter w, bool firstRun)
     {
@@ -97,13 +122,13 @@ public static class ReceiverEvents
             DiscordLinkState.Connecting => "connecting",
             _ => "disconnected",
         });
-        w.WriteString("detail", s.Discord.Detail);
+        w.WriteString("detail", Prose(s.Discord.Detail));
         w.WriteEndObject();
 
         w.WriteStartObject("server");
         w.WriteBoolean("listening", s.Server.Listening);
         w.WriteNumber("port", s.Server.Port);
-        w.WriteString("error", s.Server.Error);
+        w.WriteString("error", Prose(s.Server.Error));
         w.WriteBoolean("portUnavailable", s.Server.PortUnavailable);
         w.WriteEndObject();
 
@@ -115,7 +140,7 @@ public static class ReceiverEvents
             w.WriteString("dnsName", t.DnsName);
             w.WriteBoolean("funnelOn", t.FunnelOn);
             w.WriteBoolean("funnelTargetsPort", t.FunnelTargetsPort);
-            w.WriteString("detail", t.Detail);
+            w.WriteString("detail", Prose(t.Detail));
             w.WriteEndObject();
         }
         else

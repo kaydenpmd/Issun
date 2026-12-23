@@ -27,6 +27,8 @@ nearer wave ("the signal grows as it arrives") had no color left to be.
     python tools/make_icon.py issun-1024.png --square             for Discord
     python tools/make_icon.py src/Issun.Mac/Issun/AppIcon.icon/Assets/glyph.png --glyph
     python tools/make_icon.py src/Issun.Mac/Issun/Assets.xcassets/MenuBarIcon.imageset --menu-bar
+    python tools/make_icon.py src/Issun.Linux/flatpak/io.github.kaydenpmd.Issun.png --linux
+    python tools/make_icon.py src/Issun.Linux/kde/icons --tray-png
 
 --square is a 1024 px PNG for the Discord application's icon in the Developer
 Portal: the disc's blurple to the corners (the owner, Nov 14, 2026: "no
@@ -36,6 +38,14 @@ transparent corners"), since Discord rounds it itself.
 the disc. It is the one layer of the Mac app's icon, an Icon Composer icon,
 whose icon.json fills the square with the same blurple, and macOS draws the
 shape, its corners and its glass itself (Apple's HIG, App icons).
+
+--linux is the Linux app's icon, the disc at 512 px, which Flatpak installs in
+the hicolor theme for GNOME and KDE to scale. Both desktops' guidelines take a
+round app icon (design-research/gnome/hig, kde/hig).
+
+--tray-png is the KDE window's tray icon, the Windows tray's picture at 24 and
+40 px, the sizes the tray's halo was measured at that are nearest Plasma's 22
+and 44 px tray at 100% and 200%. Plasma scales the nearer one.
 
 --menu-bar is the Mac app's menu bar picture, a template image: black on
 clear, so macOS tints it for the menu bar, at 18 and 36 px. Needs Pillow and
@@ -271,6 +281,12 @@ elif "--menu-bar" in sys.argv:
     out.mkdir(parents=True, exist_ok=True)
     template(18, 1).save(out / "MenuBarIcon.png")
     template(36, 2).save(out / "MenuBarIcon@2x.png")
+elif "--linux" in sys.argv:
+    frame(1024).resize((512, 512), Image.LANCZOS).save(out)
+elif "--tray-png" in sys.argv:
+    out.mkdir(parents=True, exist_ok=True)
+    frame(24, "tray").save(out / "tray-24.png")
+    frame(40, "tray").save(out / "tray-40.png")
 elif "--tray" in sys.argv:
     # The small-icon size at every scaling step from 100% to 250%: the tray
     # asks for SM_CXSMICON at its DPI and loads the nearest frame (TrayIcon.cs).

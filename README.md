@@ -1,12 +1,12 @@
 # Issun
 
-Issun shows what you're playing on Discord, as Rich Presence. It runs on a Windows PC or a Mac beside the Discord desktop app. A source, such as an app on your phone, sends what's playing to Issun's address over HTTPS, and Issun passes it to Discord through the desktop app's own local connection.
+Issun shows what you're playing on Discord, as Rich Presence. It runs on a Windows PC, a Mac or a Linux PC beside the Discord desktop app. A source, such as an app on your phone, sends what's playing to Issun's address over HTTPS, and Issun passes it to Discord through the desktop app's own local connection.
 
 ## What it needs
 
 - The Discord desktop app, open.
-- A 64-bit Windows PC or a Mac. Issun for Windows is built for Windows 10 version 2004 and later and tested on Windows 11. Issun for the Mac is built for macOS 15 and later, on Apple silicon or Intel.
-- Tailscale, signed in, with Funnel on. Funnel gives the computer an HTTPS address that a source can reach from anywhere. Setup can turn on Funnel, and on Windows it can install Tailscale too.
+- A 64-bit Windows PC, a Mac or a Linux PC. Issun for Windows is built for Windows 10 version 2004 and later and tested on Windows 11. Issun for the Mac is built for macOS 15 and later, on Apple silicon or Intel. Issun for Linux is a Flatpak for x86_64 and ARM64 PCs, tested on GNOME 51 and KDE Plasma 6.8.
+- Tailscale, signed in, with Funnel on. Funnel gives the computer an HTTPS address that a source can reach from anywhere. Setup can turn on Funnel, and on Windows it can install Tailscale too. On Linux, Tailscale lets Issun turn on Funnel only after you run `sudo tailscale set --operator=$USER` once in a terminal, and Issun shows that command when it's needed.
 
 ## Install on Windows
 
@@ -25,6 +25,16 @@ Issun keeps running in the system tray after you close its window. To stop it, r
 
 Issun keeps running in the menu bar after you close its windows. To stop it, click its icon and choose **Quit Issun**. To remove it, quit it and move it from Applications to the Trash.
 
+## Install on Linux
+
+If your PC doesn't have Flatpak yet, set it up first with the steps on [flathub.org/setup](https://flathub.org/setup).
+
+1. Download the `.flatpak` file whose name ends in `-x86_64` from the newest release on the [Releases](https://github.com/kaydenpmd/Issun/releases) page, or the one that ends in `-aarch64` for a PC with an ARM processor.
+2. Open it in GNOME Software or Discover, or run `flatpak install --user` with the file's name in a terminal. If your PC doesn't have KDE's Flatpak runtime 6.11 yet, Flatpak downloads it from Flathub too.
+3. Open Issun from your apps. It opens setup.
+
+Issun gets its updates from its own Flatpak repository, as your other Flatpak apps get theirs. It keeps running after you close its window. To stop it on GNOME, press Ctrl+Q in its window, or click its close button under Background Apps in the system menu. On KDE Plasma, choose **Quit** from the main menu in its window's toolbar, or press Ctrl+Q. To remove it, remove it in GNOME Software or Discover, or run `flatpak uninstall io.github.kaydenpmd.Issun`.
+
 ## Connect a source
 
-Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and its settings on the Mac show them too.
+Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and on Linux and its settings on the Mac show them too.

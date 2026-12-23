@@ -22,8 +22,8 @@ namespace Issun.Core.Demo;
 /// Kestrel's and the presence worker's, so the window's marshaling onto the
 /// dispatcher is exercised by the demo too.
 ///
-/// The Windows app runs it with --demo, and the Mac app's receiver with
-/// --demo, which is how both apps' screenshots are taken.
+/// The Windows app runs it with --demo, and the Mac's and Linux's receivers
+/// with --demo, which is how every app's screenshots are taken.
 /// </summary>
 public sealed class DemoHost : IIssunHost
 {
@@ -31,7 +31,11 @@ public sealed class DemoHost : IIssunHost
 #if WINDOWS
     private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
 #else
-    private const string DemoDnsName = "issun-mac.example-tailnet.ts.net";
+    // The Mac's and Linux's receivers are both made from Issun.Core's net10.0 build,
+    // which has no symbol for either system, so the name is picked when it runs.
+    private static readonly string DemoDnsName = OperatingSystem.IsLinux()
+        ? "issun-linux.example-tailnet.ts.net"
+        : "issun-mac.example-tailnet.ts.net";
 #endif
     private const string DemoUser = "demo-user";
     // What the demo's phone reports. The window shows the version alone, and the log has the commit beside it.
@@ -90,9 +94,11 @@ public sealed class DemoHost : IIssunHost
         _createdAt = _clock.Now;
         _startPhase = ((startPhase % Script.Length) + Script.Length) % Script.Length;
         _settings = new Settings { Key = NewKey() };
+        // What Issun says when Funnel has never been set up, from the same code as
+        // the real probe. On Linux the command has sudo, which a picture of the
+        // Linux demo in CI run 51276805992 showed without.
         _tailscale = new TailscaleStatus(true, true, DemoDnsName, FunnelOn: false, FunnelTargetsPort: false,
-            "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, " +
-            "or run: tailscale funnel --bg --https=443 localhost:8787", Unattended: OnWindows ? false : null);
+            TailscaleCli.Assess(new TailscaleCli.FunnelConfig(), DemoDnsName, 8787).Detail, Unattended: OnWindows ? false : null);
         _tailscale = tailscaleState switch
         {
             0 => new TailscaleStatus(false, false, null, false, false, TailscaleCli.NotInstalledDetail),

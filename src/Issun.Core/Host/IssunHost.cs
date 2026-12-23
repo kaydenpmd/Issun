@@ -102,9 +102,13 @@ public sealed class IssunHost : IIssunHost
         _worker = new PresenceWorker(() => new DiscordIpcClient(), _state, _builder, _art, _uptime, _clock);
         _server = new RelayServer(_config, _checkins, _state, _diag, _art, _clock);
 
-        _tailscale = new TailscaleCli();
 #if WINDOWS
+        _tailscale = new TailscaleCli();
         _autostart = new Autostart();
+#else
+        // The Linux app is a Flatpak, which has no tailscale command, so it
+        // reads tailscaled's socket instead.
+        _tailscale = OperatingSystem.IsLinux() ? new TailscaleLocalApi() : new TailscaleCli();
 #endif
 
         _worker.Changed += RaiseChanged;
@@ -296,6 +300,7 @@ public sealed class IssunHost : IIssunHost
         await _server.DisposeAsync();
         // Owns an HttpClient; disposing cancels lookups still in flight.
         _art.Dispose();
+        (_tailscale as IDisposable)?.Dispose();
         _cts.Dispose();
         _cts = null;
         Log.Write("[init] issun stopped");

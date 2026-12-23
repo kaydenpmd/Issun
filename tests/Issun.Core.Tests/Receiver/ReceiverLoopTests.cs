@@ -188,7 +188,8 @@ public class ReceiverLoopTests
 
         var reply = await app.ReplyAsync(2);
         Assert.False(reply.GetProperty("ok").GetBoolean());
-        Assert.Equal("Couldn't save the settings.", reply.GetProperty("error").GetString());
+        // On Linux the receiver curls the apostrophe, as GNOME's and KDE's rules ask.
+        Assert.Equal(ReceiverEvents.Prose("Couldn't save the settings."), reply.GetProperty("error").GetString());
         Assert.False(host.Settings.PublicRead);
     }
 
@@ -376,14 +377,24 @@ public class ReceiverLoopTests
             }
         }
 
+        private readonly Dictionary<long, JsonElement> _replies = new();
+
+        /// <summary>
+        /// The reply to command ID. The receiver runs each command beside the others,
+        /// so replies can come in any order, and one passed over is kept for a
+        /// later call. Passed over and dropped, the reply to 7 that came before
+        /// the reply to 6 left Refresh_and_uptime_answer_when_done waiting for
+        /// it on Windows in CI run 51256621552.
+        /// </summary>
         public async Task<JsonElement> ReplyAsync(long id)
         {
-            while (true)
+            JsonElement reply;
+            while (!_replies.Remove(id, out reply))
             {
-                var reply = await NextAsync("reply");
-                if (reply.GetProperty("id").GetInt64() == id)
-                    return reply;
+                var next = await NextAsync("reply");
+                _replies[next.GetProperty("id").GetInt64()] = next;
             }
+            return reply;
         }
 
         public async ValueTask DisposeAsync()

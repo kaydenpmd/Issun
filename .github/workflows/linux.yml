@@ -1,0 +1,339 @@
+name: Build Issun for Linux
+
+# Issun for Linux, one Flatpak with a GNOME window and a KDE window around the
+# receiver the Mac app runs (Dec 18, 2026). A push to the linux branch builds
+# and tests it while it's being made. build.yml runs it for every release.
+
+on:
+  push:
+    branches: [linux]
+    paths-ignore:
+      - '**.md'
+      - site.config.json
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  receiver:
+    # Issun.Core's tests on Linux, then the receiver with Native AOT for each
+    # kind of Linux PC. The tests never bind port 8787, never touch Discord's
+    # sockets and never talk to a real tailscaled: there's none on the runner,
+    # and the tests bring their own fakes in temporary folders.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            rid: linux-x64
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            rid: linux-arm64
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.ver.outputs.sha }}
+      date: ${{ steps.ver.outputs.date }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The SDK global.json names, as in build.yml's jobs.
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # As in build.yml's jobs: the IDs of Issun's Discord applications, which
+      # stay out of the repository.
+      - name: Put the Discord applications' IDs in place
+        env:
+          DISCORD_APPLICATIONS: ${{ secrets.DISCORD_APPLICATIONS }}
+        run: bash .github/discord-applications.sh
+
+      # Native AOT links with clang, and .NET's own page for it asks for zlib too.
+      - name: Install what Native AOT needs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang zlib1g-dev
+
+      - name: Work out the version
+        id: ver
+        run: |
+          set -euo pipefail
+          source .github/version.sh src/Issun.Receiver/Issun.Receiver.csproj
+          # The commit's date as AppStream writes a release's, for the Flatpak.
+          echo "date=$(git log -1 --format=%cd --date=format:%Y-%m-%d HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Building Issun ${VERSION} (${SHA}) for ${{ matrix.arch }}"
+
+      # The tests run up to 4 times, as the Mac job's do in build.yml, at the
+      # owner's request of Dec 17, 2026: "ideally keep trying until it works".
+      # A failed try leaves a warning on the run, so a test that fails now and
+      # then still shows. In run 51254203070, PresenceWorker's test of a refusal
+      # on one connection failed on ARM, from a race in the test that it no
+      # longer has.
+      - name: Test
+        run: bash .github/core-tests.sh "Linux ${{ matrix.arch }}"
+
+      - name: Publish the receiver
+        run: |
+          set -euo pipefail
+          dotnet publish src/Issun.Receiver/Issun.Receiver.csproj -c Release -r ${{ matrix.rid }} \
+            -p:VersionPrefix=${{ steps.ver.outputs.prefix }} \
+            -p:IssunCommit=${{ steps.ver.outputs.sha }} \
+            -o receiver
+          ls -l receiver
+          file receiver/issun-receiver
+          # The libraries it needs, which the Flatpak's runtime has to have.
+          ldd receiver/issun-receiver
+
+      # As the Mac job tries it: the demo binds no port and writes only to its
+      # own temp folder, and its input stays open for three seconds. Then a
+      # second demo gets SIGTERM once it says hello, and its log has to have
+      # the line Program.cs's handler writes, as build.yml checks for the Mac.
+      # Outside a sandbox, the probe finds neither Discord nor tailscaled.
+      - name: Try the receiver
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          { echo '{"op":"uptimeSummary","id":1}'; sleep 3; } | receiver/issun-receiver --demo > try.txt
+          cut -c1-300 try.txt
+          grep -q '"event":"hello"' try.txt
+          grep -q '"event":"reply","id":1,"ok":true' try.txt
+          LOG=$(sed -n 's/.*"logFile":"\([^"]*\)".*/\1/p' try.txt)
+          mkfifo hold
+          receiver/issun-receiver --demo < hold > term.txt &
+          RECEIVER=$!
+          exec 3> hold
+          for _ in $(seq 50); do grep -q '"event":"hello"' term.txt && break; sleep 0.1; done
+          kill -TERM "$RECEIVER"
+          wait "$RECEIVER" || echo "The second demo ended with status $?."
+          receiver/issun-receiver --probe-sandbox | tee probe.txt
+          grep -q '"discord":\[\],"tailscale":false' probe.txt
+          cat "$LOG" || true
+          grep -q '\[receiver\] stopped by SIGTERM' "$LOG"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: receiver-${{ matrix.arch }}
+          path: receiver/issun-receiver
+          if-no-files-found: error
+
+  flatpak:
+    # The Flatpak, built in Flathub's builder container for KDE's runtime 6.11 on each
+    # kind of runner, with the receiver the job above built. The KDE window's tests
+    # run while it builds (run-tests in the manifest). Then it's installed in the
+    # same container, to check what the receiver sees from Flatpak's sandbox.
+    needs: receiver
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      # flatpak-builder and flatpak run make sandboxes, which a container allows only privileged.
+      options: --privileged
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: receiver-${{ matrix.arch }}
+          path: src/Issun.Linux/flatpak/receiver
+
+      - name: Write the version for the Flatpak
+        run: |
+          set -euo pipefail
+          printf 'VERSION=%s\nDATE=%s\n' '${{ needs.receiver.outputs.version }}' '${{ needs.receiver.outputs.date }}' \
+            > src/Issun.Linux/flatpak/version.env
+          cat src/Issun.Linux/flatpak/version.env
+
+      # Each build is signed with the key of Issun's own Flatpak repository, which only CI
+      # has, in the FLATPAK_SIGNING_KEY secret (made Dec 22, 2026). Its public half is
+      # issun-repo.gpg, which the bundle carries, so Flatpak checks the signature when it
+      # installs the bundle and when it updates Issun from the repository.
+      - name: Import the repository's signing key
+        id: key
+        env:
+          FLATPAK_SIGNING_KEY: ${{ secrets.FLATPAK_SIGNING_KEY }}
+        run: bash .github/flatpak-key.sh
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: src/Issun.Linux/flatpak/io.github.kaydenpmd.Issun.yml
+          branch: stable
+          arch: ${{ matrix.arch }}
+          gpg-sign: ${{ steps.key.outputs.fingerprint }}
+          # The bundle below names Issun's repository, which the action's doesn't.
+          build-bundle: false
+          upload-artifact: false
+
+      # Installing the bundle adds Issun's repository, from which Flatpak updates Issun,
+      # and Flathub, which has KDE's runtime.
+      - name: Make the bundle
+        run: |
+          set -euo pipefail
+          flatpak build-bundle repo issun.flatpak io.github.kaydenpmd.Issun stable \
+            --arch=${{ matrix.arch }} \
+            --repo-url=https://kaydenpmd.github.io/Issun/repo/ \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            --gpg-keys=src/Issun.Linux/flatpak/issun-repo.gpg
+          ls -l issun.flatpak
+
+      # Flatpak's portal starts the receiver's sandboxes, and the container has no
+      # systemd, so the test runs in a D-Bus session of its own. The install checks the
+      # bundle's signature.
+      - name: Check what the receiver sees from the sandbox
+        run: |
+          set -euo pipefail
+          flatpak install --user -y --noninteractive issun.flatpak
+          flatpak remotes --user --show-details
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- python3 -I src/Issun.Linux/tests/sandbox_test.py
+
+      # In the Flatpak, with its Python, PyGObject and libqrencode. The receiver's
+      # tests use a fake receiver, which binds nothing and reaches nothing. The
+      # typelib folders go in the log first, because the window needs the runtime's.
+      - name: Test the GNOME window
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          flatpak run --command=sh io.github.kaydenpmd.Issun -c \
+            'echo "GI_TYPELIB_PATH=$GI_TYPELIB_PATH"; for d in /app/lib/girepository-1.0 /usr/lib/*/girepository-1.0; do echo "$d:"; ls "$d" | tr "\n" " "; echo; done'
+          dbus-run-session -- flatpak run --command=python3 --filesystem="$PWD/src/Issun.Linux/gnome:ro" \
+            io.github.kaydenpmd.Issun -I "$PWD/src/Issun.Linux/gnome/tests/run.py"
+
+      # The bundle, for the desktop tests below and for releases.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: issun.flatpak
+          if-no-files-found: error
+
+  repository:
+    # Issun's own Flatpak repository, https://kaydenpmd.github.io/Issun/repo/, which every
+    # bundle names, so Flatpak updates Issun from it (the owner's choice of Dec 18, 2026).
+    # It's made from the two bundles, which keep their commits and signatures, and its
+    # summary is signed with the same key. An older Issun updates from any newer commit, so
+    # it keeps no history. Installing Issun from it here checks it, and build.yml's release
+    # puts it on GitHub Pages.
+    needs: flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: flatpak-*
+          path: linux
+
+      - name: Import the repository's signing key
+        id: key
+        env:
+          FLATPAK_SIGNING_KEY: ${{ secrets.FLATPAK_SIGNING_KEY }}
+        run: bash .github/flatpak-key.sh
+
+      - name: Make the repository
+        run: |
+          set -euo pipefail
+          FINGERPRINT=${{ steps.key.outputs.fingerprint }}
+          ostree --repo=repo init --mode=archive
+          for ARCH in x86_64 aarch64; do
+            flatpak build-import-bundle --no-update-summary --gpg-sign="$FINGERPRINT" repo "linux/flatpak-$ARCH/issun.flatpak"
+          done
+          flatpak build-update-repo --gpg-sign="$FINGERPRINT" --title=Issun --default-branch=stable repo
+          ostree --repo=repo refs
+          du -sh repo
+
+      # As someone who added the repository would, with its public key.
+      - name: Install Issun from the repository
+        run: |
+          set -euo pipefail
+          flatpak remote-add --user --gpg-import=src/Issun.Linux/flatpak/issun-repo.gpg issun-test "file://$PWD/repo"
+          flatpak remote-ls --user --show-details issun-test
+          flatpak install --user -y --noninteractive issun-test io.github.kaydenpmd.Issun
+          flatpak info --user io.github.kaydenpmd.Issun
+
+      # The repository at repo/ on GitHub Pages, as this run's Pages artifact, which
+      # build.yml's flatpak-repository job deploys after a release. A run with no
+      # release deploys nothing, and the artifact goes after a day.
+      - name: Put the repository in the Pages folder
+        run: mkdir site && mv repo site/repo && du -sh site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  desktops:
+    # The Flatpak on GNOME Shell and on KWin, each started without a display in an Arch
+    # Linux container, as the lab on the branch linux-lab started them. The test installs
+    # Issun as a person does, drives the window through the accessibility bus in dark and
+    # in light, and takes the site's pictures with the desktop's own screenshot tool
+    # (src/Issun.Linux/tests/desktop). The receiver listens on a free port, and the only
+    # Discord is the test's fake.
+    name: Test on ${{ matrix.desktop }}
+    needs: flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [gnome, kde]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-x86_64
+
+      # The demo's songs with their covers from Apple's catalog, as the Windows sandbox
+      # fetches them. Without them, the demo shows no cover.
+      - name: Fetch the demo's songs
+        run: python3 -I tools/demo_songs.py demo-songs
+
+      # Flatpak's bubblewrap makes a sandbox as the test's user, which Ubuntu 24.04
+      # allows only with AppArmor's leave. KWin renders without a GPU through
+      # /dev/udmabuf, which a privileged container gets with the runner's devices.
+      # The container isn't removed, because GitHub discards the runner after the
+      # job. In run 51254762744, KDE's step ended 16.8 s after the test's last line
+      # and GNOME's 3.5 s after it, and removing KDE's larger container may be the
+      # difference.
+      - name: Test the window
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo modprobe udmabuf || echo "this runner's kernel has no udmabuf"
+          docker run --privileged -v "$PWD:/w" -w /w archlinux:latest \
+            bash src/Issun.Linux/tests/desktop/container.sh '${{ matrix.desktop }}'
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-${{ matrix.desktop }}
+          path: out/${{ matrix.desktop }}
+          if-no-files-found: warn

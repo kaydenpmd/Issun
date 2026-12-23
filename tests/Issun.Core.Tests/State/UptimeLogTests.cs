@@ -184,6 +184,25 @@ public class UptimeLogTests : IDisposable
     }
 
     [Fact]
+    public void A_journal_that_ends_in_stop_was_a_stop_on_the_phone()
+    {
+        // Dec 20, 2026: Ammy stopped at 23:06:51, 20 minutes after the last
+        // push Issun got from it, and Issun logged a death.
+        var at = Local("2026-12-21T05:06:43Z", "HH:mm:ss");
+        var prev = Int("75916");
+        PyDict After(string journal) =>
+            Dict("{\"app_uptime_s\": 1, \"push_fails\": 0, \"prev_alive\": \"2026-12-21T05:06:43Z engine=yes\", \"prev_tail\": " + journal + "}");
+
+        Assert.Equal($", app restarted 75916s -> 1s — stopped on the phone, last ran {at} engine=yes",
+            UptimeLog.GapVerdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z interrupted\", \"2026-12-21T05:06:51Z stop\"]")));
+        // Stopped, started again, and then it died.
+        Assert.Equal($", app restarted 75916s -> 1s — it died, last ran {at} engine=yes",
+            UptimeLog.GapVerdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z stop\", \"2026-12-21T04:47:12Z start\"]")));
+        Assert.Equal($", app restarted 75916s -> 1s — it died, last ran {at} engine=yes",
+            UptimeLog.GapVerdict(2458, false, prev, After("[]")));
+    }
+
+    [Fact]
     public void A_gap_after_the_goodbye_was_a_stop_on_the_phone()
     {
         var prev = Int("1000");

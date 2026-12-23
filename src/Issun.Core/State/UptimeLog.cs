@@ -218,13 +218,14 @@ public sealed class UptimeLog : IUptimeLog
     /// Five verdicts are Issun's, not relay.py's: a process too old to have
     /// started during the gap stayed up, however little its uptime gained; one
     /// that stayed up without a failed push was suspended, not cut off; a gap
-    /// that began with the goodbye (<paramref name="afterStop"/>) was a Stop on
-    /// the phone; a restart that brought a different build
-    /// (<paramref name="update"/>) was an update; and a restart whose device
-    /// uptime went back (<paramref name="previousDeviceUptime"/>) came after
-    /// the phone restarted. A death, an update or a phone restart names when
-    /// the old process last ran, when its successor sends that (Ammy build
-    /// 167 on).
+    /// that began with the goodbye (<paramref name="afterStop"/>), or whose old
+    /// process left a journal that ends in "stop", was a Stop on the phone; a
+    /// restart that brought a different build (<paramref name="update"/>) was an
+    /// update; and a restart whose device uptime went back
+    /// (<paramref name="previousDeviceUptime"/>) came after the phone
+    /// restarted. A death, an update, a phone restart or a stop that only the
+    /// journal has names when the old process last ran, when its successor
+    /// sends that (Ammy build 167 on).
     /// </summary>
     internal static string GapVerdict(double gap, bool relayWasDown, PyValue previousUptime, PyDict? current,
         bool afterStop = false, (string From, string To)? update = null, PyValue? previousDeviceUptime = null)
@@ -281,8 +282,11 @@ public sealed class UptimeLog : IUptimeLog
         // devup read 6214s where it had read 232063s.
         if (restarted && PhoneRestarted(gap, previousDeviceUptime, current) is { } boot)
             return $", app restarted {previousUptime}s -> {now}s — the phone restarted, devup {boot.From}s -> {boot.To}s{LastRan(current)}{tried}";
+        // Not relay.py's: a stop whose goodbye never came is only in the
+        // journal the next process sends. Issun called these deaths until
+        // Dec 23, 2026; issun.log had one, the stop at 23:06:51 on Dec 20.
         if (restarted)
-            return $", app restarted {previousUptime}s -> {now}s — it died{LastRan(current)}{tried}";
+            return $", app restarted {previousUptime}s -> {now}s — {(JournalEndsInStop(current) ? "stopped on the phone" : "it died")}{LastRan(current)}{tried}";
         // When the receiver was the thing that was down, that already explains
         // the silence; repeating "the path failed" would be editorialising over
         // a cause the same line has just stated.
@@ -323,6 +327,15 @@ public sealed class UptimeLog : IUptimeLog
             return null;
         return (was, up);
     }
+
+    /// <summary>
+    /// Whether the old process's journal (<c>prev_tail</c>, Ammy build 167 on)
+    /// ends in "stop", which Ammy writes as it stops its keepalive. A process
+    /// without one is suspended by iOS and may be ended, as after a goodbye.
+    /// </summary>
+    private static bool JournalEndsInStop(PyDict current) =>
+        current.Get("prev_tail").ListValue is { Count: > 0 } journal
+        && PhoneDiagnostics.SplitStamp(journal[^1].ToString()) is { After: "stop" };
 
     /// <summary>
     /// ", last ran 18:52:10 engine=no": the last tick of the dead process's

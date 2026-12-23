@@ -44,6 +44,10 @@ finish-args:
   - --filesystem=/run/tailscale:ro
   # The KDE window's tray icon, which people turn on in its settings.
   - --talk-name=org.kde.StatusNotifierWatcher
+  # The GNOME window's typelibs. The GLib built below looks for them only in /app,
+  # and the runtime has the ones GTK's need, such as Graphene's, cairo's and
+  # HarfBuzz's, in its own folder for each kind of PC (CI run 51218822694).
+  - --env=GI_TYPELIB_PATH=/app/lib/girepository-1.0:/usr/lib/x86_64-linux-gnu/girepository-1.0:/usr/lib/aarch64-linux-gnu/girepository-1.0
 cleanup:
   - /include
   - /lib/pkgconfig

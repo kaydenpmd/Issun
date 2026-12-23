@@ -51,6 +51,7 @@ public sealed partial class TailscaleCli : ITailscale
         "Tailscale is installed but its service isn't running. Start Tailscale from the Start menu, then check again.";
     private const string WhereTailscaleIs = "from the system tray";
     private const string DisconnectedDetail = "Tailscale is disconnected. Open it from the system tray and click Connect.";
+    private const string Sudo = "";
 #else
     private static readonly bool Linux = OperatingSystem.IsLinux();
     private static string Computer => Linux ? "computer" : "Mac";
@@ -65,6 +66,8 @@ public sealed partial class TailscaleCli : ITailscale
     private static string DisconnectedDetail => Linux
         ? "Tailscale is disconnected. Run sudo tailscale up in a terminal, then check again."
         : "Tailscale is disconnected. Open it from the menu bar and connect it, then check again.";
+    // On Linux, only root and Tailscale's operator may change Funnel.
+    private static string Sudo => Linux ? "sudo " : "";
 #endif
 
     private readonly IProcessRunner _runner;
@@ -371,7 +374,6 @@ public sealed partial class TailscaleCli : ITailscale
     /// </param>
     internal static (bool Targets, string? Detail) Assess(FunnelConfig config, string dnsName, int port, bool needsPermission = false)
     {
-        var command = FunnelCommand(port);
         var ours = config.Routes.Where(r => r.HostMatches(dnsName) && r.Port == 443).ToList();
         var toIssun = config.Routes.Where(r => TargetsIssun(r.Proxy, port)).ToList();
 
@@ -394,19 +396,10 @@ public sealed partial class TailscaleCli : ITailscale
         if (config.FunnelOn)
             return (false, $"Funnel is on for something else on this {Computer}, but not for Issun. Turning Funnel on from Issun adds it.");
 
-#if !WINDOWS
-        // On Linux, only root and Tailscale's operator may change Funnel, so the
-        // command has sudo, and it comes last, after the link's sentence.
-        if (Linux)
-            return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. "
-                           + (needsPermission ? "Tailscale first gives you a link to allow Funnel for your tailnet. " : "")
-                           + $"Turn it on from Issun, or run: sudo {command}");
-#endif
-        return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. Turn it on from Issun, "
-                       + $"or run: {command}"
-                       + (needsPermission
-                           ? " — Tailscale will first give you a link to allow Funnel for your tailnet."
-                           : ""));
+        // The command comes last, so people can copy it to the end of the line.
+        return (false, "Funnel is off, so nothing outside your tailnet can reach Issun. "
+                       + (needsPermission ? "When you turn it on, Tailscale gives you a link to allow Funnel for your tailnet. " : "")
+                       + $"Turn it on from Issun, or run: {Sudo}{FunnelCommand(port)}");
     }
 
     /// <summary>

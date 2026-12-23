@@ -351,11 +351,9 @@ public class TailscaleCliTests
 
         var status = await Cli(runner).ProbeAsync(8787, CancellationToken.None);
 
-        if (OperatingSystem.IsLinux())
-            Assert.Equal("Funnel is off, so nothing outside your tailnet can reach Issun. Tailscale first gives you a link to allow Funnel "
-                         + "for your tailnet. Turn it on from Issun, or run: sudo tailscale funnel --bg --https=443 localhost:8787", status.Detail);
-        else
-            Assert.EndsWith("Tailscale will first give you a link to allow Funnel for your tailnet.", status.Detail);
+        Assert.Equal("Funnel is off, so nothing outside your tailnet can reach Issun. When you turn it on, Tailscale gives you a link "
+                     + "to allow Funnel for your tailnet. Turn it on from Issun, "
+                     + $"or run: {(OperatingSystem.IsLinux() ? "sudo " : "")}tailscale funnel --bg --https=443 localhost:8787", status.Detail);
     }
 
     [Fact]

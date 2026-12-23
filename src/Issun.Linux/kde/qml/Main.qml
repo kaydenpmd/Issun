@@ -106,7 +106,7 @@ Kirigami.ApplicationWindow {
         function onCurrentItemChanged() {
             const page = root.pageStack.currentItem;
             if (page)
-                issun.log(`[ui] page: ${page.title}`);
+                issun.log(`[ui] page: ${page.title || "Issun"}`);
         }
     }
 }

@@ -10,7 +10,11 @@ import org.kde.kirigamiaddons.formcard as FormCard
 FormCard.FormCardPage {
     id: page
 
-    title: "Issun"
+    // No title, so Issun's name shows once, in the title bar. The owner had the page
+    // title taken off Windows' main window on Dec 12, 2026, and Vakzination's main
+    // page has none on a desktop (design library, linux/gnome-and-kde/). The page
+    // still has a name for screen readers.
+    Accessible.name: "Issun"
 
     header: ProblemMessages {}
 

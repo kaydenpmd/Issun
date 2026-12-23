@@ -117,21 +117,23 @@ public static class FlatpakSandbox
     /// Why starting again in a new sandbox helps, or null when it doesn't: the
     /// new sandbox reaches what this one needs and can't reach.
     /// </summary>
-    public static string? WhatsNew(bool needDiscord, bool needTailscale, SandboxView fresh)
+    public static LogText? WhatsNew(bool needDiscord, bool needTailscale, SandboxView fresh)
     {
-        var reasons = new List<string>();
+        var reasons = new List<LogText>();
         if (needDiscord && fresh.Discord.Count > 0)
             reasons.Add($"Discord at {fresh.Discord[0]}");
         if (needTailscale && fresh.Tailscale)
-            reasons.Add("tailscaled");
-        return reasons.Count == 0 ? null : $"a new sandbox reaches {string.Join(" and ", reasons)}, which this one can't";
+            reasons.Add($"tailscaled");
+        if (reasons.Count == 0)
+            return null;
+        return $"a new sandbox reaches {LogText.Join(" and ", reasons)}, which this one can't";
     }
 
     /// <summary>
     /// Runs this program in a new sandbox with --probe-sandbox, through
     /// flatpak-spawn. --watch-bus ends it if this receiver ends first.
     /// </summary>
-    public static async Task<(SandboxView? View, string? Problem)> LookFromNewSandboxAsync(IProcessRunner runner, CancellationToken ct)
+    public static async Task<(SandboxView? View, LogText? Problem)> LookFromNewSandboxAsync(IProcessRunner runner, CancellationToken ct)
     {
         var self = Environment.ProcessPath ?? "/app/bin/issun-receiver";
         var result = await runner.RunAsync("flatpak-spawn", ["--watch-bus", self, ProbeArgument], ProbeTimeout, ct).ConfigureAwait(false);
@@ -156,7 +158,7 @@ public sealed class SandboxWatch
     private readonly Func<bool> _discordConnected;
     private readonly Func<bool> _tailscaleRunning;
     private readonly Func<bool, bool, CancellationToken, Task<SandboxView>> _lookHere;
-    private readonly Func<CancellationToken, Task<(SandboxView? View, string? Problem)>> _lookFresh;
+    private readonly Func<CancellationToken, Task<(SandboxView? View, LogText? Problem)>> _lookFresh;
     private readonly TimeSpan _interval;
     private readonly SemaphoreSlim _nudge = new(0, 1);
     private string? _lastProblem;
@@ -167,7 +169,7 @@ public sealed class SandboxWatch
         Func<bool> discordConnected,
         Func<bool> tailscaleRunning,
         Func<bool, bool, CancellationToken, Task<SandboxView>>? lookHere = null,
-        Func<CancellationToken, Task<(SandboxView? View, string? Problem)>>? lookFresh = null,
+        Func<CancellationToken, Task<(SandboxView? View, LogText? Problem)>>? lookFresh = null,
         TimeSpan? interval = null)
     {
         _discordConnected = discordConnected;
@@ -189,7 +191,7 @@ public sealed class SandboxWatch
         }
     }
 
-    public async Task<string?> RunAsync(CancellationToken ct)
+    public async Task<LogText?> RunAsync(CancellationToken ct)
     {
         try
         {
@@ -211,9 +213,9 @@ public sealed class SandboxWatch
                 if (fresh is null)
                 {
                     // Once per problem, not every 15 s.
-                    if (problem != _lastProblem)
+                    if (problem?.Full != _lastProblem)
                         Log.Write($"[sandbox] couldn't look from a new sandbox: {problem}");
-                    _lastProblem = problem;
+                    _lastProblem = problem?.Full;
                     continue;
                 }
                 _lastProblem = null;
@@ -227,7 +229,7 @@ public sealed class SandboxWatch
         }
         catch (Exception ex)
         {
-            Log.Write($"[sandbox] stopped looking from new sandboxes: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[sandbox] stopped looking from new sandboxes: {ex:type}");
             return null;
         }
     }

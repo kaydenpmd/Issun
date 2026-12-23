@@ -45,7 +45,7 @@ public static class DesktopShell
             }
             if (attempt == 5)
             {
-                Log.Write($"[ui] couldn't copy the {what}: {trouble}");
+                Log.Write($"[ui] couldn't copy the {what:public}: {trouble}");
                 return false;
             }
             await Task.Delay(60 * attempt);
@@ -72,7 +72,7 @@ public static class DesktopShell
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"[ui] couldn't create {path}: {ex.Message}");
+            Log.Write($"[ui] couldn't create {path}: {ex:message}");
             return;
         }
         Start(path, "the folder");
@@ -88,7 +88,7 @@ public static class DesktopShell
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't open {what} ({target}): {ex.Message}");
+            Log.Write($"[ui] couldn't open {what:public} ({target}): {ex:message}");
         }
     });
 

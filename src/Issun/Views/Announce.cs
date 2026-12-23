@@ -73,7 +73,7 @@ public static class Announce
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't tell screen readers about a change: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] couldn't tell screen readers about a change: {ex:type}");
         }
     }
 

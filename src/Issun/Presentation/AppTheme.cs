@@ -28,7 +28,7 @@ public static class AppTheme
             }
             catch (Exception ex)
             {
-                Log.Write($"[ui] couldn't read Windows' colour settings: {ex.Message}");
+                Log.Write($"[ui] couldn't read Windows' colour settings: {ex:message}");
             }
         }
     }
@@ -47,7 +47,7 @@ public static class AppTheme
             }
             catch (Exception ex)
             {
-                Log.Write($"[ui] couldn't read Windows' colour settings: {ex.Message}");
+                Log.Write($"[ui] couldn't read Windows' colour settings: {ex:message}");
                 return false;
             }
         }

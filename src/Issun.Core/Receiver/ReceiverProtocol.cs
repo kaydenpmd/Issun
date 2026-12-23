@@ -6,8 +6,10 @@ namespace Issun.Core.Receiver;
 /// <param name="Op">What to do: log, settings, newKey, refreshTailscale, enableFunnel, uptimeSummary or quit.</param>
 /// <param name="Id">Present when the app wants a reply.</param>
 /// <param name="Line">log: the line to add to issun.log, written by the app, such as "[ui] ...".</param>
+/// <param name="Shared">log: the same line without its private values. Without it, the whole line is private.</param>
 /// <param name="PublicRead">settings: the new public read, when it changes. The port isn't a field, because only the settings file changes it, since Dec 16, 2026.</param>
-public sealed record ReceiverCommand(string Op, long? Id, string? Line, bool? PublicRead)
+/// <param name="ShareLog">settings: whether to share the log with the developer, when the person changes it.</param>
+public sealed record ReceiverCommand(string Op, long? Id, string? Line, string? Shared, bool? PublicRead, bool? ShareLog)
 {
     /// <summary>Throws <see cref="JsonException"/> for a line that isn't a command.</summary>
     public static ReceiverCommand Parse(string line)
@@ -19,7 +21,7 @@ public sealed record ReceiverCommand(string Op, long? Id, string? Line, bool? Pu
         if (!root.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String)
             throw new JsonException("a command has an \"op\"");
 
-        return new ReceiverCommand(op.GetString()!, Long(root, "id"), Text(root, "line"), Flag(root, "publicRead"));
+        return new ReceiverCommand(op.GetString()!, Long(root, "id"), Text(root, "line"), Text(root, "shared"), Flag(root, "publicRead"), Flag(root, "shareLog"));
     }
 
     // A field of the wrong kind counts as missing, so a bad value never stops the receiver.
@@ -83,6 +85,10 @@ public static class ReceiverEvents
         w.WriteString("key", settings.Key);
         w.WriteNumber("port", settings.Port);
         w.WriteBoolean("publicRead", settings.PublicRead);
+        // null until the person has answered.
+        w.WritePropertyName("shareLog");
+        if (settings.SharesLog() is { } shares) w.WriteBooleanValue(shares);
+        else w.WriteNullValue();
     }
 
     /// <summary>

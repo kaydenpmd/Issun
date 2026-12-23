@@ -115,25 +115,54 @@ final class IssunUITests: LabTestCase {
 
     /// Checks the page of setup that's on show and saves a picture of it: its title
     /// and its description, its last row above the buttons, and its buttons in the
-    /// window, with Back on every page but the first.
-    private func checkSetupPage(_ window: XCUIElement, _ page: SetupPage, last: XCUIElement) {
+    /// window, with Back on every page but the first. The last page has no rows, and
+    /// its two answers where the other pages have Continue.
+    private func checkSetupPage(_ window: XCUIElement, _ page: SetupPage, last: XCUIElement? = nil) {
         XCTAssertNotNil(frame(ofText: page.title, in: window), "setup's \(page) page has no title")
-        XCTAssertNotNil(frame(ofText: page.explanation, in: window), "setup's \(page) page has no description")
-        XCTAssertTrue(appears(last), "setup's \(page) page has no last row")
+        let explanation = frame(ofText: page.explanation, in: window)
+        XCTAssertNotNil(explanation, "setup's \(page) page has no description")
+        if let last {
+            XCTAssertTrue(appears(last), "setup's \(page) page has no last row")
+        }
         settle(window)
         saveWindow(window, "setup-\(page)")
-        let button = page.next == nil ? "Done" : "Continue"
-        let moveOn = window.buttons[button].frame
-        let end = last.frame.maxY
-        log("setup \(page): last row ends at \(end), \(button) at \(NSStringFromRect(moveOn)), scroll bars \(window.scrollBars.count)")
-        XCTAssertTrue(window.frame.contains(moveOn), "\(button) is out of sight on setup's \(page) page")
-        XCTAssertLessThan(end, moveOn.minY, "setup's \(page) page doesn't fit over the buttons")
+        let end = last?.frame.maxY ?? explanation?.maxY ?? 0
+        for button in page.next == nil ? ["Share with Kayden", "Don’t Share"] : ["Continue"] {
+            let place = window.buttons[button].frame
+            log("setup \(page): the page ends at \(end), \(button) at \(NSStringFromRect(place)), scroll bars \(window.scrollBars.count)")
+            XCTAssertTrue(window.frame.contains(place), "\(button) is out of sight on setup's \(page) page")
+            XCTAssertLessThan(end, place.minY, "setup's \(page) page doesn't fit over the buttons")
+        }
         XCTAssertEqual(window.buttons["Back"].exists, page.previous != nil, "Back on setup's \(page) page")
     }
 
+    /// Clicks one of the two answers on setup's last page, which closes setup.
+    private func answer(_ button: String, in window: XCUIElement) {
+        window.buttons[button].click()
+        let end = Date().addingTimeInterval(5)
+        while window.exists && Date() < end {
+            usleep(100_000)
+        }
+        XCTAssertFalse(window.exists, "\(button) didn't close setup")
+    }
+
+    /// Whether Share App Analytics in the General pane is as setup's answer left it,
+    /// with a picture of the pane. It's the pane's last checkbox, and looked for there
+    /// because its name has the lines under it too.
+    private func checkSharing(_ settings: XCUIElement, _ shares: Bool) {
+        func follows() -> Bool { settings.checkBoxes.allElementsBoundByIndex.last.map(isOn) == shares }
+        let end = Date().addingTimeInterval(5)
+        while !follows() && Date() < end {
+            usleep(100_000)
+        }
+        XCTAssertTrue(follows(), "Share App Analytics isn't \(shares ? "on" : "off") after setup")
+        saveWindow(settings, shares ? "settings-general-sharing" : "settings-general-not-sharing")
+    }
+
     /// The first run's setup window, with Tailscale's Funnel off, as on a Mac
-    /// that has Tailscale but hasn't set up Funnel yet. Then Set Up Again…, which
-    /// opens setup on its first page and shows Open at login as it is.
+    /// that has Tailscale but hasn't set up Funnel yet, answered with a no at the end.
+    /// Then Set Up Again…, which opens setup on its first page and shows Open at login
+    /// as it is, answered with a yes. The General pane's switch follows both answers.
     func testSetup() {
         log("setup: demo phase \(Self.demoPhase)")
         let app = launch(setupShown: false, tailscale: 2)
@@ -161,13 +190,16 @@ final class IssunUITests: LabTestCase {
         XCTAssertNotNil(frame(ofText: SetupPage.relay.title, in: window), "Back didn't show the page before")
         XCTAssertEqual(window.textFields.firstMatch.value as? String, Self.longAddress, "Back lost the address typed on the page before")
         window.buttons["Continue"].click()
-        // Done closes setup, and Issun goes on running in the menu bar.
-        window.buttons["Done"].click()
-        let end = Date().addingTimeInterval(5)
-        while window.exists && Date() < end {
-            usleep(100_000)
-        }
-        XCTAssertFalse(window.exists, "Done didn't close setup")
+        XCTAssertTrue(appears(login), "Continue didn't show the page after")
+        window.buttons["Continue"].click()
+        checkSetupPage(window, .analytics)
+        // Neither answer is the default button, so Return isn't one of them.
+        window.typeKey(.return, modifierFlags: [])
+        usleep(500_000)
+        XCTAssertTrue(window.buttons["Don’t Share"].exists, "Return answered setup's last page")
+
+        // Setup closes, and Issun goes on running in the menu bar.
+        answer("Don’t Share", in: window)
         XCTAssertNotEqual(app.state, .notRunning, "Issun quit when setup closed")
 
         guard let opened = openMenu(app, "setup-done-menu"),
@@ -175,7 +207,8 @@ final class IssunUITests: LabTestCase {
               choosePane(settings, "General")
         else { return }
         let checkbox = settings.checkBoxes["Open at login"]
-        XCTAssertTrue(isOn(checkbox), "Done didn't turn open at login on")
+        XCTAssertTrue(isOn(checkbox), "Continue didn't turn open at login on")
+        checkSharing(settings, false)
 
         // Only the setup that opens by itself turns it on by itself.
         checkbox.click()
@@ -184,6 +217,10 @@ final class IssunUITests: LabTestCase {
         window.buttons["Continue"].click()
         window.buttons["Continue"].click()
         XCTAssertTrue(appears(login) && !isOn(login), "Set Up Again… turns open at login on by itself")
+        window.buttons["Continue"].click()
+        XCTAssertNotNil(frame(ofText: SetupPage.analytics.title, in: window), "Continue didn't show setup's last page again")
+        answer("Share with Kayden", in: window)
+        checkSharing(settings, true)
     }
 
     /// The menu's first line with nothing playing: before anything has pushed to

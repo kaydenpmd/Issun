@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let info = Bundle.main.infoDictionary
-        receiver.log("[ui] Issun for Mac \(info?["CFBundleShortVersionString"] as? String ?? "?") starting from \(Bundle.main.bundlePath), arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
+        receiver.log("[ui] Issun for Mac \(info?["CFBundleShortVersionString"] as? String ?? "?", privacy: .public) starting from \(Bundle.main.bundlePath), arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
         // macOS opens a second copy only from another folder, or when told to.
         // One receiver can listen on Issun's port, so the second copy goes.
         let me = ProcessInfo.processInfo.processIdentifier
@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             setupWindow = window
         }
         UserDefaults.standard.set(true, forKey: "setupShown")
-        receiver.log("[setup] window opened\(firstRun ? " for the first time" : "")")
+        receiver.log("[setup] window opened\(firstRun ? " for the first time" : "", privacy: .public)")
         // An app with no Dock icon comes forward first, or its window opens behind.
         NSApp.activate()
         setupWindow?.makeKeyAndOrderFront(nil)

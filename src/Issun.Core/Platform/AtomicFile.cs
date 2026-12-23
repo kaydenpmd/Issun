@@ -56,7 +56,7 @@ internal static class AtomicFile
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.Write($"[config] could not remove temporary file {temp}: {ex.Message}");
+                Log.Write($"[config] could not remove temporary file {temp}: {ex:message}");
             }
         }
     }

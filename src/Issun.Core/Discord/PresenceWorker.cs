@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 
 namespace Issun.Core.Discord;
 
@@ -143,9 +142,9 @@ public sealed class PresenceWorker : IPresenceWorker
                     // side went on accepting pushes as if nothing had happened.
                     // Held to one line per ten minutes while it repeats, because a
                     // tick-rate failure would otherwise write 3,600 an hour.
-                    var text = $"{ex.GetType().Name}: {ex.Message}";
-                    if (_workerErrors.ShouldLog(text, _clock.Now, out var held, out var since))
-                        Log.Write($"[rpc] worker error: {text}{HeldSuffix(held, since)}");
+                    LogText error = $"{ex:type}";
+                    if (_workerErrors.ShouldLog(error.Full, _clock.Now, out var held, out var since))
+                        Log.Write($"[rpc] worker error: {error}{HeldSuffix(held, since)}");
                 }
 
                 try
@@ -163,7 +162,7 @@ public sealed class PresenceWorker : IPresenceWorker
             // Closing the IPC connection is what clears presence, because Discord drops
             // an application's activity when its connection goes.
             if (_client is not null)
-                Log.Write("[rpc] disconnecting from Discord (shutting down)");
+                Log.Write($"[rpc] disconnecting from Discord (shutting down)");
             await DropClientAsync().ConfigureAwait(false);
             SetStatus(new DiscordStatus(DiscordLinkState.Disconnected, null, null));
             Volatile.Write(ref _running, 0);
@@ -192,7 +191,7 @@ public sealed class PresenceWorker : IPresenceWorker
         // out on its next push, which for a paused phone could be hours; until
         // then it believed it was connected. The client can tell sooner.
         if (_client is { IsConnected: false })
-            await LoseConnectionAsync("Discord closed the pipe").ConfigureAwait(false);
+            await LoseConnectionAsync($"Discord closed the pipe").ConfigureAwait(false);
 
         if (_client is null)
             await TryConnectAsync(ct).ConfigureAwait(false);
@@ -219,7 +218,7 @@ public sealed class PresenceWorker : IPresenceWorker
             // A fresh connection shows nothing, so whatever the phone says now
             // is news. This is relay.py's last_payload = None on connect.
             _lastIntended = null;
-            Log.Write("[rpc] connected to Discord");
+            Log.Write($"[rpc] connected to Discord");
             SetStatus(new DiscordStatus(DiscordLinkState.Connected, _user, null));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -234,9 +233,7 @@ public sealed class PresenceWorker : IPresenceWorker
             _nextAttemptAt = Deadline(_options.ReconnectDelay);
 
             if (_connectFailures.ShouldLog(ex.Message, _clock.Now, out var held, out var since))
-                Log.Write(string.Create(CultureInfo.InvariantCulture,
-                    $"[rpc] Discord not reachable ({ex.Message}); retrying in {_options.ReconnectDelay.TotalSeconds:0.###}s")
-                    + HeldSuffix(held, since));
+                Log.Write($"[rpc] Discord not reachable ({ex:message}); retrying in {_options.ReconnectDelay.TotalSeconds:0.###}s{HeldSuffix(held, since)}");
 
             SetStatus(new DiscordStatus(DiscordLinkState.Disconnected, null, DetailFor(ex)));
         }
@@ -253,7 +250,7 @@ public sealed class PresenceWorker : IPresenceWorker
         _ => NotRespondingDetail,
     };
 
-    private async Task LoseConnectionAsync(string reason)
+    private async Task LoseConnectionAsync(LogText reason)
     {
         Log.Write($"[rpc] lost connection ({reason})");
         await DropClientAsync().ConfigureAwait(false);
@@ -281,7 +278,7 @@ public sealed class PresenceWorker : IPresenceWorker
         }
         catch (Exception ex)
         {
-            Log.Write($"[rpc] closing the Discord connection failed ({ex.Message})");
+            Log.Write($"[rpc] closing the Discord connection failed ({ex:message})");
         }
     }
 
@@ -336,7 +333,7 @@ public sealed class PresenceWorker : IPresenceWorker
             _lastIntended = payload;
             _lastPush = _clock.Now;
             SetCurrent(accepted);
-            Log.Write(accepted is null ? "[rpc] cleared" : $"[rpc] {accepted.Details}");
+            Log.Write(accepted switch { null => $"[rpc] cleared", _ => $"[rpc] {accepted.Details}" });
             if (Status.Detail is not null)
                 SetStatus(new DiscordStatus(DiscordLinkState.Connected, _user, null));
         }
@@ -350,14 +347,14 @@ public sealed class PresenceWorker : IPresenceWorker
             //
             // Don't fold this into the clause below. Two except clauses in
             // relay.py collapsed into one was the whole of that bug.
-            Log.Write($"[rpc] Discord refused the payload, skipping it ({ex.Message})");
+            Log.Write($"[rpc] Discord refused the payload, skipping it ({ex:message})");
             _lastIntended = payload;
             _lastPush = _clock.Now;
             SetStatus(new DiscordStatus(DiscordLinkState.Connected, _user, $"Discord refused the last update: {ex.Message}"));
         }
         catch (Exception ex) when (ex is DiscordConnectionLostException or IOException)
         {
-            await LoseConnectionAsync(ex.Message).ConfigureAwait(false);
+            await LoseConnectionAsync($"{ex:message}").ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -390,7 +387,7 @@ public sealed class PresenceWorker : IPresenceWorker
         catch (DiscordRejectedException ex) when (payload is not null && Degraded(payload) != payload)
         {
             var degraded = Degraded(payload);
-            Log.Write($"[rpc] dropping {DroppedFields(payload)} ({ex.Message})");
+            Log.Write($"[rpc] dropping {DroppedFields(payload):public} ({ex:message})");
             // A second refusal propagates as DiscordRejectedException and is
             // skipped by the caller; a lost pipe propagates as that.
             await client.SetActivityAsync(degraded, ct).ConfigureAwait(false);
@@ -424,9 +421,11 @@ public sealed class PresenceWorker : IPresenceWorker
     // ─────────────────────────────── publishing ───────────────────────────────
 
     /// <summary>Appended when a <see cref="RepeatGate"/> held identical lines back, for example " (repeated 59x since 14:02:11)".</summary>
-    private static string HeldSuffix(int held, double since) => held <= 0
-        ? ""
-        : string.Create(CultureInfo.InvariantCulture, $" (repeated {held}x since {UnixTime.ToLocal(since):HH:mm:ss})");
+    private static LogText HeldSuffix(int held, double since) => held switch
+    {
+        <= 0 => $"",
+        _ => $" (repeated {held}x since {UnixTime.ToLocal(since):HH:mm:ss})",
+    };
 
     private void SetStatus(DiscordStatus status)
     {
@@ -469,7 +468,7 @@ public sealed class PresenceWorker : IPresenceWorker
             }
             catch (Exception ex)
             {
-                Log.Write($"[rpc] a status listener failed ({ex.GetType().Name}: {ex.Message})");
+                Log.Write($"[rpc] a status listener failed ({ex:type})");
             }
         }
     }

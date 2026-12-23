@@ -197,7 +197,7 @@ public static class Screenshot
     {
         if (Application.Current.Resources.TryGetValue("SolidBackgroundFillColorBaseBrush", out var found) && found is Brush brush)
             return brush;
-        Log.Write("[ui] screenshot: SolidBackgroundFillColorBaseBrush isn't in the app's resources; using WinUI's value for it");
+        Log.Write($"[ui] screenshot: SolidBackgroundFillColorBaseBrush isn't in the app's resources; using WinUI's value for it");
         Console.Error.WriteLine("screenshot: SolidBackgroundFillColorBaseBrush not found; using WinUI's value");
         var dark = theme == ThemeChoice.Dark || (theme == ThemeChoice.System && Presentation.AppTheme.IsDark);
         return new SolidColorBrush(dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
@@ -216,7 +216,7 @@ public static class Screenshot
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't read the session's state: {ex.Message}");
+            Log.Write($"[ui] couldn't read the session's state: {ex:message}");
             return false;
         }
     }

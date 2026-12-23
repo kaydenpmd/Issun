@@ -12,16 +12,16 @@ public class RefusalLogTests
         var refusals = new RefusalLog(clock);
 
         using var capture = Log.Capture();
-        refusals.Note("401 wrong", "[http] 401 wrong");
-        refusals.Note("401 wrong", "[http] 401 wrong");
-        refusals.Note("404", "[http] 404 elsewhere");   // another kind is not held back
+        refusals.Note("401 wrong", $"[http] 401 wrong");
+        refusals.Note("401 wrong", $"[http] 401 wrong");
+        refusals.Note("404", $"[http] 404 elsewhere");   // another kind is not held back
         clock.Advance(30);
-        refusals.Note("401 wrong", "[http] 401 wrong");
+        refusals.Note("401 wrong", $"[http] 401 wrong");
         clock.Advance(RefusalLog.WindowSeconds - 30);   // exactly a minute after the first line
-        refusals.Note("401 wrong", "[http] 401 wrong");
-        refusals.Note("401 wrong", "[http] 401 wrong");
+        refusals.Note("401 wrong", $"[http] 401 wrong");
+        refusals.Note("401 wrong", $"[http] 401 wrong");
         clock.Advance(RefusalLog.WindowSeconds);
-        refusals.Note("401 wrong", "[http] 401 wrong");
+        refusals.Note("401 wrong", $"[http] 401 wrong");
 
         Assert.Equal(
         [

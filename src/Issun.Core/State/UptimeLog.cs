@@ -68,9 +68,9 @@ public sealed class UptimeLog : IUptimeLog
     /// "[issun 2026.12.17-dev (a1b2c3d) / app 2026.12.17-dev (e4f5a6b)]".
     /// DemoHost's lines use it too.
     /// </summary>
-    internal static string Tags(string app) => $"[{IssunInfo.Wire} / app {app}]";
+    internal static LogText Tags(string app) => $"[{IssunInfo.Wire:public} / app {PhoneDiagnostics.VersionForLog(app)}]";
 
-    public void Line(string text)
+    public void Line(LogText text)
     {
         var stamp = UnixTime.ToLocal(_clock.Now).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
         // Versions go on the line rather than into separate files. Splitting the
@@ -97,7 +97,7 @@ public sealed class UptimeLog : IUptimeLog
         {
             // relay.py passed silently here. The line above still reached
             // issun.log; this says why the uptime history is missing it.
-            Log.Write($"[uptime] could not write {FilePath} ({ex.Message}); the line above is missing from it");
+            Log.Write($"[uptime] could not write {FilePath} ({ex:message}); the line above is missing from it");
         }
     }
 
@@ -129,7 +129,7 @@ public sealed class UptimeLog : IUptimeLog
             stopped = _stopped;
         }
 
-        var when = UnixTime.ToLocal(lastSeen).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        var when = UnixTime.ToLocal(lastSeen);
         // What the phone was last doing is the whole point of this line. Without
         // it a death is only a timestamp, which is how the September 2026
         // keepalive regression went four days without anyone being able to say why.
@@ -137,7 +137,7 @@ public sealed class UptimeLog : IUptimeLog
         // last state, a running session's, reads like a death. It still says
         // "stopped checking in", so the summary counts it as it always has.
         var how = stopped ? ", stopped on the phone" : "";
-        Line($"phone stopped checking in  last seen {when}{how}  last state: {_diag.Summary()}");
+        Line($"phone stopped checking in  last seen {when:HH:mm:ss}{how:public}  last state: {_diag.Summary()}");
     }
 
     /// <summary>
@@ -191,9 +191,11 @@ public sealed class UptimeLog : IUptimeLog
                 ? (was, build)
                 : null;
         var verdict = GapVerdict(gap, wasDown, previousUptime, current, afterStop, update, previousDeviceUptime);
-        Line(wasDown
-            ? $"gap {FormatGap(gap)}  relay was down for {FormatGap(gap - uptime)} of it{verdict}"
-            : $"gap {FormatGap(gap)}  phone silent, relay up throughout{verdict}");
+        Line(wasDown switch
+        {
+            true => $"gap {FormatGap(gap):public}  relay was down for {FormatGap(gap - uptime):public} of it{verdict}",
+            false => $"gap {FormatGap(gap):public}  phone silent, relay up throughout{verdict}",
+        });
     }
 
     /// <summary>
@@ -227,7 +229,7 @@ public sealed class UptimeLog : IUptimeLog
     /// journal has names when the old process last ran, when its successor
     /// sends that (Ammy build 167 on).
     /// </summary>
-    internal static string GapVerdict(double gap, bool relayWasDown, PyValue previousUptime, PyDict? current,
+    internal static LogText GapVerdict(double gap, bool relayWasDown, PyValue previousUptime, PyDict? current,
         bool afterStop = false, (string From, string To)? update = null, PyValue? previousDeviceUptime = null)
     {
         // An app build predating this, the first push, or, unlike relay.py,
@@ -235,19 +237,19 @@ public sealed class UptimeLog : IUptimeLog
         // had no diag of its own.
         var now = current?.Get("app_uptime_s") ?? PyValue.None;
         if (!previousUptime.IsInt || !now.IsInt)
-            return "";
+            return $"";
 
         var prev = previousUptime.IntValue;
         var up = now.IntValue;
 
-        var tried = "";
+        LogText tried = $"";
         var fails = current!.Get("push_fails");
         if (fails.IsInt && fails.IntValue > 0)
         {
-            tried = $", {fails} pushes failed";
+            tried = $", {fails.IntValue} pushes failed";
             var offline = current.Get("offline_s");
             if (offline.IsInt)
-                tried += $" over {FormatGap(offline.IntValue)}";
+                tried = $"{tried} over {FormatGap(offline.IntValue):public}";
         }
 
         // 10% of slack allows for integer truncation and ordinary clock drift. The
@@ -267,31 +269,31 @@ public sealed class UptimeLog : IUptimeLog
         // after. No keepalive runs once a session is stopped, so iOS suspends
         // the app and may end it, and neither is a fault.
         if (afterStop)
-            return $", app {(restarted ? "restarted" : "stayed up")} {previousUptime}s -> {now}s — stopped on the phone{tried}";
+            return $", app {(restarted ? "restarted" : "stayed up"):public} {prev}s -> {up}s — stopped on the phone{tried}";
         // Not relay.py's: installing a build ends the process it replaces, so a
         // different build ending the gap explains the restart. Issun called
         // these deaths until Nov 15, 2026; Nov 14 had two, the installs of Ammy
         // 181 and 184. A reinstall of the same build, such as a SideStore
         // refresh, can't be told from a death here and still reads as one.
         if (restarted && update is { } u)
-            return $", app restarted {previousUptime}s -> {now}s — updated, {u.From} -> {u.To}{LastRan(current)}{tried}";
+            return $", app restarted {prev}s -> {up}s — updated, {PhoneDiagnostics.VersionForLog(u.From)} -> {PhoneDiagnostics.VersionForLog(u.To)}{LastRan(current)}{tried}";
         // Not relay.py's: a phone that restarts ends every app on it, and Ammy
         // stays closed until it's opened. Issun called these deaths until
         // Nov 16, 2026, when 23 of the 75 in uptime.log turned out to be
         // restarts, among them the silence from 22:36 on Nov 15, after which
         // devup read 6214s where it had read 232063s.
         if (restarted && PhoneRestarted(gap, previousDeviceUptime, current) is { } boot)
-            return $", app restarted {previousUptime}s -> {now}s — the phone restarted, devup {boot.From}s -> {boot.To}s{LastRan(current)}{tried}";
+            return $", app restarted {prev}s -> {up}s — the phone restarted, devup {boot.From}s -> {boot.To}s{LastRan(current)}{tried}";
         // Not relay.py's: a stop whose goodbye never came is only in the
         // journal the next process sends. Issun called these deaths until
         // Dec 23, 2026; issun.log had one, the stop at 23:06:51 on Dec 20.
         if (restarted)
-            return $", app restarted {previousUptime}s -> {now}s — {(JournalEndsInStop(current) ? "stopped on the phone" : "it died")}{LastRan(current)}{tried}";
+            return $", app restarted {prev}s -> {up}s — {(JournalEndsInStop(current) ? "stopped on the phone" : "it died"):public}{LastRan(current)}{tried}";
         // When the receiver was the thing that was down, that already explains
         // the silence; repeating "the path failed" would be editorialising over
         // a cause the same line has just stated.
         if (relayWasDown)
-            return $", app stayed up {previousUptime}s -> {now}s{tried}";
+            return $", app stayed up {prev}s -> {up}s{tried}";
         // Not relay.py's: an app that ran through the gap without one failed
         // push wasn't trying to send, and a running app sends at least every
         // 30 s, so it wasn't running. iOS had suspended it. relay.py blamed the
@@ -299,8 +301,8 @@ public sealed class UptimeLog : IUptimeLog
         // A build too old to count failed pushes can't tell the two apart, and
         // keeps relay.py's words.
         if (fails.IsInt && fails.IntValue.IsZero)
-            return $", app stayed up {previousUptime}s -> {now}s — suspended, no pushes failed";
-        return $", app stayed up {previousUptime}s -> {now}s — the path failed, not the app{tried}";
+            return $", app stayed up {prev}s -> {up}s — suspended, no pushes failed";
+        return $", app stayed up {prev}s -> {up}s — the path failed, not the app{tried}";
     }
 
     /// <summary>
@@ -345,18 +347,17 @@ public sealed class UptimeLog : IUptimeLog
     /// running, and whether its silence was still playing then. Empty when
     /// the push has none.
     /// </summary>
-    private static string LastRan(PyDict current)
+    private static LogText LastRan(PyDict current)
     {
         var alive = current.Get("prev_alive");
         if (alive.Kind != PyKind.Str)
-            return "";
+            return $"";
         var text = PhoneDiagnostics.OneLine(PyText.Clip(alive.ToString(), 64));
         if (text.Length == 0)
-            return "";
+            return $"";
         if (PhoneDiagnostics.SplitStamp(text) is not { } s)
             return $", last ran {text}";
-        var at = s.Local.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        return s.After.Length == 0 ? $", last ran {at}" : $", last ran {at} {s.After}";
+        return $", last ran {s.Local:HH:mm:ss}{(s.After.Length == 0 ? "" : " "):public}{s.After}";
     }
 
     /// <summary>relay.py's <c>_format_gap()</c>: whole seconds as H:MM:SS, hours unbounded.</summary>
@@ -403,7 +404,7 @@ public sealed class UptimeLog : IUptimeLog
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
                                        or ArgumentException or System.Security.SecurityException)
         {
-            Log.Write($"[uptime] could not read {FilePath} ({ex.Message})");
+            Log.Write($"[uptime] could not read {FilePath} ({ex:message})");
             return $"Could not read the uptime log: {ex.Message}";
         }
 

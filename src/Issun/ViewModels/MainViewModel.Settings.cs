@@ -19,7 +19,7 @@ public sealed partial class MainViewModel
         {
             if (!Set(ref _publicRead, value))
                 return;
-            Log.Write($"[ui] settings: Public now playing {OnOff(value)}");
+            Log.Write($"[ui] settings: Public now playing {OnOff(value):public}");
             _ = ApplyPublicReadAsync(value);
         }
     }
@@ -39,7 +39,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't turn Public now playing {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] couldn't turn Public now playing {OnOff(value):public}: {ex:type}");
             PublicReadError = $"Couldn't save: {ex.Message}";
             Set(ref _publicRead, _host.Settings.PublicRead, nameof(PublicRead));
         }
@@ -64,7 +64,7 @@ public sealed partial class MainViewModel
     {
         if (!Set(ref _startWithWindows, on, nameof(StartWithWindows)))
             return;
-        Log.Write($"[ui] {from}: Start with Windows {OnOff(on)}");
+        Log.Write($"[ui] {from:public}: Start with Windows {OnOff(on):public}");
         StartWithWindowsError = null;
         _startWithWindowsAsked = on;
         _ = SettleStartWithWindowsAsync();
@@ -144,7 +144,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            Log.Write($"[{tag}] couldn't turn start with Windows {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[{tag:public}] couldn't turn start with Windows {OnOff(value):public}: {ex:type}");
             return (host.StartWithWindows, $"Couldn't change this: {ex.Message}");
         }
 
@@ -155,7 +155,7 @@ public sealed partial class MainViewModel
         var on = host.StartWithWindows;
         if (on == value)
             return (on, null);
-        Log.Write($"[{tag}] start with Windows is still {OnOff(on)} after turning it {OnOff(value)}");
+        Log.Write($"[{tag:public}] start with Windows is still {OnOff(on):public} after turning it {OnOff(value):public}");
         return (on, $"Windows still has this {OnOff(on)}. The log might say why.");
     }
 }

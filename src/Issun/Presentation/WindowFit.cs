@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using Issun.Core;
 using Issun.Platform;
@@ -94,7 +93,7 @@ public static class WindowFit
         {
             var theme = root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
             appWindow.TitleBar.PreferredTheme = theme;
-            Log.Write($"[ui] {name} window: title bar {theme}, the theme of its content");
+            Log.Write($"[ui] {name:public} window: title bar {theme}, the theme of its content");
         }
         MatchTitleBar();
         TypedEventHandler<FrameworkElement, object> follow = (_, _) => MatchTitleBar();
@@ -104,7 +103,7 @@ public static class WindowFit
         var fitted = new Fitted(name, minWidth, minHeight);
         Fittings[hwnd] = fitted;
         if (!Native.SetWindowSubclass(hwnd, Subclass, 1, 0))
-            Log.Write($"[ui] {name} window: couldn't watch its messages, so it has no smallest size and its icons won't follow the scale");
+            Log.Write($"[ui] {name:public} window: couldn't watch its messages, so it has no smallest size and its icons won't follow the scale");
         appWindow.Changed += (sender, e) =>
         {
             // A minimized window keeps the place and the state it had, because
@@ -129,7 +128,7 @@ public static class WindowFit
         catch (Exception ex) when (ex is COMException or ArgumentException)
         {
             // A place from window.json must never keep the window from opening.
-            Log.Write($"[ui] {name} window: couldn't go back to the place it was left at ({ex.Message})");
+            Log.Write($"[ui] {name:public} window: couldn't go back to the place it was left at ({ex:message})");
         }
         if (!back)
             Center(appWindow, hwnd, width, height, name);
@@ -137,12 +136,12 @@ public static class WindowFit
         var dpi = Native.GetDpiForWindow(hwnd);
         var frame = Frame(hwnd, dpi);
         var size = appWindow.Size;
-        Log.Write($"[ui] {name} window: {(size.Width - frame.Width) * 96.0 / dpi:0}x{(size.Height - frame.Height) * 96.0 / dpi:0} epx inside, at least {minWidth:0}x{minHeight:0} epx, and {size.Width}x{size.Height} px with Windows' {frame.Width}x{frame.Height} px frame at {dpi} dpi");
+        Log.Write($"[ui] {name:public} window: {(size.Width - frame.Width) * 96.0 / dpi:0}x{(size.Height - frame.Height) * 96.0 / dpi:0} epx inside, at least {minWidth:0}x{minHeight:0} epx, and {size.Width}x{size.Height} px with Windows' {frame.Width}x{frame.Height} px frame at {dpi} dpi");
         // The smallest size trusts the frame that the window's style gives. If
         // the window ever measures another, the log says so.
         var measured = (Width: size.Width - appWindow.ClientSize.Width, Height: size.Height - appWindow.ClientSize.Height);
         if (measured != frame)
-            Log.Write($"[ui] {name} window: its frame measures {measured.Width}x{measured.Height} px, and its style gives {frame.Width}x{frame.Height} px");
+            Log.Write($"[ui] {name:public} window: its frame measures {measured.Width}x{measured.Height} px, and its style gives {frame.Width}x{frame.Height} px");
     }
 
     /// <summary>
@@ -184,7 +183,7 @@ public static class WindowFit
             icons = (Native.LoadAppIcon(bigSize), Native.LoadAppIcon(smallSize));
             if (icons.Big == 0 || icons.Small == 0)
             {
-                Log.Write($"[ui] {name} window: the icon is missing from the build");
+                Log.Write($"[ui] {name:public} window: the icon is missing from the build");
                 return;
             }
             Icons[dpi] = icons;
@@ -193,7 +192,7 @@ public static class WindowFit
         Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_SMALL, icons.Small);
         Native.SetClassLongPtr(hwnd, Native.GCLP_HICON, icons.Big);
         Native.SetClassLongPtr(hwnd, Native.GCLP_HICONSM, icons.Small);
-        Log.Write($"[ui] {name} window: icons {bigSize} and {smallSize} px at {dpi} dpi");
+        Log.Write($"[ui] {name:public} window: icons {bigSize} and {smallSize} px at {dpi} dpi");
     }
 
     /// <summary>Windows' title bar and borders around a window's inside, in pixels at a scale.</summary>
@@ -226,7 +225,7 @@ public static class WindowFit
         if (fit.Width < w || fit.Height < h)
         {
             var scale = dpi / 96.0;
-            Log.Write($"[ui] {name} window shrunk from {width:0}x{height:0} to {(fit.Width - frame.Width) / scale:0}x{(fit.Height - frame.Height) / scale:0} to fit a {area.Width / scale:0}x{area.Height / scale:0} work area");
+            Log.Write($"[ui] {name:public} window shrunk from {width:0}x{height:0} to {(fit.Width - frame.Width) / scale:0}x{(fit.Height - frame.Height) / scale:0} to fit a {area.Width / scale:0}x{area.Height / scale:0} work area");
         }
         appWindow.MoveAndResize(new RectInt32(fit.X, fit.Y, fit.Width, fit.Height));
     }
@@ -244,7 +243,7 @@ public static class WindowFit
         var (w, h) = Outside(hwnd, place.Width, place.Height);
         if (DisplayArea.GetFromRect(new RectInt32(place.X, place.Y, w, h), DisplayAreaFallback.None) is not { } display)
         {
-            Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] {name} window: the place it was left at, {place.X},{place.Y}, isn't on a display now"));
+            Log.Write($"[ui] {name:public} window: the place it was left at, {place.X},{place.Y}, isn't on a display now");
             return false;
         }
         var area = display.WorkArea;
@@ -263,7 +262,7 @@ public static class WindowFit
         appWindow.MoveAndResize(new RectInt32(fit.X, fit.Y, fit.Width, fit.Height));
         if (place.Maximized && appWindow.Presenter is OverlappedPresenter presenter)
             presenter.Maximize();
-        Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] {name} window: back where it was left, at {fit.X},{fit.Y}{(place.Maximized ? ", maximized" : "")}"));
+        Log.Write($"[ui] {name:public} window: back where it was left, at {fit.X},{fit.Y}{(place.Maximized ? ", maximized" : ""):public}");
         return true;
     }
 

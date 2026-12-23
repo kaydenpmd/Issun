@@ -61,15 +61,15 @@ public static class StaleUnpacks
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    Log.Write($"[ui] couldn't delete {doomed}: {ex.Message}");
+                    Log.Write($"[ui] couldn't delete {doomed}: {ex:message}");
                 }
             }
             if (removed > 0)
-                Log.Write($"[ui] deleted {removed} folder{(removed == 1 ? "" : "s")} earlier builds unpacked into {parent.FullName} ({freed / (1024 * 1024)} MB)");
+                Log.Write($"[ui] deleted {removed} folder{(removed == 1 ? "" : "s"):public} earlier builds unpacked into {parent.FullName} ({freed / (1024 * 1024)} MB)");
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't clean up earlier builds' unpacked files: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] couldn't clean up earlier builds' unpacked files: {ex:type}");
         }
     }
 

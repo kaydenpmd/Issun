@@ -116,7 +116,7 @@ public sealed partial class PairingCards : UserControl
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't hand the QR code to the compositor: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] couldn't hand the QR code to the compositor: {ex:type}");
         }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class PairingCards : UserControl
             if (AnimationLength.Read(value) is { } length)
                 return length;
         }
-        Log.Write($"[ui] no {key} resource; using {fallbackMs} ms");
+        Log.Write($"[ui] no {key:public} resource; using {fallbackMs} ms");
         return TimeSpan.FromMilliseconds(fallbackMs);
     }
 }

@@ -21,7 +21,7 @@
          the text was taken out. The second page's title is theirs of Nov 18,
          2026. The line under the install's progress bar is Claude's, written
          by Microsoft's rules on Dec 11, 2026, after the owner left such text
-         to Claude. -->
+         to Claude, and so is the last page, of Dec 23, 2026. -->
     <UserControl.Resources>
         <Style x:Key="PageBody" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -36,6 +36,9 @@
             <Setter Property="MinWidth" Value="120" />
             <Setter Property="Margin" Value="8,0,0,0" />
         </Style>
+        <!-- WinUI's RadioButtons keeps 8 epx for its header even without one.
+             Here the page's title is the header. -->
+        <Thickness x:Key="RadioButtonsTopHeaderMargin">0</Thickness>
     </UserControl.Resources>
 
     <Grid>
@@ -68,7 +71,7 @@
             <Grid>
             <Grid Margin="24,20,24,24" MaxWidth="1000">
                 <!-- The pages slide in a Frame, with WinUI's own navigation
-                     transition (SetupView.xaml.cs says which). The three pages
+                     transition (SetupView.xaml.cs says which). The four pages
                      below are written here, where x:Bind reaches them, and the
                      code moves each into the Frame's page as it's shown. A
                      Discord page came first until Nov 16, 2026, when the owner
@@ -180,15 +183,9 @@
                          Settings, Calculator (Settings.xaml:95-107 at e6b8a4e)
                          and PowerToys' Command Palette (AppearancePage.xaml:398
                          at bc4e188). As two plain RadioButtons, the Down key
-                         moved the outline to No and left Yes picked. The
-                         control keeps 8 under a header, which isn't here, so
-                         its RadioButtonsTopHeaderMargin is 0 and Yes stays 12
-                         under the question. -->
+                         moved the outline to No and left Yes picked. -->
                     <RadioButtons SelectedIndex="{x:Bind ViewModel.LaunchIndex, Mode=TwoWay}" Margin="2,0,0,0"
                                   AutomationProperties.LabeledBy="{x:Bind StartTitle, Mode=OneTime}">
-                        <RadioButtons.Resources>
-                            <Thickness x:Key="RadioButtonsTopHeaderMargin">0</Thickness>
-                        </RadioButtons.Resources>
                         <RadioButton Content="Yes" AutomationProperties.AutomationId="LaunchYes" />
                         <RadioButton Content="No" AutomationProperties.AutomationId="LaunchNo" />
                     </RadioButtons>
@@ -196,6 +193,27 @@
                     <!-- Windows didn't take the choice: the main window's words
                          for the same thing, under what they're about. -->
                     <v:ErrorLine Text="{x:Bind ViewModel.StartError}" Margin="2,8,0,0" />
+                </StackPanel>
+
+                <!-- ───────────── 4. Share diagnostic data ───────────── -->
+                <!-- The last page, where the owner asked for it on Dec 23, 2026
+                     ("put it in setup as the last page or whatever the
+                     etiquette is for what page it goes on"). Its words are
+                     Nuzzle's for Windows, which are the iPhone app's App
+                     Analytics page with Windows' name for the data. Laid out as
+                     the page before it, with neither answer picked, as Windows'
+                     own setup shows a privacy choice (HISTORY.md, Dec 30, 2026).
+                     Finish saves the answer. -->
+                <StackPanel x:Name="ShareStep">
+                    <TextBlock x:Name="ShareTitle" Text="Share diagnostic data" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource PageBody}"
+                               Text="Help Kayden improve Issun by choosing to share app activity and errors with him. Names, songs, addresses, and file locations are never shared. You can change your decision later in Issun, under About." />
+                    <RadioButtons SelectedIndex="{x:Bind ViewModel.ShareIndex, Mode=TwoWay}" Margin="2,0,0,0"
+                                  AutomationProperties.LabeledBy="{x:Bind ShareTitle, Mode=OneTime}">
+                        <RadioButton Content="Share with Kayden" AutomationProperties.AutomationId="ShareYes" />
+                        <RadioButton Content="Don't share" AutomationProperties.AutomationId="ShareNo" />
+                    </RadioButtons>
+                    <v:ErrorLine x:Name="ShareReason" Text="{x:Bind ViewModel.ShareLogError}" Margin="2,8,0,0" />
                 </StackPanel>
 
                 <!-- ───────────── 2. Source ───────────── -->

@@ -255,7 +255,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
     private void SetProblem(ref string? field, string? value, string name, [CallerMemberName] string? property = null)
     {
         if (Set(ref field, value, property))
-            Log.Write(value is null ? $"[ui] {name} InfoBar closed" : $"[ui] {name} InfoBar: {value}");
+            Log.Write(value switch { null => $"[ui] {name:public} InfoBar closed", _ => $"[ui] {name:public} InfoBar: {value}" });
     }
 
     // ──────────────────────────────── Tray ────────────────────────────────

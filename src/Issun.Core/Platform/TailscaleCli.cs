@@ -169,7 +169,7 @@ public sealed partial class TailscaleCli : ITailscale
 
     public async Task<TailscaleStatus> ProbeAsync(int port, CancellationToken ct)
     {
-        var lines = new List<string>();
+        var lines = new List<LogText>();
         var status = await ProbeCore(port, lines, ct).ConfigureAwait(false);
 #if WINDOWS
         // Run unattended is Windows' alone. On the Mac, Tailscale's apps start
@@ -182,11 +182,18 @@ public sealed partial class TailscaleCli : ITailscale
         return status;
     }
 
-    /// <summary>A probe's last line: what's wrong, or that Funnel reaches Issun.</summary>
-    internal static void Conclude(TailscaleStatus status, int port, List<string> lines) =>
-        lines.Add(status.Detail is { } detail
-            ? $"[tailscale] {detail}"
-            : $"[tailscale] ready: Funnel publishes this {Computer}'s address to localhost:{Num(port)}");
+    /// <summary>
+    /// A probe's last line: what's wrong, or that Funnel reaches Issun. The
+    /// detail can hold an address or what Tailscale said, so the shared log has
+    /// the state it describes.
+    /// </summary>
+    internal static void Conclude(TailscaleStatus status, int port, List<LogText> lines) =>
+        lines.Add(status.Detail switch
+        {
+            { } detail => new LogText($"[tailscale] {detail}",
+                $"[tailscale] installed: {status.Installed}, running: {status.Running}, Funnel on: {status.FunnelOn}, Funnel reaches Issun: {status.FunnelReachesIssun}"),
+            null => $"[tailscale] ready: Funnel publishes this {Computer:public}'s address to localhost:{port}",
+        });
 
     /// <summary>
     /// Every line this class logs goes through here. The log gets pasted into
@@ -195,7 +202,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// often the question. What the person is shown on screen is never masked,
     /// only the log.
     /// </summary>
-    internal static void Say(string line) => Log.Write(Redact(line));
+    internal static void Say(LogText line) => Log.Write(new LogText(Redact(line.Full), line.Shared));
 
     /// <summary>
     /// The label directly before ".ts.net" is always the tailnet, whether it
@@ -218,26 +225,26 @@ public sealed partial class TailscaleCli : ITailscale
         private readonly Lock _gate = new();
         private HashSet<string> _last = new(StringComparer.Ordinal);
 
-        public void Write(List<string> lines)
+        public void Write(List<LogText> lines)
         {
             lock (_gate)
             {
                 foreach (var line in lines)
                 {
-                    if (!_last.Contains(line))
+                    if (!_last.Contains(line.Full))
                         Say(line);
                 }
-                _last = new HashSet<string>(lines, StringComparer.Ordinal);
+                _last = lines.Select(l => l.Full).ToHashSet(StringComparer.Ordinal);
             }
         }
     }
 
-    private async Task<TailscaleStatus> ProbeCore(int port, List<string> log, CancellationToken ct)
+    private async Task<TailscaleStatus> ProbeCore(int port, List<LogText> log, CancellationToken ct)
     {
         var exe = _locate();
         if (exe is null)
         {
-            log.Add($"[tailscale] {NotFoundLine}");
+            log.Add($"[tailscale] {NotFoundLine:public}");
             return new TailscaleStatus(false, false, null, false, false, NotInstalledDetail);
         }
 
@@ -251,7 +258,7 @@ public sealed partial class TailscaleCli : ITailscale
             if (!result.Succeeded)
             {
                 var said = FirstLine(result.StdErr, result.StdOut);
-                log.Add($"[tailscale] status --json exited {Num(result.ExitCode ?? -1)}: {said}");
+                log.Add($"[tailscale] status --json exited {result.ExitCode ?? -1}: {said}");
                 return new TailscaleStatus(true, false, null, false, false, ServiceProblem(said));
             }
             log.Add($"[tailscale] status --json printed something that isn't Tailscale's status: {Clip(OneLine(result.StdOut))}");
@@ -268,7 +275,7 @@ public sealed partial class TailscaleCli : ITailscale
         if (!funnel.Succeeded)
         {
             var said = FirstLine(funnel.StdErr, funnel.StdOut);
-            log.Add($"[tailscale] funnel status --json exited {Num(funnel.ExitCode ?? -1)}: {said}");
+            log.Add($"[tailscale] funnel status --json exited {funnel.ExitCode ?? -1}: {said}");
             return new TailscaleStatus(true, true, self.DnsName, false, false,
                 $"Issun couldn't read Tailscale Funnel's settings. Tailscale said: {said}");
         }
@@ -281,16 +288,16 @@ public sealed partial class TailscaleCli : ITailscale
     /// MagicDNS name. Shared with <see cref="TailscaleLocalApi"/>, which reads
     /// the same status from tailscaled's socket on Linux.
     /// </summary>
-    internal static TailscaleStatus? NotReady(SelfStatus self, List<string> log)
+    internal static TailscaleStatus? NotReady(SelfStatus self, List<LogText> log)
     {
         if (self.BackendState != "Running")
         {
-            log.Add($"[tailscale] backend state {self.BackendState}");
+            log.Add($"[tailscale] backend state {self.BackendState:public}");
             return new TailscaleStatus(true, false, self.DnsName, false, false, DescribeBackendState(self.BackendState));
         }
         if (self.DnsName is null || self.MagicDnsEnabled == false)
         {
-            log.Add("[tailscale] no MagicDNS name for this machine");
+            log.Add($"[tailscale] no MagicDNS name for this machine");
             return new TailscaleStatus(true, true, self.DnsName, false, false,
                 "MagicDNS is off for your tailnet, and Funnel needs it. Turn it on under DNS in the Tailscale admin console, then check again.");
         }
@@ -302,7 +309,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// as <c>tailscale funnel status --json</c> prints it and tailscaled's
     /// socket answers it. <paramref name="what"/> names where it came from, for the log.
     /// </summary>
-    internal static TailscaleStatus Judge(SelfStatus self, string serveConfig, string what, int port, List<string> log)
+    internal static TailscaleStatus Judge(SelfStatus self, string serveConfig, string what, int port, List<LogText> log)
     {
         FunnelConfig config;
         try
@@ -311,7 +318,7 @@ public sealed partial class TailscaleCli : ITailscale
         }
         catch (JsonException ex)
         {
-            log.Add($"[tailscale] couldn't parse {what}: {ex.Message}");
+            log.Add($"[tailscale] couldn't parse {what:public}: {ex:message}");
             return new TailscaleStatus(true, true, self.DnsName, false, false,
                 "Tailscale answered with Funnel settings Issun couldn't read. Updating Tailscale may fix it.");
         }
@@ -321,16 +328,16 @@ public sealed partial class TailscaleCli : ITailscale
     }
 
     /// <summary>A command that never produced an answer at all: couldn't start, or ran out of time.</summary>
-    private static string? Unanswered(ProcessResult result, string what, List<string> log)
+    private static string? Unanswered(ProcessResult result, string what, List<LogText> log)
     {
         if (!result.Started)
         {
-            log.Add($"[tailscale] could not run tailscale {what}: {result.StartError}");
+            log.Add($"[tailscale] could not run tailscale {what:public}: {result.StartError}");
             return $"Issun couldn't run Tailscale ({result.StartError}). Reinstalling Tailscale may fix it.";
         }
         if (result.TimedOut)
         {
-            log.Add($"[tailscale] {what} timed out after {Num(ProbeTimeout.TotalSeconds)} s");
+            log.Add($"[tailscale] {what:public} timed out after {ProbeTimeout.TotalSeconds} s");
             return "Tailscale didn't answer within 5 seconds. " + QuitAndStartAgain;
         }
         return null;
@@ -431,13 +438,13 @@ public sealed partial class TailscaleCli : ITailscale
     {
         if (port is < 1 or > 65535)
         {
-            Say($"[tailscale] not turning Funnel on: {Num(port)} isn't a port");
+            Say($"[tailscale] not turning Funnel on: {port} isn't a port");
             return (false, $"{Num(port)} isn't a usable port.");
         }
         var exe = _locate();
         if (exe is null)
         {
-            Say($"[tailscale] not turning Funnel on: {NotFoundLine}");
+            Say($"[tailscale] not turning Funnel on: {NotFoundLine:public}");
             return (false, NotInstalledDetail);
         }
 
@@ -448,7 +455,7 @@ public sealed partial class TailscaleCli : ITailscale
 
         if (!result.Started)
         {
-            Say($"[tailscale] could not run {command}: {result.StartError}");
+            Say($"[tailscale] could not run {command:public}: {result.StartError}");
             return (false, $"Issun couldn't run Tailscale ({result.StartError}). Reinstalling Tailscale may fix it.");
         }
         if (result.TimedOut)
@@ -458,20 +465,20 @@ public sealed partial class TailscaleCli : ITailscale
             // prompt, which waits for the link to be opened. The output goes
             // back verbatim. That link is the next step, and only this output
             // contains it.
-            Say($"[tailscale] {command} still waiting after {Num(FunnelTimeout.TotalSeconds)} s: {Clip(OneLine(output))}");
+            Say($"[tailscale] {command:public} still waiting after {FunnelTimeout.TotalSeconds} s: {Clip(OneLine(output))}");
             var advice = "Tailscale was still waiting after 30 seconds. If it printed a link above, open it, "
                          + "allow Funnel, then turn Funnel on again.";
             return (false, output.Length > 0 ? output + Environment.NewLine + Environment.NewLine + advice : advice);
         }
         if (result.ExitCode != 0)
         {
-            Say($"[tailscale] {command} exited {Num(result.ExitCode ?? -1)}: {Clip(OneLine(output))}");
+            Say($"[tailscale] {command:public} exited {result.ExitCode ?? -1}: {Clip(OneLine(output))}");
             return (false, output.Length > 0
                 ? output
                 : $"Tailscale exited with code {Num(result.ExitCode ?? -1)} and said nothing.");
         }
 
-        Say($"[tailscale] Funnel turned on: https 443 -> localhost:{Num(port)}");
+        Say($"[tailscale] Funnel turned on: https 443 -> localhost:{port}");
         return (true, output);
     }
 
@@ -482,7 +489,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// it is read-only, and a debug command, so anything unexpected means
     /// "unknown" rather than "off".
     /// </summary>
-    private async Task<bool?> ReadUnattendedAsync(string exe, List<string> log, CancellationToken ct)
+    private async Task<bool?> ReadUnattendedAsync(string exe, List<LogText> log, CancellationToken ct)
     {
         var result = await _runner.RunAsync(exe, ["debug", "prefs"], ProbeTimeout, ct).ConfigureAwait(false);
         if (!result.Succeeded)
@@ -493,9 +500,9 @@ public sealed partial class TailscaleCli : ITailscale
         var value = ParseForceDaemon(result.StdOut);
         log.Add(value switch
         {
-            true => "[tailscale] Run unattended is on",
-            false => "[tailscale] Run unattended is off: Tailscale waits for sign-in after a restart",
-            null => "[tailscale] debug prefs has no ForceDaemon; Run unattended unknown",
+            true => $"[tailscale] Run unattended is on",
+            false => $"[tailscale] Run unattended is off: Tailscale waits for sign-in after a restart",
+            null => $"[tailscale] debug prefs has no ForceDaemon; Run unattended unknown",
         });
         return value;
     }
@@ -522,7 +529,7 @@ public sealed partial class TailscaleCli : ITailscale
         var exe = _locate();
         if (exe is null)
         {
-            Say("[tailscale] not turning on Run unattended: tailscale.exe not found on PATH or in Program Files");
+            Say($"[tailscale] not turning on Run unattended: tailscale.exe not found on PATH or in Program Files");
             return (false, NotInstalledDetail);
         }
         var result = await _runner.RunAsync(exe, ["set", "--unattended"], ProbeTimeout, ct).ConfigureAwait(false);
@@ -535,7 +542,7 @@ public sealed partial class TailscaleCli : ITailscale
             Say($"[tailscale] tailscale set --unattended failed: {Clip(OneLine(why))}");
             return (false, $"Tailscale didn't turn on Run unattended: {why}");
         }
-        Say("[tailscale] Run unattended turned on");
+        Say($"[tailscale] Run unattended turned on");
         return (true, output);
     }
 
@@ -559,7 +566,7 @@ public sealed partial class TailscaleCli : ITailscale
         var alias = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             @"Microsoft\WindowsApps\winget.exe");
         var winget = File.Exists(alias) ? alias : "winget";
-        Say($"[tailscale] installing with {winget} {string.Join(' ', WingetInstallArguments)}");
+        Say($"[tailscale] installing with {winget} {string.Join(' ', WingetInstallArguments):public}");
         var result = await _runner.RunAsync(winget, WingetInstallArguments, InstallTimeout, ct).ConfigureAwait(false);
         var output = WingetText(Combine(result.StdOut, result.StdErr));
         if (!result.Started)
@@ -567,7 +574,7 @@ public sealed partial class TailscaleCli : ITailscale
             Say($"[tailscale] winget couldn't start: {result.StartError}");
             return new TailscaleInstallResult(false, true, result.StartError ?? "");
         }
-        Say($"[tailscale] winget exited {WingetCode(result.ExitCode)}{(result.TimedOut ? " (timed out)" : "")}: {Clip(OneLine(output))}");
+        Say($"[tailscale] winget exited {WingetCode(result.ExitCode):public}{(result.TimedOut ? " (timed out)" : ""):public}: {Clip(OneLine(output))}");
         if (result.TimedOut)
             return new TailscaleInstallResult(false, false, $"winget didn't finish within {Num(InstallTimeout.TotalMinutes)} minutes");
         if (result.ExitCode is 0 or WingetAlreadyInstalled)
@@ -583,7 +590,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// </summary>
     public Task<(bool Ok, string Output)> EnableUnattendedAsync(CancellationToken ct)
     {
-        Say("[tailscale] not turning on Run unattended: the Mac doesn't have it");
+        Say($"[tailscale] not turning on Run unattended: the Mac doesn't have it");
         return Task.FromResult((false, "Run unattended is a Windows setting."));
     }
 
@@ -594,7 +601,7 @@ public sealed partial class TailscaleCli : ITailscale
     /// </summary>
     public Task<TailscaleInstallResult> InstallAsync(CancellationToken ct)
     {
-        Say("[tailscale] not installing: the Mac app installs from Tailscale's download page");
+        Say($"[tailscale] not installing: the Mac app installs from Tailscale's download page");
         return Task.FromResult(new TailscaleInstallResult(false, true, ""));
     }
 

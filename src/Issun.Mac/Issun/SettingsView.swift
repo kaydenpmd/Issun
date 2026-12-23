@@ -125,8 +125,15 @@ struct GeneralPane: View {
                     openSetup()
                 }
             }
+            GroupSeparator()
+            settingsRow {
+                // Windows has it under the version, in About, where the owner asked
+                // for it (Dec 23, 2026). The Mac shows the version only in the
+                // standard About window, which holds no controls, so it's last here.
+                ShareLogToggle(receiver: receiver)
+            }
         }
-        .onChange(of: showInMenuBar) { receiver.log("[ui] settings: show in menu bar \(showInMenuBar ? "on" : "off")") }
+        .onChange(of: showInMenuBar) { receiver.log("[ui] settings: show in menu bar \(showInMenuBar ? "on" : "off", privacy: .public)") }
     }
 
     private var openAtLogin: Binding<Bool> {
@@ -137,18 +144,12 @@ struct GeneralPane: View {
         Binding {
             receiver.settings?.publicRead ?? false
         } set: { on in
-            receiver.log("[ui] settings: public now playing \(on ? "on" : "off")")
-            Task {
-                let reply = await receiver.request("settings", ["publicRead": on])
-                if !reply.ok {
-                    receiver.log("[ui] settings: public now playing wasn't changed: \(reply.error ?? "no reason given")")
-                }
-            }
+            Task { await receiver.change("publicRead", "public now playing", to: on) }
         }
     }
 }
 
-/// Open at login, in the General pane and on setup's last page, over why the
+/// Open at login, in the General pane and on setup's page for it, over why the
 /// system refused it.
 struct OpenAtLoginToggle: View {
     @Binding var isOn: Bool
@@ -160,6 +161,39 @@ struct OpenAtLoginToggle: View {
             if let problem {
                 Text(problem).noteStyle()
             }
+        }
+    }
+}
+
+/// Share App Analytics, in the General pane: the iPhone's name for Ammy's switch, in
+/// its page of the Settings app. It's off until somebody answers yes, because nothing
+/// is shared before that.
+struct ShareLogToggle: View {
+    let receiver: Receiver
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Toggle(isOn: sharesLog) {
+                VStack(alignment: .leading) {
+                    Text("Share App Analytics")
+                    Text("Help Kayden improve Issun by sharing app activity and errors with him.")
+                        .noteStyle()
+                    Text("Names, songs, addresses, and file locations are never shared.")
+                        .noteStyle()
+                }
+            }
+            if let problem {
+                Text(problem).noteStyle()
+            }
+        }
+    }
+
+    private var sharesLog: Binding<Bool> {
+        Binding {
+            receiver.settings?.shareLog ?? false
+        } set: { on in
+            Task { problem = await receiver.shareLog(on) }
         }
     }
 }
@@ -283,7 +317,7 @@ struct SourceRows: View {
         LabeledContent(label("QR code")) {
             Button(qrShown ? "Hide" : "Show") {
                 qrShown.toggle()
-                receiver.log("[ui] \(tag): QR code \(qrShown ? "shown" : "hidden")")
+                receiver.log("[ui] \(tag, privacy: .public): QR code \(qrShown ? "shown" : "hidden", privacy: .public)")
             }
         }
         // On a row that's always there, so the first code is drawn as the rows appear.
@@ -334,7 +368,7 @@ struct SourceRows: View {
                 HStack {
                     Button(keyShown ? "Hide" : "Show") {
                         keyShown.toggle()
-                        receiver.log("[ui] \(tag): key \(keyShown ? "shown" : "hidden")")
+                        receiver.log("[ui] \(tag, privacy: .public): key \(keyShown ? "shown" : "hidden", privacy: .public)")
                     }
                     Button("Copy") { copy(key, "key") }
                     // The owner's words on Windows in Apple's capitals. It makes
@@ -380,7 +414,7 @@ struct SourceRows: View {
             // empty, with no endpoint in the QR code (run 49944562616).
             guard text != shownEndpoint else { return }
             if typedEndpoint == nil {
-                receiver.log("[ui] \(tag): endpoint edited")
+                receiver.log("[ui] \(tag, privacy: .public): endpoint edited")
             }
             typedEndpoint = text
         }
@@ -403,11 +437,11 @@ struct SourceRows: View {
     private func copy(_ text: String, _ what: String) {
         NSPasteboard.general.clearContents()
         let copied = NSPasteboard.general.setString(text, forType: .string)
-        receiver.log("[ui] \(tag): \(copied ? "copied the \(what)" : "couldn't copy the \(what)")")
+        receiver.log("[ui] \(tag, privacy: .public): \(copied ? "copied" : "couldn't copy", privacy: .public) the \(what, privacy: .public)")
     }
 
     private func newKey() {
-        receiver.log("[ui] \(tag): making a new key")
+        receiver.log("[ui] \(tag, privacy: .public): making a new key")
         keyProblem = nil
         Task {
             let reply = await receiver.request("newKey")
@@ -415,7 +449,7 @@ struct SourceRows: View {
                 keyShown = true
             } else {
                 keyProblem = "Issun couldn’t create a new key. \(reply.error ?? "")"
-                receiver.log("[ui] \(tag): couldn't make a new key: \(reply.error ?? "no reason given")")
+                receiver.log("[ui] \(tag, privacy: .public): couldn't make a new key: \(reply.error ?? "no reason given")")
             }
         }
     }
@@ -479,7 +513,7 @@ struct DiagnosticsPane: View {
     private func log(open: Bool) {
         guard let path = receiver.hello?.logFile else { return }
         let url = URL(filePath: path)
-        receiver.log("[ui] diagnostics: \(open ? "Open Log" : "Show in Finder")")
+        receiver.log("[ui] diagnostics: \(open ? "Open Log" : "Show in Finder", privacy: .public)")
         if open {
             if !NSWorkspace.shared.open(url) {
                 receiver.log("[ui] diagnostics: no app opened \(path)")

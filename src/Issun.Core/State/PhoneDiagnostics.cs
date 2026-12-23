@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Issun.Core.State;
 
@@ -42,7 +43,7 @@ internal readonly record struct DiagRecord(PyValue PreviousUptime, PyDict? Curre
 /// line this class writes is compared, character for character, with months of
 /// relay.log that Python wrote.
 /// </summary>
-public sealed class PhoneDiagnostics : IPhoneDiagnostics
+public sealed partial class PhoneDiagnostics : IPhoneDiagnostics
 {
     // Logged the moment they change, rather than only at a death.
     private static readonly string[] Flags =
@@ -156,12 +157,23 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
             _commit = text;
         }
         if (text is not null)
-            Log.Write($"[init] phone reports commit {text}");
+            Log.Write($"[init] phone reports commit {VersionForLog(text)}");
     }
 
     /// <summary>A non-empty JSON string, trimmed and clipped to <paramref name="max"/> code points; null for anything else.</summary>
     private static string? Text(JsonNode? value, int max) =>
         NowPlayingPush.JsonString(value)?.Trim() is { Length: > 0 } text ? PyText.Clip(text, max) : null;
+
+    /// <summary>
+    /// A version or a commit from the phone, for the log. It's shared only in
+    /// the forms Ammy's have had, because a source can send any text:
+    /// "2026.12.17.1-dev", "1.0 (184)", "a1b2c3d", or a version with its commit.
+    /// </summary>
+    internal static LogText VersionForLog(string text) =>
+        new(text, text == UnknownVersion || VersionForm().IsMatch(text) ? text : null);
+
+    [GeneratedRegex(@"^(20\d\d(\.\d{1,3}){2,3}(-dev)?|\d{1,2}\.\d{1,2})( \(([0-9a-f]{1,16}|local)\))?\z|^[0-9a-f]{7,16}\z")]
+    private static partial Regex VersionForm();
 
     /// <summary>
     /// A copy of the latest snapshot, so a caller can't mutate the stored one
@@ -182,7 +194,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         get { lock (_gate) return _diagAt; }
     }
 
-    public string Summary()
+    public LogText Summary()
     {
         lock (_gate)
             return Summarize(_diag);
@@ -203,7 +215,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
         {
-            Log.Write($"[init] unreadable app_version ignored ({ex.Message})");
+            Log.Write($"[init] unreadable app_version ignored ({ex:message})");
             return false;
         }
         if (!parsed.Truthy)
@@ -216,7 +228,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
                 return true;
             _version = text;
         }
-        Log.Write($"[init] phone reports Ammy {text}");
+        Log.Write($"[init] phone reports Ammy {VersionForLog(text)}");
         return true;
     }
 
@@ -246,7 +258,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         {
             // Nothing Ammy sends does this; a push that does must not fail the
             // check-in over its self-report.
-            Log.Write($"[keepalive] unreadable diag ignored ({ex.Message})");
+            Log.Write($"[keepalive] unreadable diag ignored ({ex:message})");
             return DiagRecord.None;
         }
 
@@ -279,7 +291,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         // didn't have is logged in local time, so the log says when a copy was
         // signed again.
         if (Text(json["signing_expires"], 32) is { } expires && expires != Text(previousJson?["signing_expires"], 32))
-            Log.Write($"[init] phone reports its signing expires {OneLine(LocalStamp(expires))}");
+            Log.Write($"[init] phone reports its signing expires {LocalStamp(expires)}");
         return record;
     }
 
@@ -293,7 +305,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     /// or killed app reports nothing, and the next snapshot replaces this one,
     /// so the log is the only place they are kept.
     /// </summary>
-    private List<string> PreviousRun(PyDict d)
+    internal List<LogText> PreviousRun(PyDict d)
     {
         var alive = d.Get("prev_alive");
         var tail = d.Get("prev_tail");
@@ -310,19 +322,23 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
 
         var lines = tail.ListValue?.Select(v => v.ToString()).ToList()
                     ?? (tail.Kind == PyKind.None ? [] : [tail.ToString()]);
-        var ran = alive.Kind == PyKind.None
-            ? "previous run left no last-ran stamp"
-            : $"previous run last ran {OneLine(LocalStamp(PyText.Clip(alive.ToString(), MaxJournalLineLength)))}";
-        var output = new List<string>
+        LogText ran = alive.Kind switch
         {
-            lines.Count == 0
-                ? $"[keepalive] {ran}; its journal was empty"
-                : string.Create(CultureInfo.InvariantCulture, $"[keepalive] {ran}; its journal's last {lines.Count} lines follow"),
+            PyKind.None => $"previous run left no last-ran stamp",
+            _ => $"previous run last ran {LocalStamp(PyText.Clip(alive.ToString(), MaxJournalLineLength))}",
+        };
+        var output = new List<LogText>
+        {
+            lines.Count switch
+            {
+                0 => $"[keepalive] {ran}; its journal was empty",
+                _ => $"[keepalive] {ran}; its journal's last {lines.Count} lines follow",
+            },
         };
         foreach (var line in lines.Take(MaxJournalLines))
-            output.Add($"[keepalive] journal: {OneLine(LocalStamp(PyText.Clip(line, MaxJournalLineLength)))}");
+            output.Add($"[keepalive] journal: {LocalStamp(PyText.Clip(line, MaxJournalLineLength))}");
         if (lines.Count > MaxJournalLines)
-            output.Add(string.Create(CultureInfo.InvariantCulture, $"[keepalive] journal: {lines.Count - MaxJournalLines} more lines not logged"));
+            output.Add($"[keepalive] journal: {lines.Count - MaxJournalLines} more lines not logged");
         return output;
     }
 
@@ -342,19 +358,21 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         return (utc.ToLocalTime(), space < 0 ? "" : text[(space + 1)..]);
     }
 
-    /// <summary><paramref name="text"/> with a leading UTC stamp rewritten in local time, as Issun's own lines are stamped.</summary>
-    internal static string LocalStamp(string text)
+    /// <summary><paramref name="text"/> on one line, with a leading UTC stamp rewritten in local time, as Issun's own lines are stamped.</summary>
+    private static LogText LocalStamp(string text) => SplitStamp(text) switch
     {
-        if (SplitStamp(text) is not { } s)
-            return text;
-        var at = s.Local.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
-        return s.After.Length == 0 ? at : $"{at} {s.After}";
-    }
+        { } s => $"{s.Local:yyyy-MM-dd'T'HH:mm:ss}{(s.After.Length == 0 ? "" : " "):public}{OneLine(s.After)}",
+        null => $"{OneLine(text)}",
+    };
 
     // A line break inside a value would start a log line with no tag.
     internal static string OneLine(string text) => text.ReplaceLineEndings(" ");
 
-    private static IEnumerable<string> Changes(PyDict previous, PyDict value)
+    /// <summary>A value from the phone as <paramref name="text"/> spells it. A number, true, false or None is shared, and text isn't.</summary>
+    private static LogText Shown(PyValue value, string text) =>
+        new(text, value.Kind is PyKind.None or PyKind.Bool or PyKind.Int or PyKind.Float ? text : null);
+
+    internal static IEnumerable<LogText> Changes(PyDict previous, PyDict value)
     {
         if (previous.Count == 0)
         {
@@ -371,15 +389,17 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         var nowUp = value.Get("app_uptime_s");
         if (wasUp.IsInt && nowUp.IsInt && nowUp.IntValue < wasUp.IntValue)
         {
-            yield return $"[keepalive] app restarted: uptime {wasUp}s -> {nowUp}s, counters reset";
+            yield return $"[keepalive] app restarted: uptime {wasUp.IntValue}s -> {nowUp.IntValue}s, counters reset";
             yield break;
         }
 
-        var changes = new List<string>();
+        static LogText Repr(PyValue v) => Shown(v, v.Repr());
+
+        var changes = new List<LogText>();
         foreach (var key in Flags)
         {
             if (value.ContainsKey(key) && !PyValue.Equal(previous.Get(key), value.Get(key)))
-                changes.Add($"{key} {previous.Get(key).Repr()} -> {value.Get(key).Repr()}");
+                changes.Add($"{key:public} {Repr(previous.Get(key))} -> {Repr(value.Get(key))}");
         }
         foreach (var key in Counters)
         {
@@ -388,11 +408,11 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
             var was = previous.Get(key, PyValue.Zero);
             var now = value.Get(key, PyValue.Zero);
             if (was.IsInt && now.IsInt && now.IntValue > was.IntValue)
-                changes.Add(string.Create(CultureInfo.InvariantCulture, $"{key} +{now.IntValue - was.IntValue} (now {now})"));
+                changes.Add($"{key:public} +{now.IntValue - was.IntValue} (now {now.IntValue})");
         }
 
         if (changes.Count > 0)
-            yield return $"[keepalive] {string.Join("; ", changes)}";
+            yield return $"[keepalive] {LogText.Join("; ", changes)}";
 
         var error = value.Get("last_error");
         if (error.Truthy && !PyValue.Equal(error, previous.Get("last_error")))
@@ -400,18 +420,18 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
     }
 
     /// <summary>relay.py's <c>_diag_summary()</c>: the phone's last self-report on one line, for the silence entry.</summary>
-    internal static string Summarize(PyDict d)
+    internal static LogText Summarize(PyDict d)
     {
         if (d.Count == 0)
-            return "no diagnostics (app build predates them)";
+            return $"no diagnostics (app build predates them)";
 
         string Flag(string key) => d.Get(key).Truthy ? "yes" : "no";
-        string Value(string key) => d.TryGet(key, out var v) ? v.ToString() : "?";
+        LogText Value(string key) => d.TryGet(key, out var v) ? Shown(v, v.ToString()) : $"?";
 
-        var parts = new List<string>
+        var parts = new List<LogText>
         {
-            $"engine={Flag("engine_running")}",
-            $"want={Flag("running")}",
+            $"engine={Flag("engine_running"):public}",
+            $"want={Flag("running"):public}",
             $"route={Value("route")}",
             $"resumes={Value("resumes")}",
             $"fails={Value("resume_failures")}",
@@ -422,7 +442,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         void Optional(string key, string name, string unit = "")
         {
             if (d.Get(key).Kind != PyKind.None)
-                parts.Add($"{name}={d.Get(key)}{unit}");
+                parts.Add($"{name:public}={Value(key)}{unit:public}");
         }
 
         // Ammy build 167 on, beside the failure count: the run of failed tries
@@ -459,7 +479,7 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
             $"availmin={Value("mem_avail_min_mb")}MB",
             $"memwarn={Value("mem_warnings")}",
             $"state={Value("app_state")}",
-            $"lpm={Flag("low_power")}",
+            $"lpm={Flag("low_power"):public}",
             $"thermal={Value("thermal")}",
             $"appup={Value("app_uptime_s")}s",
             $"devup={Value("device_uptime_s")}s",
@@ -470,11 +490,12 @@ public sealed class PhoneDiagnostics : IPhoneDiagnostics
         // is the signal. On a death line it is absent by definition, because the last
         // push to arrive is one that worked.
         if (d.Get("offline_s").Kind != PyKind.None)
-            parts.Add($"offline={d.Get("offline_s")}s");
+            parts.Add($"offline={Value("offline_s")}s");
         if (d.Get("bg_secs_left").Kind != PyKind.None)
-            parts.Add($"bgleft={d.Get("bg_secs_left")}s");
-        if (d.Get("last_error").Truthy)
-            parts.Add($"last_error={d.Get("last_error").Repr()}");
-        return string.Join(" ", parts);
+            parts.Add($"bgleft={Value("bg_secs_left")}s");
+        var error = d.Get("last_error");
+        if (error.Truthy)
+            parts.Add($"last_error={Shown(error, error.Repr())}");
+        return LogText.Join(" ", parts);
     }
 }

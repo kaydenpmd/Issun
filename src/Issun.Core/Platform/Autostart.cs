@@ -105,9 +105,8 @@ public sealed class Autostart : IAutostart
             {
                 // Polled by the window, so logged once per distinct problem
                 // rather than once per repaint.
-                var problem = $"[autostart] could not read the startup entry: {ex.Message}";
-                if (problem != Interlocked.Exchange(ref _lastReadProblem, problem))
-                    Log.Write(problem);
+                if (ex.Message != Interlocked.Exchange(ref _lastReadProblem, ex.Message))
+                    Log.Write($"[autostart] could not read the startup entry: {ex:message}");
                 return false;
             }
         }
@@ -141,12 +140,12 @@ public sealed class Autostart : IAutostart
                 {
                     using var approved = Registry.CurrentUser.CreateSubKey(_approvedKeyPath, writable: true);
                     approved.SetValue(_valueName, EnabledFlag, RegistryValueKind.Binary);
-                    Log.Write("[autostart] cleared the \"disabled\" switch Task Manager had set for Issun");
+                    Log.Write($"[autostart] cleared the \"disabled\" switch Task Manager had set for Issun");
                 }
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
-                Log.Write($"[autostart] could not enable starting with Windows: {ex.Message}");
+                Log.Write($"[autostart] could not enable starting with Windows: {ex:message}");
             }
         }
     }
@@ -167,11 +166,11 @@ public sealed class Autostart : IAutostart
                 using (var approved = Registry.CurrentUser.OpenSubKey(_approvedKeyPath, writable: true))
                     approved?.DeleteValue(_valueName, throwOnMissingValue: false);
                 if (existed)
-                    Log.Write("[autostart] Issun will no longer start with Windows");
+                    Log.Write($"[autostart] Issun will no longer start with Windows");
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
-                Log.Write($"[autostart] could not stop Issun starting with Windows: {ex.Message}");
+                Log.Write($"[autostart] could not stop Issun starting with Windows: {ex:message}");
             }
         }
     }
@@ -228,7 +227,7 @@ public sealed class Autostart : IAutostart
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
-                Log.Write($"[autostart] could not check or repair the startup entry: {ex.Message}");
+                Log.Write($"[autostart] could not check or repair the startup entry: {ex:message}");
             }
         }
     }

@@ -1,0 +1,4 @@
+Test run for C:\Users\links\AppData\Local\Temp\claude\s\382923627244\scratchpad\issun-share\tests\Issun.Core.Tests\bin\Debug\net10.0-windows\Issun.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   117, Skipped:     0, Total:   117, Duration: 4 s - Issun.Core.Tests.dll (net10.0)

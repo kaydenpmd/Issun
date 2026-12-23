@@ -75,7 +75,7 @@ public sealed class Playhead
             throw new ArgumentOutOfRangeException(nameof(elapsed),
                 string.Create(CultureInfo.InvariantCulture, $"No finite anchor from elapsed={elapsed} at {observedAt}."));
 
-        string? line = null;
+        LogText? line = null;
         double anchored;
 
         lock (_gate)
@@ -96,14 +96,14 @@ public sealed class Playhead
             }
             else if (Math.Abs(drift) > Timing.PlayheadSeekTolerance)
             {
-                line = $"[playhead] re-anchored {PyText.Fixed(drift, 1, plusSign: true)}s — treating as a seek";
+                line = $"[playhead] re-anchored {PyText.Fixed(drift, 1, plusSign: true):public}s — treating as a seek";
                 _start = candidate;
             }
             else if (drift < -ForwardCorrection)
             {
                 // Implies the song is further along than the current anchor says.
                 // Staleness cannot produce that, so this reading is the fresher one.
-                line = $"[playhead] corrected {PyText.Fixed(-drift, 1)}s forward";
+                line = $"[playhead] corrected {PyText.Fixed(-drift, 1):public}s forward";
                 _start = candidate;
             }
 

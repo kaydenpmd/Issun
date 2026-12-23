@@ -155,7 +155,7 @@ public partial class App : Application
         // The demo must not write into the real data folder, so its lines stay
         // in memory and in the window's Log section; the real log file was
         // opened above, before installing.
-        Log.Write($"[ui] {IssunInfo.Wire} starting{(_options.Background ? " in the tray" : "")}");
+        Log.Write($"[ui] {IssunInfo.Wire:public} starting{(_options.Background ? " in the tray" : ""):public}");
         foreach (var problem in _options.Problems)
             Log.Write($"[ui] ignoring the command line: {problem}");
         // The ID that the Start menu entry and the taskbar's pins of Issun
@@ -165,9 +165,11 @@ public partial class App : Application
         if (IssunInfo.IsRelease)
         {
             var result = Native.SetCurrentProcessExplicitAppUserModelID(StartMenuShortcut.AppId);
-            Log.Write(result == 0
-                ? $"[ui] app ID {StartMenuShortcut.AppId}"
-                : $"[ui] couldn't set the app ID {StartMenuShortcut.AppId}: 0x{result:X8}");
+            Log.Write(result switch
+            {
+                0 => $"[ui] app ID {StartMenuShortcut.AppId:public}",
+                _ => $"[ui] couldn't set the app ID {StartMenuShortcut.AppId:public}: 0x{result:X8}",
+            });
         }
         if (!_options.Demo)
             StaleUnpacks.CleanUpInBackground();
@@ -183,7 +185,7 @@ public partial class App : Application
         // ever; the main window follows when setup closes.
         if (!_options.Background && _host.FirstRun && !_uiState.SetupShown)
         {
-            Log.Write("[ui] first run: opening setup");
+            Log.Write($"[ui] first run: opening setup");
             ShowSetup(firstRun: true);
         }
         else if (!_options.Background)
@@ -221,7 +223,7 @@ public partial class App : Application
     /// </summary>
     private static void InstallAndHandOver(SelfInstall install, string[] args)
     {
-        Log.Write($"[install] {IssunInfo.Wire} opened from {install.ExePath}; installing to {install.InstallDir}");
+        Log.Write($"[install] {IssunInfo.Wire:public} opened from {install.ExePath}; installing to {install.InstallDir}");
         if (!SingleInstance.AskRunningToQuit("Issun", TimeSpan.FromSeconds(10)))
         {
             DesktopShell.Message(
@@ -249,7 +251,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Write($"[install] couldn't start {install.InstalledExe}: {ex.Message}");
+            Log.Write($"[install] couldn't start {install.InstalledExe}: {ex:message}");
             DesktopShell.Message($"Issun is installed, but couldn't be started.\n\n{ex.Message}\n\nTo try again, open this file again.",
                 "Issun", DesktopShell.Icon.Error);
         }
@@ -264,7 +266,7 @@ public partial class App : Application
     /// </summary>
     private static void Uninstall(SelfInstall install)
     {
-        Log.Write($"[install] uninstall requested ({IssunInfo.Wire}, {install.ExePath})");
+        Log.Write($"[install] uninstall requested ({IssunInfo.Wire:public}, {install.ExePath})");
         if (!SingleInstance.AskRunningToQuit("Issun", TimeSpan.FromSeconds(10)))
         {
             DesktopShell.Message("Issun is still running. Quit it from its icon in the system tray, and then uninstall it again.",
@@ -272,7 +274,7 @@ public partial class App : Application
             return;
         }
         install.Uninstall(new Autostart(), new StartMenuShortcut());
-        Log.Write("[install] uninstalled");
+        Log.Write($"[install] uninstalled");
     }
 
     private void ShowMainWindow()
@@ -325,7 +327,7 @@ public partial class App : Application
             return;
         _quitting = true;
         _instance?.StartQuitting();
-        Log.Write("[ui] quitting");
+        Log.Write($"[ui] quitting");
 
         RememberMainWindow();
         _setupWindow?.Close();
@@ -376,7 +378,7 @@ public partial class App : Application
             return;
         _quitting = true;
         _instance?.StartQuitting();
-        Log.Write($"[ui] Windows is {TrayIcon.Describe(why)}; stopping");
+        Log.Write($"[ui] Windows is {TrayIcon.Describe(why):public}; stopping");
         RememberMainWindow();
         _tray?.Dispose();
         _vm?.Dispose();
@@ -389,7 +391,7 @@ public partial class App : Application
             try
             {
                 if (!Task.Run(() => host.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(3)))
-                    Log.Write("[ui] still stopping after 3s; Windows may end Issun first");
+                    Log.Write($"[ui] still stopping after 3s; Windows may end Issun first");
             }
             catch (Exception ex)
             {

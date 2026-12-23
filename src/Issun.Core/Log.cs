@@ -1,6 +1,8 @@
 namespace Issun.Core;
 
-public sealed record LogEntry(DateTime At, string Text);
+/// <param name="Text">The line in full.</param>
+/// <param name="Shared">The line without its private values.</param>
+public sealed record LogEntry(DateTime At, string Text, string Shared);
 
 /// <summary>
 /// Issun's equivalent of relay.py's <c>print()</c>. Every module writes
@@ -23,6 +25,7 @@ public static class Log
     private static readonly Queue<LogEntry> RecentEntries = new();
     private static readonly AsyncLocal<List<string>?> CaptureTarget = new();
     private static LogFileWriter? _file;
+    private static LogOutbox? _outbox;
 
     /// <summary>Raised on the writing thread. Handlers must not block.</summary>
     public static event Action<LogEntry>? Written;
@@ -39,7 +42,7 @@ public static class Log
     public static void UseFile(string path)
     {
         lock (Gate)
-            _file = new LogFileWriter(path);
+            _file = new LogFileWriter(path, line => line.Full);
         // Every way Issun ends raises ProcessExit, so the lines still queued
         // are written first. The Windows app ends through Environment.Exit
         // (App.Shutdown). The Mac's receiver returns from Main, or calls
@@ -49,9 +52,24 @@ public static class Log
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 
-    public static void Write(string text)
+    /// <summary>
+    /// Also add every line to the copy for the developer, or stop, with null.
+    /// </summary>
+    /// <param name="soFar">Start it with the lines this run has written already, the last 500 at most.</param>
+    internal static void UseOutbox(LogOutbox? outbox, bool soFar)
     {
-        var entry = new LogEntry(DateTime.Now, text);
+        lock (Gate)
+        {
+            _outbox = outbox;
+            if (soFar)
+                foreach (var entry in RecentEntries)
+                    outbox?.Add(entry);
+        }
+    }
+
+    public static void Write(LogText line)
+    {
+        var entry = new LogEntry(DateTime.Now, line.Full, line.Shared);
 
         lock (Gate)
         {
@@ -60,23 +78,25 @@ public static class Log
                 RecentEntries.Dequeue();
             // Queued inside the lock, so the file has the lines in the order
             // Recent() has them.
-            _file?.Add(LogFileWriter.Stamp(entry.At, text));
+            _file?.Add(LogFileWriter.Stamp(entry.At, entry.Text));
+            _outbox?.Add(entry);
         }
 
         if (CaptureTarget.Value is { } capture)
-            lock (capture) capture.Add(text);
-        System.Diagnostics.Debug.WriteLine(text);
+            lock (capture) capture.Add(entry.Text);
+        System.Diagnostics.Debug.WriteLine(entry.Text);
 
         try { Written?.Invoke(entry); }
         catch { /* a broken subscriber must not break logging */ }
     }
 
-    /// <summary>Waits until the file has every line written before this call, two seconds at most.</summary>
+    /// <summary>Waits until both files have every line written before this call, two seconds at most.</summary>
     public static void Flush()
     {
         LogFileWriter? file;
-        lock (Gate) file = _file;
-        file?.Flush(LogFileWriter.Patience);
+        LogOutbox? outbox;
+        lock (Gate) (file, outbox) = (_file, _outbox);
+        Task.WaitAll([file?.Written() ?? Task.CompletedTask, outbox?.Written() ?? Task.CompletedTask], LogFileWriter.Patience);
     }
 
     /// <summary>The most recent lines, oldest first.</summary>

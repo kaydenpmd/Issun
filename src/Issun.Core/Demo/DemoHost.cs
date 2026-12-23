@@ -203,7 +203,7 @@ public sealed class DemoHost : IIssunHost
         await Task.Delay(250);
         // As IssunHost, a save keeps the port.
         lock (_gate) _settings = updated with { Port = _settings.Port };
-        Log.Write("[demo] settings saved (in memory only)");
+        Log.Write($"[demo] settings saved (in memory only)");
         Tick();
     }
 
@@ -216,7 +216,7 @@ public sealed class DemoHost : IIssunHost
             key = NewKey();
             _settings = _settings with { Key = key };
         }
-        Log.Write("[demo] new key generated");
+        Log.Write($"[demo] new key generated");
         Changed?.Invoke();
         return key;
     }
@@ -232,7 +232,7 @@ public sealed class DemoHost : IIssunHost
         await Task.Delay(600);
         lock (_gate)
             _tailscale = _tailscale with { Unattended = true };
-        Log.Write("[demo] Run unattended turned on (pretend)");
+        Log.Write($"[demo] Run unattended turned on (pretend)");
         Tick();
         return (true, "");
     }
@@ -242,7 +242,7 @@ public sealed class DemoHost : IIssunHost
         await Task.Delay(4000);
         lock (_gate)
             _tailscale = new TailscaleStatus(true, false, null, false, false, TailscaleCli.DescribeBackendState("NeedsLogin"));
-        Log.Write("[demo] Tailscale installed (pretend)");
+        Log.Write($"[demo] Tailscale installed (pretend)");
         Tick();
         return new TailscaleInstallResult(true, false, "");
     }
@@ -265,7 +265,7 @@ public sealed class DemoHost : IIssunHost
             }
             _tailscale = _tailscale with { FunnelOn = true, FunnelTargetsPort = true, Detail = null };
         }
-        Log.Write("[demo] Funnel turned on (pretend)");
+        Log.Write($"[demo] Funnel turned on (pretend)");
         Tick();
         var port = Settings.Port.ToString(CultureInfo.InvariantCulture);
         return (true,
@@ -327,7 +327,7 @@ public sealed class DemoHost : IIssunHost
             changed = !Equals(before, _snapshot);
         }
         foreach (var line in lines)
-            Log.Write(line);
+            Log.Write($"{line}");
         if (changed)
             Changed?.Invoke();
     }

@@ -68,7 +68,7 @@ public sealed class Coalescer
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] {_name} failed: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] {_name:public} failed: {ex:type}");
         }
     }
 }

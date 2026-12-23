@@ -60,6 +60,6 @@ public sealed partial class ProblemInfoBar : InfoBar
         if (_message is not null)
             _message.IsTextSelectionEnabled = true;
         else
-            Log.Write("[ui] an InfoBar's template has no TextBlock named Message, so its message can't be selected and a change to it isn't read out");
+            Log.Write($"[ui] an InfoBar's template has no TextBlock named Message, so its message can't be selected and a change to it isn't read out");
     }
 }

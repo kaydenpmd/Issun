@@ -32,11 +32,11 @@ public static class ShellIcons
                 if (File.Exists(path))
                     SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, path, 0);
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, null, 0);
-            Log.Write("[install] told Windows the icons of the .exe and the Start menu entry may have changed");
+            Log.Write($"[install] told Windows the icons of the .exe and the Start menu entry may have changed");
         }
         catch (Exception ex)
         {
-            Log.Write($"[install] couldn't tell Windows the icon may have changed: {ex.Message}");
+            Log.Write($"[install] couldn't tell Windows the icon may have changed: {ex:message}");
         }
     }
 }

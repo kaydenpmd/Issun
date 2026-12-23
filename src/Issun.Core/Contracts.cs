@@ -78,7 +78,7 @@ public interface IPhoneDiagnostics
     double LatestAt { get; }
 
     /// <summary>relay.py's <c>_diag_summary()</c>, same format character for character.</summary>
-    string Summary();
+    LogText Summary();
 }
 
 public interface IUptimeLog
@@ -89,7 +89,7 @@ public interface IUptimeLog
     /// relay.py's <c>_log_line()</c>: "&lt;local ISO time&gt;  &lt;text&gt;  [issun 0.1.0 (12) / app 1.0 (80)]"
     /// appended to the file, and echoed to <see cref="Log"/> as "[uptime] &lt;text&gt;  &lt;tags&gt;".
     /// </summary>
-    void Line(string text);
+    void Line(LogText text);
 
     /// <summary>relay.py's <c>note_silence()</c>. Called once per presence-worker tick with <see cref="IPhoneState.LastCheckinAt"/>.</summary>
     void NoteSilence(double lastSeen);
@@ -408,7 +408,10 @@ public interface IIssunHost : IAsyncDisposable
 
     Task StartAsync(CancellationToken ct = default);
 
-    /// <summary>Saves, then applies. The port stays the one Issun started with, because only the settings file changes it.</summary>
+    /// <summary>
+    /// Saves, then applies, a yes or a no to sharing the log included. The port
+    /// stays the one Issun started with, because only the settings file changes it.
+    /// </summary>
     Task UpdateSettingsAsync(Settings updated);
 
     /// <summary>Replaces the key and returns it. Ammy stops being accepted until its Key field is updated.</summary>

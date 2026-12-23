@@ -109,14 +109,14 @@ public sealed class RelayServer : IRelayServer
                 if (IsAddressInUse(ex))
                 {
                     var inUse = new PortInUseException(port, ex);
-                    Log.Write(Invariant($"[http] can't listen on 127.0.0.1:{port}: {inUse.Message}"));
+                    Log.Write($"[http] can't listen on 127.0.0.1:{port}: {inUse:message}");
                     SetStatus(new ServerStatus(false, port, inUse.Message, PortUnavailable: true));
                     throw inUse;
                 }
 
                 if (ex is OperationCanceledException && ct.IsCancellationRequested)
                 {
-                    Log.Write(Invariant($"[http] start on 127.0.0.1:{port} cancelled"));
+                    Log.Write($"[http] start on 127.0.0.1:{port} cancelled");
                     SetStatus(new ServerStatus(false, port, null));
                     throw;
                 }
@@ -126,21 +126,23 @@ public sealed class RelayServer : IRelayServer
                 // listening there, so "another program is using it" would send
                 // the owner looking for a process that doesn't exist.
                 var reserved = IsAccessDenied(ex);
-                var reason = reserved
-                    ? Invariant($"Windows has reserved port {port} for another use.")
-                    : $"{ex.GetType().Name}: {ex.Message}";
-                Log.Write(Invariant($"[http] can't listen on 127.0.0.1:{port}: {reason}"));
+                LogText reason = reserved switch
+                {
+                    true => $"Windows has reserved port {port} for another use.",
+                    false => $"{ex:type}",
+                };
+                Log.Write($"[http] can't listen on 127.0.0.1:{port}: {reason}");
                 // .NET's name for the failure is for the log, and the window
                 // gets plain words.
                 SetStatus(new ServerStatus(false, port,
-                    reserved ? reason : Invariant($"Issun can't use port {port}. The log might say why."),
+                    reserved ? reason.Full : Invariant($"Issun can't use port {port}. The log might say why."),
                     PortUnavailable: reserved));
                 throw;
             }
 
             var bound = BoundPort(app) ?? port;
             _app = app;
-            Log.Write(Invariant($"[http] listening on 127.0.0.1:{bound}"));
+            Log.Write($"[http] listening on 127.0.0.1:{bound}");
             SetStatus(new ServerStatus(true, bound, null));
         }
         finally
@@ -179,11 +181,11 @@ public sealed class RelayServer : IRelayServer
         }
         catch (Exception ex)
         {
-            Log.Write(Invariant($"[http] error while stopping on 127.0.0.1:{port}: {ex.GetType().Name}: {ex.Message}"));
+            Log.Write($"[http] error while stopping on 127.0.0.1:{port}: {ex:type}");
         }
         await DisposeQuietlyAsync(app);
 
-        Log.Write(Invariant($"[http] stopped listening on 127.0.0.1:{port}"));
+        Log.Write($"[http] stopped listening on 127.0.0.1:{port}");
         SetStatus(new ServerStatus(false, port, null));
     }
 
@@ -261,7 +263,7 @@ public sealed class RelayServer : IRelayServer
         }
         catch (Exception ex)
         {
-            Log.Write($"[http] error disposing the server: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[http] error disposing the server: {ex:type}");
         }
     }
 
@@ -288,7 +290,7 @@ public sealed class RelayServer : IRelayServer
         }
         catch (Exception ex)
         {
-            Log.Write($"[http] a status listener failed: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[http] a status listener failed: {ex:type}");
         }
     }
 
@@ -329,7 +331,7 @@ public sealed class RelayServer : IRelayServer
             // Funnel (and cloudflared before it) severs its connection whenever
             // the tunnel restarts. That is not an error, and a stack trace at the
             // bottom of the log reads like a crash.
-            Log.Write("[http] client disconnected mid-request (normal on tunnel restart)");
+            Log.Write($"[http] client disconnected mid-request (normal on tunnel restart)");
         }
         catch (Exception ex)
         {
@@ -378,7 +380,7 @@ public sealed class RelayServer : IRelayServer
             // crash. relay.py never saw these, because it read exactly Content-Length
             // bytes and ignored chunked bodies.
             var status = ex.StatusCode;
-            _refusals.Note(Invariant($"{status} body"), Invariant($"[http] {status} POST /now-playing: {ex.Message}"));
+            _refusals.Note(Invariant($"{status} body"), $"[http] {status} POST /now-playing: {ex:message}");
             await ReplyAsync(context, status, status == StatusCodes.Status413PayloadTooLarge ? "too large" : "bad request");
             return;
         }
@@ -504,7 +506,7 @@ public sealed class RelayServer : IRelayServer
             {
                 // Pruned between the check and the read, most likely. relay.py
                 // raised here and dropped the connection with no response.
-                Log.Write($"[http] couldn't read {RefusalLog.Printable(name)} from the art cache: {ex.GetType().Name}: {ex.Message}");
+                Log.Write($"[http] couldn't read {RefusalLog.Printable(name)} from the art cache: {ex:type}");
             }
         }
 
@@ -534,7 +536,7 @@ public sealed class RelayServer : IRelayServer
             return true;
 
         _refusals.Note(verdict == KeyVerdict.NoKeyConfigured ? "401 unset" : $"401 {route} {verdict}",
-            $"[http] 401 {route}: {KeyCheck.Describe(verdict)}");
+            $"[http] 401 {route:public}: {KeyCheck.Describe(verdict):public}");
         await ReplyAsync(context, 401, "unauthorized");
         return false;
     }

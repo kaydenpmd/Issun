@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 
 namespace Issun.Core.State;
@@ -71,7 +70,7 @@ public sealed class PhoneState : IPhoneState
     /// </summary>
     internal CheckinResult Apply(TrackInfo? track, long? seq, BigInteger? uptime, double now)
     {
-        string? note;
+        LogText? note;
         CheckinResult result;
 
         lock (_gate)
@@ -103,7 +102,7 @@ public sealed class PhoneState : IPhoneState
         return result;
     }
 
-    private (CheckinResult Result, string? Note) Decide(long? seq, BigInteger? uptime)
+    private (CheckinResult Result, LogText? Note) Decide(long? seq, BigInteger? uptime)
     {
         // Absent seq always applies, which covers an app build that predates it talking to
         // a receiver that has it, same rule as RELAY_SECRET/RELAY_KEY.
@@ -120,8 +119,7 @@ public sealed class PhoneState : IPhoneState
         if (seqBack > ClockJumpThreshold)
         {
             return (new CheckinResult(true, null),
-                string.Create(CultureInfo.InvariantCulture,
-                    $"[state] accepted push despite older seq (seq={s}, last={last}): {Seconds(seqBack)}s back is no in-flight race, the phone's clock moved backwards"));
+                $"[state] accepted push despite older seq (seq={s}, last={last}): {seqBack:0.###}s back is no in-flight race, the phone's clock moved backwards");
         }
 
         // Also not in relay.py. A push from an app process launched after the
@@ -139,14 +137,11 @@ public sealed class PhoneState : IPhoneState
             if (uptimeBack > seqBack + SameProcessSlack)
             {
                 return (new CheckinResult(true, null),
-                    string.Create(CultureInfo.InvariantCulture,
-                        $"[state] accepted push despite older seq (seq={s}, last={last}): app uptime went {lastUp}s -> {up}s, so a new app process sent it and supersedes the old one"));
+                    $"[state] accepted push despite older seq (seq={s}, last={last}): app uptime went {lastUp}s -> {up}s, so a new app process sent it and supersedes the old one");
             }
         }
 
-        var reason = string.Create(CultureInfo.InvariantCulture, $"dropped out-of-order push (seq={s}, last={last})");
-        return (new CheckinResult(false, reason), "[state] " + reason);
+        LogText reason = $"dropped out-of-order push (seq={s}, last={last})";
+        return (new CheckinResult(false, reason.Full), $"[state] {reason}");
     }
-
-    private static string Seconds(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 }

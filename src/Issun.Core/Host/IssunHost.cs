@@ -64,6 +64,8 @@ public sealed class IssunHost : IIssunHost
     private readonly ActivityBuilder _builder;
     private readonly PresenceWorker _worker;
     private readonly RelayServer _server;
+    // Null where Issun shares no log, which is on Linux.
+    private readonly LogOutbox? _outbox;
     private readonly ITailscale _tailscale;
 #if WINDOWS
     // The Mac app starts at login through the Mac's login items, which its own
@@ -72,14 +74,17 @@ public sealed class IssunHost : IIssunHost
 #endif
 
     private CancellationTokenSource? _cts;
-    private Task? _workerTask;
-    private Task? _background;
+    private Task? _running;
     private TailscaleStatus? _tailscaleStatus;
     private bool _portFailureLogged;
 
     public event Action? Changed;
 
     public IssunHost(IClock? clock = null)
+        : this(clock, LogOutbox.AddressFor(LogOutbox.SystemName), null) { }
+
+    /// <summary>For the tests, which name another system's address and stand in for the receiver.</summary>
+    internal IssunHost(IClock? clock, string? logAddress, HttpMessageHandler? logReceiver)
     {
         _clock = clock ?? SystemClock.Instance;
 
@@ -90,7 +95,12 @@ public sealed class IssunHost : IIssunHost
         MoveLegacyUptimeLog();
 
         _store = new SettingsStore(Paths.SettingsFile, PortProbe.IsFree);
-        _config = new MutableConfig(Locked(_store.Current));
+        _config = new MutableConfig(Locked(_store.Current, logAddress is not null));
+
+        if (logAddress is not null)
+            _outbox = new LogOutbox(logAddress, Paths.SharedLog, () => _config.Settings.ShareLogAs, _clock, logReceiver);
+        if (_config.Settings.SharesLog() == true)
+            Log.UseOutbox(_outbox, soFar: true);
 
         _state = new PhoneState();
         _diag = new PhoneDiagnostics();
@@ -137,7 +147,7 @@ public sealed class IssunHost : IIssunHost
                 PhoneSilent = last > 0 && now - last > Timing.GapThreshold,
                 PhoneVersion = _diag.PhoneVersion,
                 SourceName = _diag.SourceName,
-                DiagSummary = _diag.Latest is null ? "" : _diag.Summary(),
+                DiagSummary = _diag.Latest is null ? "" : _diag.Summary().Full,
                 Discord = _worker.Status,
                 Server = _server.Status,
                 Tailscale = _tailscaleStatus,
@@ -159,14 +169,14 @@ public sealed class IssunHost : IIssunHost
 
         // The equivalent of relay.py's "[init] relay <version>". The first line
         // of every run says which build wrote the lines after it.
-        Log.Write($"[init] {IssunInfo.Wire}");
+        Log.Write($"[init] {IssunInfo.Wire:public}");
         Log.Write($"[init] data in {Paths.DataDir}, settings in {Paths.ConfigDir}");
 
-        _uptime.Line("issun started");
+        _uptime.Line($"issun started");
 
 #if WINDOWS
         try { _autostart.RepairIfMoved(); }
-        catch (Exception ex) { Log.Write($"[autostart] could not check the startup entry: {ex.Message}"); }
+        catch (Exception ex) { Log.Write($"[autostart] could not check the startup entry: {ex:message}"); }
 
         // No installer, so the first run adds the Start menu entry one would have.
         new StartMenuShortcut().Ensure();
@@ -178,20 +188,29 @@ public sealed class IssunHost : IIssunHost
         await RefreshTailscaleAsync();
         await TryStartServerAsync(token);
 
-        _workerTask = Task.Run(() => _worker.RunAsync(token), CancellationToken.None);
-        _background = Task.Run(() => BackgroundAsync(token), CancellationToken.None);
+        _running = Task.WhenAll(
+            Task.Run(() => _worker.RunAsync(token), CancellationToken.None),
+            Task.Run(() => BackgroundAsync(token), CancellationToken.None),
+            Task.Run(() => ShareLogAsync(token), CancellationToken.None));
     }
+
+    /// <summary>Sends the log while it's shared (<see cref="LogOutbox.RunAsync"/>).</summary>
+    internal Task ShareLogAsync(CancellationToken ct) => _outbox?.RunAsync(ct) ?? Task.CompletedTask;
 
     public async Task UpdateSettingsAsync(Settings updated)
     {
         // Only the settings file changes the port (Dec 16, 2026), so a save keeps
         // the port Issun started with, which the server listens on.
-        updated = Locked(updated) with { Port = _config.Settings.Port };
+        updated = Locked(updated, _outbox is not null) with { Port = _config.Settings.Port };
         var problem = Validate(updated);
         if (problem is not null)
             throw new ArgumentException(problem);
 
         var previous = _config.Settings;
+        // First, because a yes doesn't count while lines from before the last
+        // no are left. It would send them.
+        if (updated.SharesLog() == true && previous.SharesLog() != true)
+            _outbox?.StartOver();
         _store.Save(updated);
         _config.Settings = updated;
 
@@ -199,6 +218,18 @@ public sealed class IssunHost : IIssunHost
             Log.Write($"[config] key changed ({updated.Key.Length} characters) — your source needs the new one");
 
         RaiseChanged();
+
+        if (_outbox is null || updated.ShareLogAs == previous.ShareLogAs)
+            return;
+        // Issun asks while it's being set up, so the first yes covers this run
+        // from its start. A yes after a no starts from here.
+        var share = updated.SharesLog() == true;
+        Log.UseOutbox(share ? _outbox : null, soFar: previous.ShareLogAs is null);
+        Log.Write($"[log] sharing the log with the developer is {(share ? "on" : "off"):public}");
+        if (share)
+            _outbox.SendNow();
+        else
+            await _outbox.DeleteAsync();
     }
 
     public async Task<string> RegenerateKeyAsync()
@@ -219,7 +250,7 @@ public sealed class IssunHost : IIssunHost
         }
         catch (Exception ex)
         {
-            Log.Write($"[tailscale] probe failed: {ex.Message}");
+            Log.Write($"[tailscale] probe failed: {ex:message}");
             status = new TailscaleStatus(false, false, null, false, false, "Couldn't ask Tailscale for its status.");
         }
 
@@ -235,14 +266,14 @@ public sealed class IssunHost : IIssunHost
         Log.Write($"[tailscale] turning Funnel on for port {_config.Settings.Port} (requested from the window)");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var result = await _tailscale.EnableFunnelAsync(_config.Settings.Port, timeout.Token);
-        Log.Write($"[tailscale] funnel command {(result.Ok ? "succeeded" : "failed")}: {result.Output.Trim()}");
+        Log.Write($"[tailscale] funnel command {(result.Ok ? "succeeded" : "failed"):public}: {result.Output.Trim()}");
         await RefreshTailscaleAsync();
         return result;
     }
 
     public async Task<(bool Ok, string Output)> EnableUnattendedAsync()
     {
-        Log.Write("[tailscale] turning on Run unattended (requested from the window)");
+        Log.Write($"[tailscale] turning on Run unattended (requested from the window)");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var result = await _tailscale.EnableUnattendedAsync(timeout.Token);
         await RefreshTailscaleAsync();
@@ -251,10 +282,10 @@ public sealed class IssunHost : IIssunHost
 
     public async Task<TailscaleInstallResult> InstallTailscaleAsync()
     {
-        Log.Write("[tailscale] installing Tailscale with winget (requested from the window)");
+        Log.Write($"[tailscale] installing Tailscale with winget (requested from the window)");
         using var timeout = new CancellationTokenSource(TailscaleCli.InstallTimeout + TimeSpan.FromSeconds(30));
         var result = await _tailscale.InstallAsync(timeout.Token);
-        Log.Write($"[tailscale] install {(result.Ok ? "finished" : result.WingetMissing ? "not started: no winget" : "failed")}");
+        Log.Write($"[tailscale] install {(result.Ok ? "finished" : result.WingetMissing ? "not started: no winget" : "failed"):public}");
         await RefreshTailscaleAsync();
         return result;
     }
@@ -267,7 +298,7 @@ public sealed class IssunHost : IIssunHost
             try { return _autostart.IsEnabled; }
             catch (Exception ex)
             {
-                Log.Write($"[autostart] could not read the startup entry: {ex.Message}");
+                Log.Write($"[autostart] could not read the startup entry: {ex:message}");
                 return false;
             }
         }
@@ -278,7 +309,7 @@ public sealed class IssunHost : IIssunHost
             // Enable() says why and returns when it can't register this copy,
             // so this line is written only when Windows has the change.
             if (StartWithWindows == value)
-                Log.Write($"[autostart] {(value ? "Issun will start with Windows" : "Issun will no longer start with Windows")}");
+                Log.Write($"[autostart] {(value ? "Issun will start with Windows" : "Issun will no longer start with Windows"):public}");
             RaiseChanged();
         }
     }
@@ -294,11 +325,10 @@ public sealed class IssunHost : IIssunHost
         _cts.Cancel();
         try
         {
-            if (_workerTask is not null) await _workerTask;
-            if (_background is not null) await _background;
+            if (_running is not null) await _running;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log.Write($"[init] shutdown error: {ex.Message}"); }
+        catch (Exception ex) { Log.Write($"[init] shutdown error: {ex:message}"); }
 
         await _server.DisposeAsync();
         // Owns an HttpClient; disposing cancels lookups still in flight.
@@ -306,7 +336,7 @@ public sealed class IssunHost : IIssunHost
         (_tailscale as IDisposable)?.Dispose();
         _cts.Dispose();
         _cts = null;
-        Log.Write("[init] issun stopped");
+        Log.Write($"[init] issun stopped");
     }
 
     private async Task BackgroundAsync(CancellationToken ct)
@@ -340,7 +370,7 @@ public sealed class IssunHost : IIssunHost
             }
             catch (Exception ex)
             {
-                Log.Write($"[init] background error: {ex.Message}");
+                Log.Write($"[init] background error: {ex:message}");
             }
         }
     }
@@ -363,12 +393,12 @@ public sealed class IssunHost : IIssunHost
             // The server logs each failure itself; this adds the one line that
             // says what happens next, once rather than every fifteen seconds.
             if (!_portFailureLogged)
-                Log.Write($"[http] {ex.Message} Retrying every {PortRetryInterval.TotalSeconds:0}s.");
+                Log.Write($"[http] {ex:message} Retrying every {PortRetryInterval.TotalSeconds:0}s.");
             _portFailureLogged = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Log.Write($"[http] receiver failed to start: {ex.Message}");
+            Log.Write($"[http] receiver failed to start: {ex:message}");
         }
         finally
         {
@@ -388,13 +418,13 @@ public sealed class IssunHost : IIssunHost
             if (File.Exists(Paths.LegacyUptimeLog) && !File.Exists(Paths.UptimeLog))
             {
                 File.Move(Paths.LegacyUptimeLog, Paths.UptimeLog);
-                Log.Write($"[uptime] check-in history renamed to {Path.GetFileName(Paths.UptimeLog)}");
+                Log.Write($"[uptime] check-in history renamed to {Path.GetFileName(Paths.UptimeLog):public}");
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"[uptime] could not rename {Paths.LegacyUptimeLog} to {Path.GetFileName(Paths.UptimeLog)}: {ex.Message}. "
-                      + "New entries go to the new file; the old one is untouched.");
+            Log.Write($"[uptime] could not rename {Paths.LegacyUptimeLog} to {Path.GetFileName(Paths.UptimeLog):public}: {ex:message}. "
+                      + $"New entries go to the new file; the old one is untouched.");
         }
     }
 
@@ -405,12 +435,17 @@ public sealed class IssunHost : IIssunHost
     /// wherever settings enter the running app, at load and at Apply, so a
     /// hand-edited or relay-era settings.json can't turn them back on where
     /// nobody can see it.
+    ///
+    /// The answer about the log is one of them where Issun has no address for
+    /// its logs, which is on Linux (<see cref="LogOutbox.AddressFor"/>). So an
+    /// answer in a settings.json from a Windows PC goes with the next save.
     /// </summary>
-    private static Settings Locked(Settings s) => s with
+    internal static Settings Locked(Settings s, bool sharesLog) => s with
     {
         StatusLine = "state",
         ShowAlbum = false,
         ArtMinScore = new Settings().ArtMinScore,
+        ShareLogAs = sharesLog ? s.ShareLogAs : null,
     };
 
     private static string? Validate(Settings s)
@@ -427,7 +462,7 @@ public sealed class IssunHost : IIssunHost
     private void RaiseChanged()
     {
         try { Changed?.Invoke(); }
-        catch (Exception ex) { Log.Write($"[init] a Changed handler threw: {ex.Message}"); }
+        catch (Exception ex) { Log.Write($"[init] a Changed handler threw: {ex:message}"); }
     }
 
     /// <summary>

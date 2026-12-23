@@ -114,7 +114,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     {
         if (track is null)
         {
-            Log.Write("[art] asked to resolve artwork with no track");
+            Log.Write($"[art] asked to resolve artwork with no track");
             return ArtworkResult.None;
         }
 
@@ -390,7 +390,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         }
         catch (FormatException ex)
         {
-            Log.Write($"[art] store id {storeId}: album link dropped, collectionViewUrl is malformed ({ex.Message})");
+            Log.Write($"[art] store id {storeId}: album link dropped, collectionViewUrl is malformed ({ex:message})");
             return null;
         }
     }
@@ -491,7 +491,7 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         if (NoteOnce("upload-no-base", key))
         {
             Log.Write($"[art] uploaded cover for {title} — {artist} is saved but unused: no public address "
-                + "for Discord to fetch it from (set PUBLIC_BASE, or turn on Tailscale Funnel)");
+                + $"for Discord to fetch it from (set PUBLIC_BASE, or turn on Tailscale Funnel)");
         }
         return null;
     }
@@ -580,9 +580,9 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
         {
             var confidence = PyFormat.Fixed2(found.Confidence);
             if (!accepted)
-                Log.Write($"[art] nothing related ({confidence}): {title} — {artist}");
+                Log.Write($"[art] nothing related ({confidence:public}): {title} — {artist}");
             else if (found.Confidence < WeakMatchBelow)
-                Log.Write($"[art] weak match ({confidence}): {title} — {artist} → {found.Album}");
+                Log.Write($"[art] weak match ({confidence:public}): {title} — {artist} → {found.Album}");
         }
 
         return accepted ? (found.Artwork, found.Album) : null;
@@ -662,12 +662,11 @@ public sealed class ArtworkResolver : IArtworkResolver, IDisposable
     /// <summary>Apple serves any size from the same path; 512 is what Discord displays well.</summary>
     private static string Upscale(string artworkUrl100) => artworkUrl100.Replace("100x100bb", "512x512bb");
 
-    private static string Describe(Exception ex) => ex switch
+    private static LogText Describe(Exception ex) => ex switch
     {
-        LookupException => ex.Message,
-        HttpRequestException http => http.Message,
-        JsonException json => $"invalid JSON ({json.Message})",
-        _ => $"{ex.GetType().Name}: {ex.Message}",
+        LookupException or HttpRequestException => $"{ex:message}",
+        JsonException => $"invalid JSON ({ex:message})",
+        _ => $"{ex:type}",
     };
 
     /// <summary>True the first time <paramref name="what"/> is noted for this track.</summary>

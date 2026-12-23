@@ -35,6 +35,10 @@ If your PC doesn't have Flatpak yet, set it up first with the steps on [flathub.
 
 Issun gets its updates from its own Flatpak repository, as your other Flatpak apps get theirs. It keeps running after you close its window. To stop it on GNOME, press Ctrl+Q in its window, or click its close button under Background Apps in the system menu. On KDE Plasma, choose **Quit** from the main menu in its window's toolbar, or press Ctrl+Q. To remove it, remove it in GNOME Software or Discover, or run `flatpak uninstall io.github.kaydenpmd.Issun`.
 
+## Log sharing
+
+On Windows and on a Mac, Issun asks during setup whether it can share its log with the developer, who uses it to find and fix problems. The log says what Issun did, when, and what went wrong, with the versions of Issun and of Windows or macOS, the offset from UTC, and a random number that stands for your copy of Issun. Issun takes out names, songs, IP addresses, links, and file locations before it sends the log. To change your answer on Windows, use **Diagnostic data** under About in Issun's window. On a Mac, use **Share App Analytics** in the General pane of Issun's settings.
+
 ## Connect a source
 
 Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and on Linux and its settings on the Mac show them too.

@@ -52,7 +52,7 @@ public sealed class DiscordText
         // so the first short title ("i", Kendrick Lamar) wrote 189 identical
         // lines over one song.
         if (_paddedSeen.Add(text))
-            Log.Write($"[rpc] padded {label} {PyText.Repr(text)} — Discord requires 2+ characters");
+            Log.Write($"[rpc] padded {label:public} {PyText.Repr(text)} — Discord requires 2+ characters");
 
         return text + new string(InvisiblePad, MinField - length);
     }

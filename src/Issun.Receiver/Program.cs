@@ -34,8 +34,7 @@ if (args.Contains(FlatpakSandbox.ProbeArgument))
 var demo = args.Contains("--demo");
 var folder = demo ? DemoHost.Folder : Paths.ConfigDir;
 Log.UseFile(demo ? Path.Combine(DemoHost.Folder, "issun.log") : Paths.LogFile);
-Log.Write($"[receiver] {IssunInfo.Wire} starting as process {Environment.ProcessId}" +
-    (args.Length > 0 ? $" with {string.Join(' ', args)}" : ""));
+Log.Write($"[receiver] {IssunInfo.Wire:public} starting as process {Environment.ProcessId}{(args.Length > 0 ? " with " : ""):public}{string.Join(' ', args)}");
 
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 {
@@ -44,7 +43,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 };
 TaskScheduler.UnobservedTaskException += (_, e) =>
 {
-    Log.Write($"[receiver] a background task failed unobserved: {e.Exception.GetBaseException().Message}");
+    Log.Write($"[receiver] a background task failed unobserved: {e.Exception.GetBaseException():message}");
     e.SetObserved();
 };
 // Since .NET 10, the runtime leaves SIGTERM to the system, which ends the
@@ -56,14 +55,14 @@ TaskScheduler.UnobservedTaskException += (_, e) =>
 // status a shell reports for a process that SIGTERM ended.
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ =>
 {
-    Log.Write("[receiver] stopped by SIGTERM");
+    Log.Write($"[receiver] stopped by SIGTERM");
     Environment.Exit(143);
 });
 
 using var instance = ReceiverLock.TryTake(Path.Combine(folder, "receiver.lock"));
 if (instance is null)
 {
-    Log.Write("[receiver] another receiver is already running for this user, so this one is stopping");
+    Log.Write($"[receiver] another receiver is already running for this user, so this one is stopping");
     using var output = Console.OpenStandardOutput();
     output.Write("{\"event\":\"alreadyRunning\"}\n"u8);
     Log.Flush();
@@ -86,7 +85,7 @@ try
     var running = loop.RunAsync();
     if (watch is not null)
     {
-        Log.Write("[sandbox] in Flatpak's sandbox: while Discord or tailscaled can't be reached, a new sandbox checks for them every 15 s");
+        Log.Write($"[sandbox] in Flatpak's sandbox: while Discord or tailscaled can't be reached, a new sandbox checks for them every 15 s");
         using var stopWatching = new CancellationTokenSource();
         var watching = watch.RunAsync(stopWatching.Token);
         if (await Task.WhenAny(running, watching) == watching && await watching is { } reason)
@@ -102,7 +101,7 @@ try
         await watching;
     }
     await running;
-    Log.Write("[receiver] stopped");
+    Log.Write($"[receiver] stopped");
     return 0;
 }
 catch (Exception ex)
@@ -122,6 +121,6 @@ int? Number(string name)
         return null;
     if (at + 1 < args.Length && int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var n))
         return n;
-    Log.Write($"[receiver] ignoring {name}, which takes a number");
+    Log.Write($"[receiver] ignoring {name:public}, which takes a number");
     return null;
 }

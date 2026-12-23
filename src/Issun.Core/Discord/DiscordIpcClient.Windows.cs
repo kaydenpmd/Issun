@@ -55,7 +55,7 @@ public sealed partial class DiscordIpcClient
         {
             present = null;
             if (Interlocked.Exchange(ref _enumerationFailureLogged, 1) == 0)
-                Log.Write($"[rpc] couldn't list named pipes ({ex.Message}); trying each Discord pipe in turn");
+                Log.Write($"[rpc] couldn't list named pipes ({ex:message}); trying each Discord pipe in turn");
         }
 
         for (var i = 0; i < PipeCount; i++)

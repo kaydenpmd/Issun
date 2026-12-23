@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using Issun.Core;
@@ -48,7 +47,7 @@ public sealed class UiState
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             // Worst case the tray hint is shown a second time; not worth more than a line.
-            Log.Write($"[ui] couldn't read {path} ({ex.Message}); starting from defaults");
+            Log.Write($"[ui] couldn't read {path} ({ex:message}); starting from defaults");
         }
         return new UiState(path, new Data(false));
     }
@@ -63,7 +62,7 @@ public sealed class UiState
         if (place == _data.MainWindow)
             return;
         Save(_data with { MainWindow = place });
-        Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] the main window's place is kept for the next start: {place.X},{place.Y}, {place.Width:0}x{place.Height:0} epx inside{(place.Maximized ? ", maximized" : "")}"));
+        Log.Write($"[ui] the main window's place is kept for the next start: {place.X},{place.Y}, {place.Width:0}x{place.Height:0} epx inside{(place.Maximized ? ", maximized" : ""):public}");
     }
 
     private void Save(Data data)
@@ -76,7 +75,7 @@ public sealed class UiState
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"[ui] couldn't save {_path} ({ex.Message})");
+            Log.Write($"[ui] couldn't save {_path} ({ex:message})");
         }
     }
 }

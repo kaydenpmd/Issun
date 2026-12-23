@@ -52,7 +52,8 @@ public sealed partial class SetupView : UserControl
             {
                 SetupPage.Tailscale => new StepSlot(TailscaleStep, TailscaleTitle),
                 SetupPage.Source => new StepSlot(SourceStep, SourceTitle),
-                _ => new StepSlot(StartStep, StartTitle),
+                SetupPage.StartWithWindows => new StepSlot(StartStep, StartTitle),
+                _ => new StepSlot(ShareStep, ShareTitle),
             };
             _slots[page] = slot;
         }
@@ -62,7 +63,9 @@ public sealed partial class SetupView : UserControl
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SetupViewModel.TailscaleError) && !string.IsNullOrEmpty(ViewModel.TailscaleError))
-            ShowTailscaleReason();
+            ShowReason(TailscaleReason);
+        if (e.PropertyName == nameof(SetupViewModel.ShareLogError) && ViewModel.ShareLogError is not null)
+            ShowReason(ShareReason);
         if (e.PropertyName != nameof(SetupViewModel.Page) || ViewModel.Page == _shown)
             return;
         // Microsoft's horizontal slide, "to show that sibling pages appear next
@@ -73,7 +76,7 @@ public sealed partial class SetupView : UserControl
         // stays still when Windows' animation effects are off.
         var forward = ViewModel.Page > _shown;
         var effect = forward ? SlideNavigationTransitionEffect.FromRight : SlideNavigationTransitionEffect.FromLeft;
-        Log.Write($"[setup] slide {(forward ? "from the right" : "from the left")} to the {SetupViewModel.Describe(ViewModel.Page)} page");
+        Log.Write($"[setup] slide {(forward ? "from the right" : "from the left"):public} to the {SetupViewModel.Describe(ViewModel.Page):public} page");
         _shown = ViewModel.Page;
         var slot = StepFor(_shown);
         Pages.Navigate(typeof(SetupStep), slot, new SlideNavigationTransitionInfo { Effect = effect });
@@ -84,7 +87,7 @@ public sealed partial class SetupView : UserControl
 
     /// <summary>
     /// The reason why Next or a button on the Tailscale page didn't go through
-    /// is the page's last line. Where the page scrolls, which it does at a
+    /// is the page's last line, and so is Finish's on the last page. Where the page scrolls, which it does at a
     /// large text size or in a short window, the line was behind the row of
     /// buttons, so Next seemed to do nothing (text size 225%, the guidelines
     /// check of Dec 27, 2026). Microsoft's guide for error messages asks an
@@ -92,13 +95,13 @@ public sealed partial class SetupView : UserControl
     /// window's page never moves by itself. Queued, so the bindings that show
     /// the line have run.
     /// </summary>
-    private void ShowTailscaleReason() =>
+    private void ShowReason(ErrorLine reason) =>
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             Scroller.UpdateLayout();
             if (Scroller.ScrollableHeight <= 0)
                 return;
-            Log.Write($"[setup] the page scrolls ({Scroller.ScrollableHeight:0} epx), so the reason on the Tailscale page is brought into view");
-            TailscaleReason.StartBringIntoView();
+            Log.Write($"[setup] the page scrolls ({Scroller.ScrollableHeight:0} epx), so the reason on the {SetupViewModel.Describe(ViewModel.Page):public} page is brought into view");
+            reason.StartBringIntoView();
         });
 }

@@ -41,7 +41,7 @@ internal sealed class UploadedArt
         {
             // Not fatal: store-ID and search artwork don't touch the disk. Every
             // later write will fail and be logged too.
-            Log.Write($"[art] cannot create art cache {Directory}: {ex.Message}");
+            Log.Write($"[art] cannot create art cache {Directory}: {ex:message}");
         }
     }
 
@@ -143,7 +143,7 @@ internal sealed class UploadedArt
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.Write($"[art] could not list art cache {Directory} to prune it: {ex.Message}");
+                Log.Write($"[art] could not list art cache {Directory} to prune it: {ex:message}");
                 return;
             }
 
@@ -155,7 +155,7 @@ internal sealed class UploadedArt
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    Log.Write($"[art] could not prune {stale.Name}: {ex.Message}");
+                    Log.Write($"[art] could not prune {stale.Name}: {ex:message}");
                 }
             }
 
@@ -169,7 +169,7 @@ internal sealed class UploadedArt
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.Write($"[art] could not clear abandoned temp files in {Directory}: {ex.Message}");
+                Log.Write($"[art] could not clear abandoned temp files in {Directory}: {ex:message}");
             }
         }
     }
@@ -234,7 +234,7 @@ internal sealed class UploadedArt
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"[art] could not delete {Path.GetFileName(path)}: {ex.Message}");
+            Log.Write($"[art] could not delete {Path.GetFileName(path)}: {ex:message}");
         }
     }
 }

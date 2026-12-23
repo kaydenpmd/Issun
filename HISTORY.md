@@ -1252,6 +1252,10 @@ The owner had said "you haven't been keeping my apps uniform enough" and "i want
 
 **Not checked.** No CI run makes a real login item, crosses midnight, has a screen shorter than the setup window, uses VoiceOver, or runs macOS 15 or 26. Whether setup opens in front the first time a person runs Issun isn't known either, because in CI Issun isn't the active app until a click. The site's Mac picture shows the old Source pane, so it has to be taken again with the release that has this change.
 
+## Dec 23, 2026: 2026.12.22-dev without its Mac app
+
+Run 51225888763 released d291894 as 2026.12.22-dev with the .exe alone. GitHub never gave its Mac job an xcode-27 runner, so the job ended cancelled with no steps, and its annotation said it "was not acquired by Runner of type hosted even after multiple attempts". The release job went ahead, because its condition needs only the Windows build, and the site kept offering 2026.12.18.1-dev's zip. A rerun of the failed jobs started at 3:01 AM and passed, and at 3:08 AM the release job's second run added the zip to the release and the site.
+
 ## Dec 24, 2026: Issun checked against the rules of Dec 23, 2026
 
 The session "Everything" had a helper check Issun against the four rules of the global CLAUDE.md that changed on Dec 23, 2026: public-facing text, interface text, keeping every project level, and following existing design standards. The helper checked what's new in each since Issun's last check. The work is on the branch `recheck-2026-12-24`, on top of be8775c, so it covers the Mac's change of Dec 23 too. It changed notes and no code.
@@ -1528,3 +1532,44 @@ Claude read what was left of the low findings of Nov 27, 2026 (`reviews\2026-11-
 - `--screenshot`'s pictures of the main window and of setup's three pages, in dark and light, are the same from both copies, pixel for pixel. With `--expanded`, the demo's history no longer has its empty lines.
 
 **Not checked.** A cover that fails in a person's own use. On GNOME and KDE the tests load `covers.py` and `Cover.qml` without the rest of the window.
+
+## Dec 30, 2026: sharing the log, changed as the owner asked on Dec 29
+
+The log sharing of Dec 23, 2026, on the branch `log-sharing` (2b912f4), was never released. On Dec 29, 2026, the owner said yes to it with changes, and the branch `log-sharing-dec30` has it with them, on top of 7e85fe4. It isn't released. CLAUDE.md says how it works now ("Sharing the log", "The setup window" and "The Mac app").
+
+**What changed from the version of Dec 23:**
+
+- The words. The owner asked: "make sure wording either matches my ios wording (where applicable) or uses those platforms' etiquette". Windows has the words of Nuzzle's Windows app, and the Mac has Ammy's.
+- The question opens with neither answer picked, as the owner said on Dec 29, 2026. It had Yes picked before, because Microsoft's guidance on wizards asks for a default for every choice.
+- An error says what went wrong and what to do, as the rulebook asks since Dec 27, 2026, and its technical text is only in the log. Before, it said "Couldn't save:" and then the system's own message.
+- The Mac's question is a page of setup, because the Mac's setup has had pages since Dec 23, 2026. Before, it was a switch in setup's last section.
+- Issun for Linux has no address to send to. Before, it was only `Locked()`, which drops the answer there, that kept it from sending.
+
+**What Finish does before an answer.** It isn't available until there's one. Skip ends setup without an answer, and Cancel, Esc and closing the window save nothing. Others do this:
+
+- Windows' own setup has a page for each privacy setting, with two choices and neither picked. Next isn't available until one is, and moving the focus to a choice doesn't pick it (`webapps\inclusiveOobe\js\oobesettings-multipage-vm.js` and `view\oobesettings-multipage-main.html` of `Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy`, on this PC's build 26300).
+- Microsoft's guide to radio buttons, written for Windows 7 and updated on Mar 11, 2025, leaves out the default where a person has to make the choice themself for safety, security or legal reasons, and shows an error message to a person who goes on without one. Its guide to wizards accepts an unavailable button where the reason is obvious, and here the two empty buttons are all there is on the page.
+- winget asks its Y or N again until it gets one (`ExecutionReporter.cpp`, winget-cli 3cd3092).
+- Brave's setup has the question on its last page as check boxes that are already ticked, and Finish saves them (brave-core 84048c8). Ubuntu's setup has two choices with "don't share" picked (ubuntu-desktop-provision 0c6ed2a). Both start with an answer picked, which the owner doesn't want.
+
+**The Mac's own words.** macOS 27.0.1's setup has a page named App Analytics. System Settings has a sheet, Improve Assistive Voice Features, whose buttons are "Share with Apple" and "Don’t Share", and later a switch with a line under it. macOS' page Update Mac Automatically has its choice as two buttons too. All of them are from applelocalization.com, read on Dec 30, 2026. Open at Login was the last page and took effect when Done closed setup. It takes effect on Continue now.
+
+**The log lines since Dec 23.** Every log line that the branch didn't have, in C# and in Swift, and every value that a line makes public was gone through one by one. A counted run of the tests wrote 1,249 lines, and 250 of them have a private value in `issun.log`: 208 a file's location, 36 a song, four the computer's name, one a number and one a link. None of those values was in the copy for the developer.
+
+**Nothing leaves a test.** `NothingLeaves.cs` ends the tests' run when a test tries to reach the real address, or when a private value from the tests gets into a line's copy for the developer. Both were tried once with a test made for it. With the song's title made public in `ActivityBuilder`, the privacy test failed as well.
+
+**The tests.** All 1,348 pass on Windows, in 10 seconds as three runs at a time and in 10 seconds as one. All 1,258 for Linux passed three times in a row in this PC's Ubuntu, in a network with only localhost, built the way of Dec 23, 2026.
+
+**Real windows.** A hidden desktop (CLAUDE.md, "Real windows that nobody sees") opened setup and the main window of the demo and posted keys to them.
+
+- On arrival neither answer is picked and Finish isn't available. Enter does nothing. Tab goes to Finish, Cancel, Share with Kayden, Back and Skip and doesn't pick anything, and Enter on an answer that has the focus doesn't pick it either. An arrow key picks, and then Finish is ready.
+- After Finish with Share with Kayden, the switch under About is on. With the switch turned off, Set up again shows Don't share.
+- Esc, Skip, the title bar's X, and Cancel after a pick each close setup with nothing shared, and the question still has no answer.
+- In a build whose settings can't be saved, Finish stays on the page and says "This setting couldn't be saved. Try again.", and the switch goes back and says the same in its card. Setup's smallest window still shows the whole page. At a large text size the page scrolls, and setup then brings the line into view with the code that does it for the Tailscale page's reason. That wasn't tried on this page. The main window never scrolls by itself, so there the card's line can be out of sight below until the person scrolls.
+- The demo keeps `window.json` in `%TEMP%\Issun demo`, and with an old one there setup doesn't open by itself. So each run got a temporary folder of its own.
+
+**The Mac's Swift on this PC.** This PC's Ubuntu has Swift 6.4.4 and the SDKs of Xcode 27.1 since Dec 25, 2026 (`ios-builds\NOTES.md` in Kayden's PC). There `swiftc -parse` reads every Swift file, the UI tests included, and `swiftc -typecheck` reads the app's files against the Mac's SDK in Swift 6 mode, for `arm64-apple-macosx15.0`. It ended without an error after 1 minute 48 seconds. The UI tests are only parsed, because XCTest's module for the Mac isn't set up there.
+
+**Going over the change** by hand, from `/simplify`'s four angles: setup's `FinishAsync` gets the answer instead of looking at which button was pressed, the switch logs its change in the words of the other switches, the two test classes that count the shared log's lines are in one xunit collection, and code that the change had rearranged without need went back to what it was.
+
+**Not tested.** Narrator, a contrast theme and the sandbox test's new checks, because Windows Sandbox opens a window on the owner's desktop. No log of this version has gone to logs.kaydenpmd.net.

@@ -5,7 +5,7 @@
 #
 #   pwsh tools/sandbox/run.ps1                 # build, test, close the sandbox
 #   pwsh tools/sandbox/run.ps1 -Keep           # leave the sandbox open after
-#   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, again, tray, update, uninstall
+#   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, log, again, tray, update, uninstall
 #   pwsh tools/sandbox/run.ps1 -Steps shots    # pictures of every screen, with the demo's songs
 #   pwsh tools/sandbox/run.ps1 -Steps listing -Screen 1440x900
 #                                              # the listing's pictures: the demo's windows on a 16:10 desktop
@@ -20,7 +20,7 @@
 # Results go to %LOCALAPPDATA%\IssunSandbox\<time>\out: report.txt (every line
 # that failed starts with FAIL), screenshots, and Issun's own logs.
 param(
-    [string[]]$Steps = @("first", "again", "tray", "update", "uninstall"),
+    [string[]]$Steps = @("first", "log", "again", "tray", "update", "uninstall"),
     [switch]$Keep,
     [switch]$NoBuild,
     # A song list for the demo in place of the one tools\demo_songs.py

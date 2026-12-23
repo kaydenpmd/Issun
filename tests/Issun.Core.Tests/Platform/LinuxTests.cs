@@ -41,8 +41,9 @@ public class LinuxTests
     {
         var fresh = new SandboxView(["/run/user/1000/discord-ipc-0"], true);
 
-        Assert.Equal("a new sandbox reaches Discord at /run/user/1000/discord-ipc-0 and tailscaled, which this one can't",
-            FlatpakSandbox.WhatsNew(needDiscord: true, needTailscale: true, fresh));
+        var reason = FlatpakSandbox.WhatsNew(needDiscord: true, needTailscale: true, fresh)!;
+        Assert.Equal("a new sandbox reaches Discord at /run/user/1000/discord-ipc-0 and tailscaled, which this one can't", reason.Full);
+        Assert.Equal("a new sandbox reaches Discord at <private> and tailscaled, which this one can't", reason.Shared);
         Assert.Null(FlatpakSandbox.WhatsNew(needDiscord: false, needTailscale: false, fresh));
         Assert.Null(FlatpakSandbox.WhatsNew(needDiscord: true, needTailscale: true, new SandboxView([], false)));
     }
@@ -59,7 +60,7 @@ public class LinuxTests
             lookFresh: _ =>
             {
                 asked++;
-                return Task.FromResult<(SandboxView?, string?)>((new SandboxView(["/run/user/1000/discord-ipc-0"], true), null));
+                return Task.FromResult<(SandboxView?, LogText?)>((new SandboxView(["/run/user/1000/discord-ipc-0"], true), null));
             },
             interval: TimeSpan.FromMilliseconds(20));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -69,7 +70,7 @@ public class LinuxTests
         Assert.Equal(0, asked);
         connected = false;
 
-        Assert.Equal("a new sandbox reaches Discord at /run/user/1000/discord-ipc-0, which this one can't", await running);
+        Assert.Equal("a new sandbox reaches Discord at /run/user/1000/discord-ipc-0, which this one can't", (await running)!.Full);
         Assert.Equal(1, asked);
     }
 
@@ -80,7 +81,7 @@ public class LinuxTests
             discordConnected: () => false,
             tailscaleRunning: () => true,
             lookHere: (_, _, _) => Task.FromResult(new SandboxView([], true)),
-            lookFresh: _ => Task.FromResult<(SandboxView?, string?)>((null, "flatpak-spawn exited 1")),
+            lookFresh: _ => Task.FromResult<(SandboxView?, LogText?)>((null, $"flatpak-spawn exited 1")),
             interval: TimeSpan.FromMilliseconds(20));
         using var log = Log.Capture();
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));

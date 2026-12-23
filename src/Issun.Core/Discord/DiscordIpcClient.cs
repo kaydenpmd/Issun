@@ -236,7 +236,7 @@ public sealed partial class DiscordIpcClient : IDiscordClient
                 }
                 catch (Exception ex)
                 {
-                    Log.Write($"[rpc] couldn't send Discord a CLOSE ({ex.Message}); closing the pipe anyway");
+                    Log.Write($"[rpc] couldn't send Discord a CLOSE ({ex:message}); closing the pipe anyway");
                 }
             }
 
@@ -407,7 +407,7 @@ public sealed partial class DiscordIpcClient : IDiscordClient
         {
             // The frame was read whole, so the stream is still in step; only
             // this frame is lost. Skipping it is better than dropping the connection.
-            Log.Write(string.Create(CultureInfo.InvariantCulture, $"[rpc] ignored an unreadable frame from Discord (opcode {op}: {ex.Message})"));
+            Log.Write($"[rpc] ignored an unreadable frame from Discord (opcode {op}: {ex:message})");
             return (op, null);
         }
     }

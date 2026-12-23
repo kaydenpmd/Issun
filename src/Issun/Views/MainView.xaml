@@ -404,7 +404,8 @@
                  microsoft/WinUI-Gallery d6719cc, Feb 18, 2026): the name as the
                  header, the app's icon as the header icon, and the version at
                  the right in the secondary text color, selectable. A card,
-                 not the Gallery's expander, as Issun has nothing to put in one.
+                 not the Gallery's expander, as Issun has none of the links
+                 the Gallery keeps in one.
                  It was a centered gray line under Log (the look audit's M7, Nov 27,
                  2026). -->
             <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
@@ -414,6 +415,29 @@
                 </tk:SettingsCard.HeaderIcon>
                 <TextBlock Text="{x:Bind core:IssunInfo.Version, Mode=OneTime}" IsTextSelectionEnabled="True"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </tk:SettingsCard>
+
+            <!-- Whether the log goes to the developer, right under the version,
+                 where the owner asked for it on Dec 23, 2026 ("and actually put
+                 diagnostic data with version"). EarTrumpet has its check box
+                 for crash data on its About page, under the version, and AI Dev
+                 Gallery has its card for diagnostic data right above About
+                 (design library, cross-platform/log-sharing). The name is
+                 PowerToys' for the same setting, and the icon, E9D9, is the one
+                 that PowerToys, AI Dev Gallery and Windows Settings give it. A
+                 toggle switch, because it applies at once. The description has
+                 the words of the iPhone app's switch, as Nuzzle's has. -->
+            <tk:SettingsCard Header="Diagnostic data" Style="{StaticResource Row}">
+                <tk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE9D9;" />
+                </tk:SettingsCard.HeaderIcon>
+                <tk:SettingsCard.Description>
+                    <StackPanel>
+                        <TextBlock Text="Help Kayden improve Issun by sharing app activity and errors with him. Names, songs, addresses, and file locations are never shared." Style="{StaticResource Caption}" />
+                        <v:ErrorLine Text="{x:Bind ViewModel.ShareLogError}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </tk:SettingsCard.Description>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.ShareLog, Mode=TwoWay}" AutomationProperties.Name="Diagnostic data" AutomationProperties.AutomationId="ShareLog" />
             </tk:SettingsCard>
         </StackPanel>
         </Grid>

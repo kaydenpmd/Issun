@@ -64,11 +64,11 @@ public sealed class SingleInstance : IDisposable
         {
             using (quit)
                 quit.Set();
-            Log.Write("[install] asked the running Issun to quit");
+            Log.Write($"[install] asked the running Issun to quit");
         }
         else
         {
-            Log.Write("[install] the running Issun is a build that can't be asked to quit");
+            Log.Write($"[install] the running Issun is a build that can't be asked to quit");
         }
         var deadline = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadline)
@@ -129,7 +129,7 @@ public sealed class SingleInstance : IDisposable
     /// <summary>True once the copy that's quitting has let go of the mutex, which is then this thread's.</summary>
     private static bool WaitForQuit(Mutex mutex)
     {
-        Log.Write("[ui] another copy of Issun is quitting, so this one waits for it");
+        Log.Write($"[ui] another copy of Issun is quitting, so this one waits for it");
         var waited = Stopwatch.StartNew();
         try
         {
@@ -153,7 +153,7 @@ public sealed class SingleInstance : IDisposable
         _wait ??= ThreadPool.RegisterWaitForSingleObject(_showRequest, (_, _) =>
         {
             try { onShowRequested(); }
-            catch (Exception ex) { Log.Write($"[ui] couldn't show the window for a second launch: {ex.Message}"); }
+            catch (Exception ex) { Log.Write($"[ui] couldn't show the window for a second launch: {ex:message}"); }
         }, null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
@@ -163,9 +163,9 @@ public sealed class SingleInstance : IDisposable
         _quitWait ??= ThreadPool.RegisterWaitForSingleObject(_quitRequest, (_, _) =>
         {
             _askedToQuit = true;
-            Log.Write("[ui] asked to quit by another copy of Issun (an update or uninstall)");
+            Log.Write($"[ui] asked to quit by another copy of Issun (an update or uninstall)");
             try { onQuitRequested(); }
-            catch (Exception ex) { Log.Write($"[ui] couldn't quit when asked: {ex.Message}"); }
+            catch (Exception ex) { Log.Write($"[ui] couldn't quit when asked: {ex:message}"); }
         }, null, Timeout.Infinite, executeOnlyOnce: true);
     }
 

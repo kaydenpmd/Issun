@@ -109,7 +109,7 @@ public sealed class CoverLoader
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] cover art didn't load from {Describe(url)}: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] cover art didn't load from {Describe(url)}: {ex:type}");
             return null;
         }
     }
@@ -124,7 +124,7 @@ public sealed class CoverLoader
             var comma = url.IndexOf(',');
             if (comma < 0 || !url[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
             {
-                Log.Write("[ui] cover art data URL isn't base64");
+                Log.Write($"[ui] cover art data URL isn't base64");
                 return null;
             }
             return Convert.FromBase64String(url[(comma + 1)..]);

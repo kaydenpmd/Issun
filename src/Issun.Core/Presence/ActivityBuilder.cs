@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 
 namespace Issun.Core.Presence;
@@ -61,9 +60,11 @@ public sealed class ActivityBuilder : IActivityBuilder
         var fitted = LinkFit.For(url, MaxUrl);
         if (fitted != url && _linkNoticeSeen.Add(url))
         {
-            Log.Write(fitted is null
-                ? $"[rpc] dropped the {label} link: {url.Length} characters, over Discord's {MaxUrl}, and no shorter form of it is known to work"
-                : $"[rpc] shortened the {label} link from {url.Length} to {fitted.Length} characters to fit Discord's {MaxUrl}");
+            Log.Write(fitted switch
+            {
+                null => $"[rpc] dropped the {label:public} link: {url.Length} characters, over Discord's {MaxUrl}, and no shorter form of it is known to work",
+                _ => $"[rpc] shortened the {label:public} link from {url.Length} to {fitted.Length} characters to fit Discord's {MaxUrl}",
+            });
         }
         return fitted;
     }
@@ -134,7 +135,7 @@ public sealed class ActivityBuilder : IActivityBuilder
             var storeId = PyText.Strip(track.StoreId ?? "");
             Log.Write($"[art] UNRESOLVED {title} — {artist} [{album}] "
                       + $"store_id={(storeId.Length > 0 ? storeId : "none")} "
-                      + $"uploaded_jpeg={(string.IsNullOrEmpty(track.ArtworkB64) ? "no" : "yes")}");
+                      + $"uploaded_jpeg={(string.IsNullOrEmpty(track.ArtworkB64) ? "no" : "yes"):public}");
         }
 
         return new DiscordActivity
@@ -234,8 +235,7 @@ public sealed class ActivityBuilder : IActivityBuilder
 
         if (_unusablePositionSeen.Add(key))
         {
-            Log.Write(string.Create(CultureInfo.InvariantCulture,
-                $"[playhead] unusable position for {title} (duration={duration}, elapsed={elapsed}) — sending it without a progress bar"));
+            Log.Write($"[playhead] unusable position for {title} (duration={duration}, elapsed={elapsed}) — sending it without a progress bar");
         }
         return (null, null);
     }

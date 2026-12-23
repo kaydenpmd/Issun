@@ -51,6 +51,7 @@ public class SettingsStoreTests : IDisposable
             ShowAlbum = true,
             PublicRead = true,
             ArtMinScore = 0.5,
+            ShareLogAs = "0123456789abcdef",
         };
         Settings? raised = null;
         store.Changed += s => raised = s;
@@ -60,6 +61,17 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(updated, store.Current);
         Assert.Equal(updated, raised);
         Assert.Equal(updated, new SettingsStore(SettingsPath).Current);
+    }
+
+    [Fact]
+    public void The_answer_about_the_log_is_missing_until_there_is_one_and_a_no_is_kept()
+    {
+        var store = new SettingsStore(SettingsPath);
+        Assert.Null(store.Current.SharesLog());
+
+        store.Save(store.Current.WithLogShared(false));
+
+        Assert.False(new SettingsStore(SettingsPath).Current.SharesLog());
     }
 
     [Fact]
@@ -189,6 +201,7 @@ public class SettingsStoreTests : IDisposable
         ShowAlbum = true,
         PublicRead = true,
         ArtMinScore = 0.5,
+        ShareLogAs = "0123456789abcdef",
     };
 
     /// <summary>That file, as JSON, with one field's value replaced.</summary>
@@ -202,6 +215,7 @@ public class SettingsStoreTests : IDisposable
             ["showAlbum"] = "true",
             ["publicRead"] = "true",
             ["artMinScore"] = "0.5",
+            ["shareLogAs"] = "\"0123456789abcdef\"",
         };
         fields[field] = json;
         return "{\n" + string.Join(",\n", fields.Select(f => $"  \"{f.Key}\": {f.Value}")) + "\n}\n";
@@ -222,6 +236,7 @@ public class SettingsStoreTests : IDisposable
     [InlineData("publicRead", "\"true\"")]
     [InlineData("artMinScore", "\"high\"")]
     [InlineData("artMinScore", "false")]
+    [InlineData("shareLogAs", "true")]
     public void A_value_of_the_wrong_type_costs_only_itself(string field, string json)
     {
         var contents = PairedFile(field, json);
@@ -239,6 +254,7 @@ public class SettingsStoreTests : IDisposable
             "showAlbum" => Paired with { ShowAlbum = defaults.ShowAlbum },
             "publicRead" => Paired with { PublicRead = defaults.PublicRead },
             "artMinScore" => Paired with { ArtMinScore = defaults.ArtMinScore },
+            "shareLogAs" => Paired with { ShareLogAs = defaults.ShareLogAs },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
         Assert.Equal(expected, store.Current);
@@ -292,7 +308,7 @@ public class SettingsStoreTests : IDisposable
     public void A_null_is_the_default_for_every_setting_without_a_warning()
     {
         File.WriteAllText(SettingsPath, $$"""
-            { "key": "{{PairedKey}}", "port": null, "statusLine": null, "showAlbum": null, "publicRead": null, "artMinScore": null }
+            { "key": "{{PairedKey}}", "port": null, "statusLine": null, "showAlbum": null, "publicRead": null, "artMinScore": null, "shareLogAs": null }
             """);
         using var log = Log.Capture();
 

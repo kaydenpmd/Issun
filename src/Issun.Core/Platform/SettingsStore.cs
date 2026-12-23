@@ -85,7 +85,7 @@ public sealed class SettingsStore : ISettingsStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.Write($"[config] could not save settings to {FilePath}: {ex.Message}");
+                Log.Write($"[config] could not save settings to {FilePath}: {ex:message}");
                 throw;
             }
             Volatile.Write(ref _current, settings);
@@ -108,7 +108,7 @@ public sealed class SettingsStore : ISettingsStore
             {
                 // The file is written; a broken listener must not make the
                 // caller believe the save failed and try again or give up.
-                Log.Write($"[config] a settings listener failed: {ex.GetType().Name}: {ex.Message}");
+                Log.Write($"[config] a settings listener failed: {ex:type}");
             }
         }
     }
@@ -132,7 +132,7 @@ public sealed class SettingsStore : ISettingsStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             created = true;
-            return SetAside($"{ex.GetType().Name}: {ex.Message}");
+            return SetAside($"{ex:type}");
         }
 
         JsonDocument document;
@@ -143,14 +143,14 @@ public sealed class SettingsStore : ISettingsStore
         catch (JsonException ex)
         {
             created = true;
-            return SetAside($"not valid settings JSON: {ex.Message}");
+            return SetAside($"not valid settings JSON: {ex:message}");
         }
         using (document)
         {
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 created = true;
-                return SetAside($"the file holds {Kind(document.RootElement)} rather than settings");
+                return SetAside($"the file holds {Kind(document.RootElement):public} rather than settings");
             }
             return FromFields(document.RootElement, out created);
         }
@@ -212,7 +212,7 @@ public sealed class SettingsStore : ISettingsStore
             // Every field read alone, so this isn't expected; the old answer
             // to an unreadable file is still the safe one.
             created = true;
-            return SetAside($"not valid settings JSON: {ex.Message}");
+            return SetAside($"not valid settings JSON: {ex:message}");
         }
 
         // A key typed without quotes is a number to JSON. Its digits are the
@@ -228,9 +228,9 @@ public sealed class SettingsStore : ISettingsStore
         var keyKept = (badKey is null || keyAsNumber) && settings.Key.Length > 0;
         foreach (var (name, value) in unreadable)
         {
-            Log.Write($"[config] WARNING: \"{name}\" in {FilePath} is {Problem(name, value)} — using "
-                      + $"{DefaultOf(name)} instead. "
-                      + (keyKept ? "The key and the file's other settings are kept." : "The file's other settings are kept."));
+            Log.Write($"[config] WARNING: \"{name:public}\" in {FilePath} is {Problem(name, value)} — using "
+                      + $"{DefaultOf(name):public} instead. "
+                      + $"{(keyKept ? "The key and the file's other settings are kept." : "The file's other settings are kept."):public}");
         }
         if (keyAsNumber)
         {
@@ -241,8 +241,11 @@ public sealed class SettingsStore : ISettingsStore
         if (badKey is { } key && !keyAsNumber)
         {
             created = true;
-            return SetAside(key.ValueKind == JsonValueKind.String ? "it is text that can't be decoded" : $"it is {Kind(key)}, not text",
-                            keep: settings);
+            return SetAside(key.ValueKind switch
+            {
+                JsonValueKind.String => $"it is text that can't be decoded",
+                _ => $"it is {Kind(key):public}, not text",
+            }, keep: settings);
         }
 
         if (settings.Key.Length == 0)
@@ -250,7 +253,7 @@ public sealed class SettingsStore : ISettingsStore
             created = true;
             settings = settings with { Key = KeyGenerator.New() };
             Log.Write($"[config] {FilePath} had no key — generated a new one ({settings.Key.Length} characters). "
-                      + "Your source needs it before it can connect.");
+                      + $"Your source needs it before it can connect.");
             TryPersist(settings);
         }
         Log.Write($"[config] settings loaded from {FilePath}");
@@ -283,9 +286,11 @@ public sealed class SettingsStore : ISettingsStore
         {
             if (!_portIsFree(port))
                 continue;
-            Log.Write(port == preferred
-                ? $"[config] the new settings use port {port}"
-                : $"[config] port {preferred} is in use, so the new settings use port {port}");
+            Log.Write((port == preferred) switch
+            {
+                true => $"[config] the new settings use port {port}",
+                false => $"[config] port {preferred} is in use, so the new settings use port {port}",
+            });
             return port;
         }
         Log.Write($"[config] ports {preferred} through {preferred + 99} are all in use, so the new settings use port {preferred}");
@@ -299,7 +304,7 @@ public sealed class SettingsStore : ISettingsStore
     /// overwritten. It may still contain the only copy of the key Ammy has, and
     /// someone may want to read it back out by hand.
     /// </summary>
-    private Settings SetAside(string reason, Settings? keep = null)
+    private Settings SetAside(LogText reason, Settings? keep = null)
     {
         // A file that couldn't be read at all gave no port to keep, so it gets a new one.
         var fresh = (keep ?? new Settings { Port = NewPort() }) with { Key = KeyGenerator.New() };
@@ -316,25 +321,29 @@ public sealed class SettingsStore : ISettingsStore
         {
             // Couldn't move it, so don't write over it either. Whatever is
             // holding it may release it, and the next start can read it after all.
-            Log.Write(keep is null
-                ? $"[config] WARNING: settings at {FilePath} could not be read ({reason}), and could not be "
-                  + $"moved aside either ({ex.Message}). Running this session on a temporary new key "
+            Log.Write(keep switch
+            {
+                null => $"[config] WARNING: settings at {FilePath} could not be read ({reason}), and could not be "
+                  + $"moved aside either ({ex:message}). Running this session on a temporary new key "
                   + $"({fresh.Key.Length} characters) and leaving the file untouched. Your source will not connect "
-                  + "until this is fixed — close anything that has the file open and restart Issun."
-                : $"[config] WARNING: the key in {FilePath} can't be used ({reason}), and the file could not be "
-                  + $"moved aside ({ex.Message}). Running this session on its other settings and a temporary new key "
+                  + $"until this is fixed — close anything that has the file open and restart Issun.",
+                _ => $"[config] WARNING: the key in {FilePath} can't be used ({reason}), and the file could not be "
+                  + $"moved aside ({ex:message}). Running this session on its other settings and a temporary new key "
                   + $"({fresh.Key.Length} characters), leaving the file untouched. Your source will not connect "
-                  + "until this is fixed — close anything that has the file open and restart Issun.");
+                  + $"until this is fixed — close anything that has the file open and restart Issun.",
+            });
             return fresh;
         }
 
-        Log.Write(keep is null
-            ? $"[config] WARNING: settings at {FilePath} could not be read ({reason}). Moved it to "
+        Log.Write(keep switch
+        {
+            null => $"[config] WARNING: settings at {FilePath} could not be read ({reason}). Moved it to "
               + $"{Path.GetFileName(aside)} and started fresh with a new key ({fresh.Key.Length} characters). "
-              + "Your source will need the new key before it can connect again."
-            : $"[config] WARNING: the key in {FilePath} can't be used ({reason}). Moved the file to "
+              + $"Your source will need the new key before it can connect again.",
+            _ => $"[config] WARNING: the key in {FilePath} can't be used ({reason}). Moved the file to "
               + $"{Path.GetFileName(aside)} and kept its other settings, with a new key ({fresh.Key.Length} characters). "
-              + "Your source will need the new key before it can connect again.");
+              + $"Your source will need the new key before it can connect again.",
+        });
         TryPersist(fresh);
         return fresh;
     }
@@ -348,8 +357,8 @@ public sealed class SettingsStore : ISettingsStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"[config] WARNING: could not write {FilePath} ({ex.Message}). These settings, the key "
-                      + "included, only last until Issun closes.");
+            Log.Write($"[config] WARNING: could not write {FilePath} ({ex:message}). These settings, the key "
+                      + $"included, only last until Issun closes.");
         }
     }
 
@@ -370,8 +379,8 @@ public sealed class SettingsStore : ISettingsStore
         };
         if (fixedUp.Port is < 1 or > 65535)
         {
-            Log.Write($"[config] port {fixedUp.Port.ToString(CultureInfo.InvariantCulture)} in settings is not a "
-                      + $"usable port — using {defaults.Port.ToString(CultureInfo.InvariantCulture)}");
+            Log.Write($"[config] port {fixedUp.Port} in settings is not a "
+                      + $"usable port — using {defaults.Port}");
             fixedUp = fixedUp with { Port = defaults.Port };
         }
         return fixedUp;

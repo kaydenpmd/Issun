@@ -41,6 +41,6 @@ internal static class FirstFocus
             : AutomationProperties.GetName(control) is { Length: > 0 } said ? said
             : AutomationProperties.GetAutomationId(control) is { Length: > 0 } id ? id
             : control.GetType().Name;
-        Log.Write($"[{tag}] the window's first focus: {name}{(took ? "" : ", which didn't take it")}");
+        Log.Write($"[{tag:public}] the window's first focus: {name}{(took ? "" : ", which didn't take it"):public}");
     }
 }

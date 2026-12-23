@@ -8,7 +8,8 @@ import SwiftUI
 /// have. The title, the description and the buttons are laid out as Migration
 /// Assistant's (design library, apple/macos-menu-bar-apps), over System Settings'
 /// grouped form. The Tailscale and relay pages take effect as they're used, and Open
-/// at Login on Done.
+/// at Login on Continue. Either answer on the last page closes setup. Closing the
+/// window there answers nothing, so nothing is shared.
 struct SetupView: View {
     let receiver: Receiver
     let loginItem: LoginItem
@@ -22,6 +23,7 @@ struct SetupView: View {
     /// Nil until the switch is used.
     @State private var pickedLogin: Bool?
     @State private var loginProblem: String?
+    @State private var analyticsProblem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,6 +40,10 @@ struct SetupView: View {
                         SourceRows(receiver: receiver, grouped: true, typedEndpoint: $typedEndpoint)
                     case .login:
                         OpenAtLoginToggle(isOn: openAtLogin, problem: loginProblem)
+                    case .analytics:
+                        if let analyticsProblem {
+                            Text(analyticsProblem)
+                        }
                     }
                 } header: {
                     // Migration Assistant's title and description are both 17
@@ -60,28 +66,36 @@ struct SetupView: View {
             }
             .formStyle(.grouped)
 
-            // Migration Assistant's buttons are 128 points wide and 16 apart, 20
-            // from the window's edges. No system value gives any of the three.
+            // Migration Assistant's buttons are 16 points apart, 20 from the window's
+            // edges. No system value gives either.
             HStack(spacing: 16) {
                 Spacer()
-                Group {
-                    if let previous = page.previous {
-                        Button {
-                            show(previous, from: "Back")
-                        } label: {
-                            Text("Back").frame(maxWidth: .infinity)
-                        }
-                    }
-                    Button(action: moveOn) {
-                        Text(page.next == nil ? "Done" : "Continue").frame(maxWidth: .infinity)
-                    }
-                    .keyboardShortcut(.defaultAction)
+                if let previous = page.previous {
+                    footButton("Back") { show(previous, from: "Back") }
                 }
-                .frame(width: 128)
+                if page == .analytics {
+                    // The answers are the buttons, as on Ammy's page and on the Mac's
+                    // own "Improve Assistive Voice Features", with the same words.
+                    // Neither is the default button, so Return never answers, and
+                    // Don't Share is where Continue was.
+                    Button("Share with Kayden") { answer(true) }
+                    footButton("Don’t Share") { answer(false) }
+                } else {
+                    footButton("Continue", action: moveOn)
+                        .keyboardShortcut(.defaultAction)
+                }
             }
             .controlSize(.extraLarge)
             .padding([.horizontal, .bottom], 20)
         }
+    }
+
+    /// As wide as Migration Assistant's, 128 points. No system value gives it.
+    private func footButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).frame(maxWidth: .infinity)
+        }
+        .frame(width: 128)
     }
 
     private var openAtLogin: Binding<Bool> {
@@ -89,24 +103,34 @@ struct SetupView: View {
     }
 
     private func show(_ page: SetupPage, from button: String) {
-        receiver.log("[setup] \(button), to the \(page) page")
+        receiver.log("[setup] \(button, privacy: .public), to the \(page) page")
         self.page = page
         // VoiceOver stays on the button, so it's told what came, as on Windows.
         AccessibilityNotification.Announcement(page.title).post()
     }
 
-    /// Continue always moves on, as Next does on GNOME and KDE, and Done closes
-    /// setup unless the system refuses the login item, which the page then says.
+    /// Continue moves on, as Next does on GNOME and KDE, unless the system refuses
+    /// the login item, which the page then says.
     private func moveOn() {
+        if page == .login {
+            let wanted = openAtLogin.wrappedValue
+            receiver.log("[setup] Continue, with open at login \(wanted ? "on" : "off", privacy: .public)")
+            loginProblem = wanted == loginItem.isOn ? nil : loginItem.change(to: wanted, receiver: receiver)
+            guard loginProblem == nil else { return }
+        }
         if let next = page.next {
             show(next, from: "Continue")
-            return
         }
-        let wanted = openAtLogin.wrappedValue
-        receiver.log("[setup] Done, with open at login \(wanted ? "on" : "off")")
-        loginProblem = wanted == loginItem.isOn ? nil : loginItem.change(to: wanted, receiver: receiver)
-        if loginProblem == nil {
-            done()
+    }
+
+    /// Closes setup unless the answer couldn't be saved, which the page then says.
+    private func answer(_ share: Bool) {
+        receiver.log("[setup] \(share ? "Share with Kayden" : "Don't Share", privacy: .public)")
+        Task {
+            analyticsProblem = await receiver.shareLog(share)
+            if analyticsProblem == nil {
+                done()
+            }
         }
     }
 }

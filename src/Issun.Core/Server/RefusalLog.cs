@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Issun.Core.Server;
@@ -22,9 +21,8 @@ internal sealed class RefusalLog(IClock clock)
     private readonly Dictionary<string, (double LoggedAt, int Held)> _kinds = new(StringComparer.Ordinal);
 
     /// <param name="kind">A fixed label, never request text, so the table stays small whatever strangers send.</param>
-    public void Note(string kind, string line)
+    public void Note(string kind, LogText line)
     {
-        string text;
         lock (_gate)
         {
             var now = clock.Now;
@@ -34,11 +32,10 @@ internal sealed class RefusalLog(IClock clock)
                 return;
             }
             _kinds[kind] = (now, 0);
-            text = last.Held > 0
-                ? string.Create(CultureInfo.InvariantCulture, $"{line}  (+{last.Held} more like it since the last line)")
-                : line;
+            if (last.Held > 0)
+                line = $"{line}  (+{last.Held} more like it since the last line)";
         }
-        Log.Write(text);
+        Log.Write(line);
     }
 
     /// <summary>

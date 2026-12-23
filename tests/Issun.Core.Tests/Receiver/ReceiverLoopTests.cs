@@ -165,6 +165,39 @@ public class ReceiverLoopTests
     }
 
     [Fact]
+    public async Task The_answer_about_the_log_reaches_the_host_and_comes_back_in_the_settings()
+    {
+        var host = new FakeHost();
+        await using var app = new FakeApp(host);
+        Assert.Equal(JsonValueKind.Null, (await app.NextAsync("settings")).GetProperty("shareLog").ValueKind);
+
+        app.Send("""{"op":"settings","id":1,"shareLog":true}""");
+        Assert.True((await app.NextAsync("settings")).GetProperty("shareLog").GetBoolean());
+        Assert.Matches("^[0-9a-f]{16}$", host.Settings.ShareLogAs);
+
+        app.Send("""{"op":"settings","id":2,"shareLog":false}""");
+        Assert.False((await app.NextAsync("settings")).GetProperty("shareLog").GetBoolean());
+        Assert.Equal("", host.Settings.ShareLogAs);
+
+        // Another setting's change leaves the answer as it is.
+        app.Send("""{"op":"settings","id":3,"publicRead":true}""");
+        Assert.False((await app.NextAsync("settings")).GetProperty("shareLog").GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_apps_line_is_private_as_a_whole_unless_it_brings_its_shared_text()
+    {
+        await using var app = new FakeApp(new FakeHost());
+        var mark = Guid.NewGuid().ToString("N");
+        app.Send($$"""{"op":"log","line":"[ui] {{mark}} one"}""");
+        app.Send($$"""{"op":"log","line":"[ui] {{mark}} two","shared":"[ui] <private> two"}""");
+        app.Send("""{"op":"settings","id":1}""");
+        await app.ReplyAsync(1);
+
+        Assert.Equal(["<private>", "[ui] <private> two"], Log.Recent().Where(e => e.Text.Contains(mark, StringComparison.Ordinal)).Select(e => e.Shared));
+    }
+
+    [Fact]
     public async Task A_port_another_program_has_reaches_the_app_with_its_flag()
     {
         var host = new FakeHost();
@@ -329,15 +362,15 @@ public class ReceiverLoopTests
     {
         var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","publicRead":"yes","line":3}""");
 
-        Assert.Equal(new ReceiverCommand("settings", null, null, null), command);
+        Assert.Equal(new ReceiverCommand("settings", null, null, null, null, null), command);
     }
 
     [Fact]
     public void Numbers_that_dont_fit_are_left_out()
     {
-        Assert.Equal(new ReceiverCommand("settings", null, null, null),
+        Assert.Equal(new ReceiverCommand("settings", null, null, null, null, null),
             ReceiverCommand.Parse("""{"op":"settings","id":1.5}"""));
-        Assert.Equal(new ReceiverCommand("settings", 2, null, false),
+        Assert.Equal(new ReceiverCommand("settings", 2, null, null, false, null),
             ReceiverCommand.Parse("""{"op":"settings","id":2,"publicRead":false}"""));
     }
 

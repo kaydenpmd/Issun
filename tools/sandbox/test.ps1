@@ -82,9 +82,10 @@ function Dump($el, $label) {
         $c = $e.Current
         if ($c.IsOffscreen) { continue }
         $type = $c.ControlType.ProgrammaticName -replace "ControlType\.", ""
-        if ($type -in @("Text","Button","CheckBox","Edit","Hyperlink")) {
+        if ($type -in @("Text","Button","CheckBox","RadioButton","Edit","Hyperlink")) {
             $extra = ""
             if ($type -eq "CheckBox") { try { $extra = " [" + $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState + "]" } catch {} }
+            if ($type -eq "RadioButton") { try { if ($e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { $extra = " [picked]" } } catch {} }
             if ($type -eq "Edit") { try { $extra = " = '" + $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value + "'" } catch {} }
             if (-not $c.IsEnabled) { $extra += " (disabled)" }
             Say ("  {0}: {1}{2}" -f $type, ($c.Name -replace "`r?`n", " / "), $extra)
@@ -116,6 +117,78 @@ function ClickId($el, $id) {
     $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Say "clicked '$id'"
     return $true
+}
+
+function ById($el, $id) { $el.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id))) }
+
+# Real clicks, for what UI Automation can't press: the tray icon, and the
+# toolkit's SettingsCard, whose automation peer offers the Invoke pattern but
+# doesn't implement it (8.2.251219).
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Mouse {
+    [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
+    public static void Right(int x, int y) { SetCursorPos(x, y); mouse_event(8, 0, 0, 0, IntPtr.Zero); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
+    public static void Left(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+}
+"@
+function MouseClick($el) {
+    try { $el.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 500 } catch {}
+    $r = $el.Current.BoundingRectangle
+    [Mouse]::Left([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+    Say "clicked '$($el.Current.Name)' with the mouse"
+}
+
+# Radio buttons, by their ids.
+function Picked($el, $id) { $r = ById $el $id; return [bool]($r -and $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) }
+function Pick($el, $id) { (ById $el $id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Say "picked $id" }
+
+# The keyboard. The focus is what the window's own elements say, because
+# AutomationElement.FocusedElement named another program while the window took
+# the keys (run 20261223-031717).
+function Press($keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 400 }
+function Focused($el) {
+    $f = @($el.FindAll($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::HasKeyboardFocusProperty, $true)))) | Select-Object -Last 1
+    if ($f) { "$($f.Current.AutomationId) '$($f.Current.Name)'" } else { "nothing in the window" }
+}
+
+# A setup page's Yes and No by keyboard, after a click on the page's title to
+# bring the window forward: Tab to the picked one, then the arrow keys between
+# the two, which pick as they move.
+function ArrowsPick($el, $title, $yes, $no) {
+    Say "the radio buttons: $(Reads (ById $el $yes)); $(Reads (ById $el $no))"
+    MouseClick ($el.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $title)))); Start-Sleep 1
+    Say "focus starts on $(Focused $el)"
+    foreach ($i in 1..8) { Press "{TAB}"; $f = Focused $el; Say "Tab: $f"; if ($f -like "$yes*") { break } }
+    Expect "Tab reaches Yes" ((Focused $el) -like "$yes*")
+    Press "{DOWN}"; Say "Down: $(Focused $el)"
+    Expect "the Down arrow picks No" ((Picked $el $no) -and -not (Picked $el $yes))
+    Press "{UP}"; Say "Up: $(Focused $el)"
+    Expect "the Up arrow picks Yes" ((Picked $el $yes) -and -not (Picked $el $no))
+}
+
+# What a screen reader is given for an element: its name, its type, its place
+# in its group, and the name of what it's in.
+function Reads($el) {
+    $c = $el.Current
+    $ids = [System.Windows.Automation.AutomationElementIdentifiers]
+    $in = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($el).Current
+    "'$($c.Name)', $($c.LocalizedControlType), $($el.GetCurrentPropertyValue($ids::PositionInSetProperty)) of $($el.GetCurrentPropertyValue($ids::SizeOfSetProperty)), help '$($c.HelpText)', in '$($in.Name)' ($($in.LocalizedControlType))"
+}
+
+# The answer about the log, as settings.json has it: a number after a yes, empty
+# after a no, and nothing until there is one. And the lines kept for the
+# developer. Issun has that file open, so it's read as a program that shares it does.
+$settings = "$env:APPDATA\Issun\settings.json"
+$question = "Share diagnostic data"
+function Answer { (Get-Content $settings -Raw | ConvertFrom-Json).shareLogAs }
+function Kept { @(Get-ChildItem "$env:LOCALAPPDATA\Issun\shared.log*" -ErrorAction SilentlyContinue) }
+function KeptText {
+    -join (Kept | Sort-Object { $_.Name -notlike "*.sending" } | ForEach-Object {
+        $s = [System.IO.File]::Open($_.FullName, "Open", "Read", "ReadWrite, Delete")
+        try { (New-Object System.IO.StreamReader($s)).ReadToEnd() } finally { $s.Dispose() }
+    })
 }
 
 function OnPage($el, $title) {
@@ -215,6 +288,17 @@ if ((Get-ItemProperty $personalize -ErrorAction SilentlyContinue).AppsUseLightTh
 Add-Type -Namespace IssunTest -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref bool c, uint d); [DllImport("user32.dll", EntryPoint="SystemParametersInfo")] public static extern bool Set(uint a, uint b, System.IntPtr c, uint d);'
 $anim = $false; [IssunTest.Spi]::SystemParametersInfo(0x1042, 0, [ref]$anim, 0) | Out-Null
 if (-not $anim) { [IssunTest.Spi]::Set(0x1043, 0, [System.IntPtr]1, 3) | Out-Null; Say "turned Windows' animation effects on (were off)" }
+
+# No step may send a log. "first" answers yes on setup's last page, and a yes
+# sends at once, so the receiver's name leads back to this sandbox, where nothing
+# answers, before any step starts Issun.
+$hosts = "$env:windir\System32\drivers\etc\hosts"
+if (-not (Select-String -Path $hosts -SimpleMatch "logs.kaydenpmd.net" -Quiet)) {
+    Add-Content $hosts "`r`n127.0.0.1 logs.kaydenpmd.net"
+    ipconfig /flushdns | Out-Null
+}
+$to = try { [System.Net.Dns]::GetHostAddresses("logs.kaydenpmd.net") -join " " } catch { "nowhere" }
+if ($to -ne "127.0.0.1") { Say "FAIL logs.kaydenpmd.net leads to $to and not back here, so no step runs"; exit 1 }
 
 $installDir = Join-Path $env:LOCALAPPDATA "Programs\Issun"
 $installed = Join-Path $installDir "Issun.exe"
@@ -326,18 +410,33 @@ if ($Step -in @("all","first")) {
     Expect "Back returns to Connect your relay" (OnPage $w "Connect your relay")
     ClickId $w "Skip" | Out-Null; Start-Sleep 2
     Dump $w "page 2"; Shot "setup-page-2" $w
-    function Picked($id) { $r = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id))); return [bool]($r -and $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) }
-    function Pick($id) { $r = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id))); $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Say "picked $id" }
-    Shot "setup-page-2-radios" $w
-    Expect "Skip on the last page" (SkipShown)
-    Expect "Yes is picked on a first run" (Picked "LaunchYes")
+    Expect "Skip on the startup page" (SkipShown)
+    Expect "Yes is picked on a first run" (Picked $w "LaunchYes")
     Expect "a first run's Yes isn't written before Finish or Skip" (-not (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
-    Pick "LaunchNo"; Start-Sleep 2
+    Pick $w "LaunchNo"; Start-Sleep 2
     Expect "No removes Issun from startup" (-not (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
-    Pick "LaunchYes"; Start-Sleep 2
-    Click $w "Finish" | Out-Null
+    Pick $w "LaunchYes"; Start-Sleep 2
+    ArrowsPick $w "Launch Issun on startup?" "LaunchYes" "LaunchNo"
+    Click $w "Next" | Out-Null; Start-Sleep 2
+    Expect "Next leads to the question about the log" (OnPage $w $question)
+    Dump $w "page 3"; Shot "setup-page-3" $w
+    Expect "Skip on the last page" (SkipShown)
+    # Neither answer is picked, and nothing but a pick is one: Finish is grayed
+    # out, and Enter, which is Finish, does nothing.
+    function FinishWaits { $f = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Finish"))); return [bool]($f -and -not $f.Current.IsEnabled) }
+    Expect "neither answer is picked" (-not (Picked $w "ShareYes") -and -not (Picked $w "ShareNo"))
+    Expect "Finish waits for an answer" (FinishWaits)
+    Press "{ENTER}"; Start-Sleep 1
+    Expect "Enter isn't an answer" ((FindWindow "Set up Issun" 1) -and -not (Picked $w "ShareYes") -and (FinishWaits))
+    Pick $w "ShareYes"; Start-Sleep 1
+    Expect "Finish is ready once an answer is picked" (-not (FinishWaits))
+    ArrowsPick $w $question "ShareYes" "ShareNo"
+    Expect "nothing is kept for the developer before Finish" ($null -eq (Answer) -and (Kept).Count -eq 0)
+    # Enter is Finish.
+    Press "{ENTER}"
     Start-Sleep 3
-    Expect "Finish finishes setup" (-not (FindWindow "Set up Issun" 1))
+    Expect "Enter finishes setup" (-not (FindWindow "Set up Issun" 1))
+    Expect "Finish saved the yes, with a number for this copy" ((Answer) -match '^[0-9a-f]{16}$')
     Expect "Start with Windows registered (ticked by default)" ((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
     $main = FindWindow "Issun" 10
     if ($main) {
@@ -357,6 +456,89 @@ if ($Step -in @("all","first")) {
     }
     State "after setup closed"
     SaveLogs "first"
+}
+
+# The copy of the log for the developer (src/Issun.Core/LogOutbox.cs): a file
+# after the yes that "first" gave in setup, no file after a no, the switch in
+# About, and setup opened again. Runs after "first" and leaves nothing shared.
+if ($Step -in @("all","log")) {
+    Say "##### sharing the log"
+    $main = FindWindow "Issun" 10
+    function SwitchState { "$((ById $main 'ShareLog').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState)" }
+    function FlipSwitch {
+        $s = ById $main "ShareLog"
+        try { $s.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 500 } catch {}
+        $s.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep 2
+    }
+    # Set up again, then Skip to the last page.
+    function LogPage {
+        MouseClick ($main.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Set up again"))))
+        $w = FindWindow "Set up Issun" 10
+        if (-not $w) { Say "FAIL Set up again didn't open setup"; return $null }
+        Start-Sleep 2
+        foreach ($i in 1..3) { ClickId $w "Skip" | Out-Null; Start-Sleep 1 }
+        Expect "Set up again leads to the question about the log" (OnPage $w $question)
+        return $w
+    }
+    function Finish($w) { Click $w "Finish" | Out-Null; Start-Sleep 2; Expect "Finish closes setup" (-not (FindWindow "Set up Issun" 1)) }
+    $run = '^==== Issun \S+, copy ([0-9a-f]{16}), Windows \d+\.\d+\.\d+, UTC[+-]\d\d:\d\d\r?\n'
+    $failed = "couldn't share the log, trying again in an hour"
+
+    $first = Answer
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $deadline -and (KeptText) -notlike "*$failed*") { Start-Sleep 1 }
+    $text = KeptText
+    $text | Set-Content (Join-Path $out "shared-after-yes.txt") -Encoding UTF8
+    Expect "Issun tries at once and keeps what it couldn't send" ($text -like "*$failed*")
+    Expect "the file starts with the run and this copy's number" ($text -match $run -and $Matches[1] -eq $first)
+    Expect "it has the run from its start, setup included" ($text -match '\[init\] issun ' -and $text -match '\[setup\] opened on the Tailscale page')
+    $named = @($env:USERNAME, $env:COMPUTERNAME, "C:\", "example.test") | Where-Object { $text -like "*$_*" }
+    Expect "it names no person, computer, folder or address ($named)" (-not $named)
+
+    Say "the switch: $(Reads (ById $main 'ShareLog')), $(SwitchState)"
+    Expect "the switch is on after a yes in setup" ((SwitchState) -eq "On")
+    FlipSwitch
+    Expect "the switch turns it off and deletes the file" ((SwitchState) -eq "Off" -and (Answer) -eq "" -and (Kept).Count -eq 0)
+    Shot "log-switch-off" $main
+    FlipSwitch
+    $second = Answer
+    Expect "and on again, with a new number" ((SwitchState) -eq "On" -and $second -match '^[0-9a-f]{16}$' -and $second -ne $first)
+    Expect "from here on, without the lines from while it was off" ((KeptText) -match $run -and (KeptText) -notmatch '\[init\] issun ')
+
+    $w = LogPage
+    if ($w) {
+        Expect "setup opened again shows the yes" (Picked $w "ShareYes")
+        Finish $w
+        Expect "and the same answer keeps its number" ((Answer) -eq $second)
+    }
+    $w = LogPage
+    if ($w) {
+        Pick $w "ShareNo"; Start-Sleep 1
+        Expect "a no waits for Finish" ((Answer) -eq $second -and (SwitchState) -eq "On")
+        Finish $w
+        Expect "then it deletes the file and turns the switch off" ((Answer) -eq "" -and (Kept).Count -eq 0 -and (SwitchState) -eq "Off")
+        Expect "the log says so" (Select-String -Path "$env:LOCALAPPDATA\Issun\issun.log" -SimpleMatch "[log] sharing the log with the developer is off" -Quiet)
+    }
+    $w = LogPage
+    if ($w) {
+        Expect "setup opened again shows the no" ((Picked $w "ShareNo") -and -not (Picked $w "ShareYes"))
+        ClickId $w "Skip" | Out-Null; Start-Sleep 2
+    }
+
+    Say "Issun starts again with no answer in its settings, as after an update from a version that didn't ask"
+    Get-Process Issun* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+    $o = Get-Content $settings -Raw | ConvertFrom-Json; $o.PSObject.Properties.Remove("shareLogAs")
+    [System.IO.File]::WriteAllText($settings, ($o | ConvertTo-Json))
+    Start-Process $installed; Start-Sleep 6
+    $main = FindWindow "Issun" 20
+    Expect "the switch is off and nothing is kept without an answer" ((SwitchState) -eq "Off" -and $null -eq (Answer) -and (Kept).Count -eq 0)
+    $w = LogPage
+    if ($w) {
+        Expect "setup has nothing picked without an answer" (-not (Picked $w "ShareYes") -and -not (Picked $w "ShareNo"))
+        ClickId $w "Skip" | Out-Null; Start-Sleep 2
+        Expect "Skip ends setup and answers nothing" (-not (FindWindow "Set up Issun" 1) -and $null -eq (Answer) -and (Kept).Count -eq 0 -and (SwitchState) -eq "Off")
+    }
+    SaveLogs "log"
 }
 
 if ($Step -in @("all","again")) {
@@ -398,15 +580,6 @@ if ($Step -in @("all","again")) {
 # follow.
 if ($Step -in @("all","tray")) {
     Say "##### the tray icon"
-    Add-Type @"
-using System; using System.Runtime.InteropServices;
-public static class TrayMouse {
-    [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
-    public static void Right(int x, int y) { SetCursorPos(x, y); mouse_event(8, 0, 0, 0, IntPtr.Zero); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
-    public static void Left(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
-}
-"@
     if (-not (Get-Process Issun* -ErrorAction SilentlyContinue)) { Start-Process $installed -ArgumentList "--background"; Start-Sleep 6 }
     # Windows 11 puts a new icon in the overflow; promote Issun's to the taskbar.
     Get-ChildItem "HKCU:\Control Panel\NotifyIconSettings" -ErrorAction SilentlyContinue | ForEach-Object {
@@ -433,7 +606,7 @@ public static class TrayMouse {
         $r = $icon.Current.BoundingRectangle; $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2)
         $main = FindWindow "Issun" 1
         if ($main) { $main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); Start-Sleep 2 }
-        [TrayMouse]::Left($cx, $cy); Start-Sleep 3
+        [Mouse]::Left($cx, $cy); Start-Sleep 3
         $main = FindWindow "Issun" 5
         Expect "a click on the icon opens the window" $main
         if ($main) {
@@ -442,7 +615,7 @@ public static class TrayMouse {
             Expect "and hides the window" (-not (FindWindow "Issun" 1))
             Shot "tray-after-close" $null
         }
-        [TrayMouse]::Right($cx, $cy); Start-Sleep 2
+        [Mouse]::Right($cx, $cy); Start-Sleep 2
         $menu = $AE::RootElement.FindFirst($Tree::Children, (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "#32768")))
         if (-not $menu) { $menu = $AE::RootElement.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Menu))) }
         if (-not $menu) { Say "FAIL no menu on a right click"; Shot "tray-no-menu" $null; (New-Object -ComObject WScript.Shell).SendKeys("{ESC}") }
@@ -719,7 +892,7 @@ if ($Step -eq "shots") {
         "3c-setup-tailscale-all-on" = @("--setup-page", "0", "--demo-tailscale", "3");
         "4-setup-connect-hidden" = @("--setup-page", "1");
         "5-setup-connect-shown" = @("--setup-page", "1", "--expanded");
-        "6-setup-startup" = @("--setup-page", "2")
+        "6-setup-startup" = @("--setup-page", "2"); "7-setup-log" = @("--setup-page", "3")
     }
     foreach ($name in $runs.Keys) {
         $a = @("--screenshot", (Join-Path $dir "$name.png"), "--theme", "dark") + $runs[$name]

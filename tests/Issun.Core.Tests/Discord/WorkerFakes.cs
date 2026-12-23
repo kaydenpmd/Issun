@@ -206,7 +206,7 @@ internal sealed class FakeUptimeLog : IUptimeLog
 
     public string FilePath => "uptime-test.log";
 
-    public void Line(string text) { }
+    public void Line(LogText text) { }
 
     public void NoteSilence(double lastSeen)
     {

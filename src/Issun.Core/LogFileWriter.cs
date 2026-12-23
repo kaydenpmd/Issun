@@ -15,8 +15,8 @@ namespace Issun.Core;
 /// the design on Dec 11, 2026.
 ///
 /// Each line is with Windows as soon as the thread writes it, so a crash loses
-/// only what was still queued. <see cref="Flush"/> waits for the queue, and
-/// <see cref="Log"/> calls it whenever Issun ends.
+/// only what was still queued. <see cref="Log"/> waits for the queue
+/// (<see cref="Written"/>) whenever Issun ends.
 ///
 /// Past <c>maxBytes</c>, 5 MB in Issun, the file moves to .old and a new one
 /// starts. One old file is kept.
@@ -28,21 +28,31 @@ internal sealed class LogFileWriter : IDisposable
     /// <summary>How long Issun waits for the queue at exit and at <see cref="Dispose"/>, as long as Tuner's log waits when it closes.</summary>
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
-    // Lines, and the signals Flush waits on, in the order they came.
+    // Lines, and the work WhenClosed was given, in the order they came.
     private readonly BlockingCollection<object> _queue = new();
     private readonly Thread _thread;
+    private readonly Func<LogText, string> _form;
     private readonly long _maxBytes;
+    private readonly Func<string>? _runLine;
+    private bool _opened;
 
+    /// <param name="form">Which of a line's two texts this file has.</param>
     /// <param name="maxBytes">The size past which the file moves to .old. Tests give a small one.</param>
-    public LogFileWriter(string filePath, long maxBytes = DefaultMaxBytes)
+    /// <param name="runLine">For the shared log: the line that names a run. Each run's lines start with it, and so does each new file.</param>
+    public LogFileWriter(string filePath, Func<LogText, string> form, long maxBytes = DefaultMaxBytes, Func<string>? runLine = null)
     {
         FilePath = filePath;
+        _form = form;
         _maxBytes = maxBytes;
+        _runLine = runLine;
         _thread = new Thread(Run) { IsBackground = true, Name = "Issun log" };
         _thread.Start();
     }
 
     public string FilePath { get; }
+
+    /// <summary>Where a full file goes.</summary>
+    public string OldFilePath => FilePath + ".old";
 
     /// <summary>A line as the file has it: the local time to the second, two spaces, then the text.</summary>
     public static string Stamp(DateTime at, string text) =>
@@ -51,15 +61,19 @@ internal sealed class LogFileWriter : IDisposable
     /// <summary>Queues a line that <see cref="Stamp"/> made.</summary>
     public void Add(string line) => _queue.Add(line);
 
+    /// <summary>Done once the file has every line queued before this call.</summary>
+    public Task Written() => WhenClosed(() => { });
+
     /// <summary>
-    /// Waits until the file has every line queued before this call, for
-    /// <paramref name="patience"/> at most. False when the time ran out first.
+    /// Does <paramref name="work"/> on the writing thread once the file has
+    /// every line queued before this call, with the file closed, so it can be
+    /// moved or deleted. The next line opens it again.
     /// </summary>
-    public bool Flush(TimeSpan patience)
+    public Task WhenClosed(Action work)
     {
-        var written = new ManualResetEventSlim();
-        _queue.Add(written);
-        return written.Wait(patience);
+        var task = new Task(work, TaskCreationOptions.RunContinuationsAsynchronously);
+        _queue.Add(task);
+        return task;
     }
 
     /// <summary>Writes what's queued and closes the file, waiting two seconds at most. Nothing can be queued after it.</summary>
@@ -73,12 +87,13 @@ internal sealed class LogFileWriter : IDisposable
     {
         StreamWriter? file = null;
         var lost = 0;
-        var reason = "";
+        Exception? failure = null;
         foreach (var item in _queue.GetConsumingEnumerable())
         {
-            if (item is ManualResetEventSlim written)
+            if (item is Task work)
             {
-                written.Set();
+                Shut(ref file);
+                work.RunSynchronously(TaskScheduler.Default);
                 continue;
             }
             try
@@ -86,8 +101,8 @@ internal sealed class LogFileWriter : IDisposable
                 file ??= Open();
                 if (lost > 0)
                 {
-                    var count = lost == 1 ? "1 line" : lost.ToString(CultureInfo.InvariantCulture) + " lines";
-                    file.WriteLine(Stamp(DateTime.Now, $"[log] {count} before this one couldn't be written to this file: {reason}"));
+                    LogText note = $"[log] {lost} {(lost == 1 ? "line" : "lines"):public} before this one couldn't be written to this file: {failure:message}";
+                    file.WriteLine(Stamp(DateTime.Now, _form(note)));
                     lost = 0;
                 }
                 file.WriteLine((string)item);
@@ -103,7 +118,7 @@ internal sealed class LogFileWriter : IDisposable
                 // line tries the file again and says how many were lost. Any
                 // exception, because one that ended this thread would end Issun.
                 lost++;
-                reason = ex.Message;
+                failure = ex;
                 Shut(ref file);
             }
         }
@@ -118,7 +133,7 @@ internal sealed class LogFileWriter : IDisposable
         try
         {
             if (info is { Exists: true } && info.Length > _maxBytes)
-                File.Move(FilePath, FilePath + ".old", overwrite: true);
+                File.Move(FilePath, OldFilePath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -143,7 +158,11 @@ internal sealed class LogFileWriter : IDisposable
             4096, FileOptions.None);
 #endif
         // AutoFlush: a line is with Windows as soon as it's written, and in one piece.
-        return new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true };
+        var file = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true };
+        if (_runLine is not null && (!_opened || stream.Length == 0))
+            file.WriteLine(_runLine());
+        _opened = true;
+        return file;
     }
 
     private static void Shut(ref StreamWriter? file)

@@ -8,32 +8,34 @@ using Issun.Views;
 
 namespace Issun.ViewModels;
 
-public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
+public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2, ShareLog = 3 }
 
 /// <summary>
-/// The setup window: three pages, each one live. Connect your relay comes
-/// straight after Tailscale (the owner, Nov 12, 2026), and its endpoint is a
-/// field: filled from Tailscale when it has an address, editable either way,
-/// and applied by the QR code's reload button or on leaving the page.
+/// The setup window: four pages. Connect your relay comes straight after
+/// Tailscale (the owner, Nov 12, 2026), and its endpoint is a field: filled
+/// from Tailscale when it has an address, editable either way, and applied by
+/// the QR code's reload button or on leaving the page.
 /// The Tailscale buttons act when clicked, a pick for Launch on startup
 /// applies as it's made, and Connect your relay watches for the source's first
-/// push. So every page shows the real state of what it set up, except that a
+/// push. So these pages show the real state of what they set up, except that a
 /// first run's Yes for startup is written only when Finish or Skip ends setup.
-/// Next moves on, except that on the Tailscale page it first checks Tailscale
-/// has an address for this PC with Funnel on; Skip moves on without that
-/// check. The Discord page that came first went on Nov 16, 2026 (the owner:
-/// "remove the first page (discord) from setup").
+/// The last page asks whether Issun may share its log. It opens with neither
+/// answer picked (the owner, Dec 29, 2026), and only Finish saves the one the
+/// person picks. Next moves on, except that on the Tailscale page it first
+/// checks Tailscale has an address for this PC with Funnel on; Skip moves on
+/// without that check. The Discord page that came first went on Nov 16, 2026
+/// (the owner: "remove the first page (discord) from setup").
 ///
 /// The structure is Microsoft's wizard guidance, read Nov 11, 2026, and saved in
 /// the design-research library (microsoft/windows-setup-wizards): no welcome
-/// page, a main instruction on every page, and Back, Next and Cancel.
-/// Everything else is the main window's own cards and type, which follow
-/// Windows 11 Settings.
+/// page, a main instruction on every page, Back, Next and Cancel, and Next
+/// named Finish on the last page. Everything else is the main window's own
+/// cards and type, which follow Windows 11 Settings.
 /// </summary>
 public sealed class SetupViewModel : Observable, IDisposable
 {
     public const string TailscaleDownload = "https://tailscale.com/download";
-
+    private const SetupPage LastPage = SetupPage.ShareLog;
 
     private readonly IIssunHost _host;
     private readonly DispatcherQueue _dispatcher;
@@ -46,6 +48,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         _host = host;
         _dispatcher = dispatcher;
         _page = startPage;
+        _shareLog = host.Settings.SharesLog();
         _refresh = new Coalescer(dispatcher, TimeSpan.FromMilliseconds(250), "setup refresh", Refresh);
 
         Pairing = new PairingViewModel(host, dispatcher, "setup");
@@ -58,20 +61,23 @@ public sealed class SetupViewModel : Observable, IDisposable
         BackCommand = new Command(() => Go(_page - 1), () => _page > SetupPage.Tailscale, this);
         NextCommand = new AsyncCommand("setup: next", NextAsync, ex =>
         {
-            Log.Write($"[setup] Next failed on the {Describe(_page)} page: {ex.Message}");
+            Log.Write($"[setup] Next failed on the {Describe(_page):public} page: {ex:message}");
             if (_page == SetupPage.Tailscale) TailscaleError = $"Couldn't check Tailscale: {ex.Message}";
         }, () => _page switch
         {
             SetupPage.Source => Pairing.SourceConnected,
+            // Windows' own setup has its Next unavailable the same way until one
+            // of a privacy page's two choices is picked (HISTORY.md, Dec 30, 2026).
+            LastPage => _shareLog is not null,
             _ => true,
         });
         SkipCommand = new Command(() =>
         {
-            Log.Write($"[setup] Skip on the {Describe(_page)} page");
-            if (_page == SetupPage.StartWithWindows)
+            Log.Write($"[setup] Skip on the {Describe(_page):public} page");
+            if (_page == LastPage)
                 // Past the last page there's nothing to go to, so Skip ends setup
-                // as Finish does, keeping the startup choice as it is.
-                _ = FinishAsync("Skip");
+                // as Finish does, but without an answer about the log.
+                _ = FinishAsync("Skip", share: null);
             else
                 Go(_page + 1);
         });
@@ -118,7 +124,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         }, ex => TailscaleError = $"Couldn't turn on Run unattended: {ex.Message}");
 
         _host.Changed += OnHostChanged;
-        Log.Write($"[setup] opened on the {Describe(_page)} page");
+        Log.Write($"[setup] opened on the {Describe(_page):public} page");
         Refresh();
         // Arriving at the Tailscale page asks Tailscale afresh (Go does it when
         // a page change arrives there); now that setup opens on it, opening does
@@ -149,7 +155,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         {
             if (value is not (0 or 1) || (value == 0) == StartWithWindows)
                 return;
-            Log.Write($"[setup] Launch on startup: {(value == 0 ? "Yes" : "No")}");
+            Log.Write($"[setup] Launch on startup: {(value == 0 ? "Yes" : "No"):public}");
             StartWithWindows = value == 0;
         }
     }
@@ -162,7 +168,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     public string CloseLabel => "Cancel";
 
     /// <summary>Finish on the last page, where it ends setup (the owner's yes, Nov 12, 2026, after Microsoft's wizard guidance); Next elsewhere.</summary>
-    public string NextLabel => _page == SetupPage.StartWithWindows ? "Finish" : "Next";
+    public string NextLabel => _page == LastPage ? "Finish" : "Next";
 
     public Command BackCommand { get; }
     public AsyncCommand NextCommand { get; }
@@ -183,7 +189,7 @@ public sealed class SetupViewModel : Observable, IDisposable
                 await _host.RefreshTailscaleAsync();
                 if (_host.Snapshot.Tailscale?.PublicBase is null)
                 {
-                    Log.Write("[setup] Next on the Tailscale page: Tailscale has no address for this PC yet, staying");
+                    Log.Write($"[setup] Next on the Tailscale page: Tailscale has no address for this PC yet, staying");
                     TailscaleError = "This PC doesn't have a Tailscale address. Finish setting up Tailscale, and then select Next.";
                     return;
                 }
@@ -191,15 +197,15 @@ public sealed class SetupViewModel : Observable, IDisposable
                 // Funnel off is one the phone can't reach.
                 if (_host.Snapshot.Tailscale is not { FunnelReachesIssun: true })
                 {
-                    Log.Write("[setup] Next on the Tailscale page: Tailscale has an address but Funnel isn't on for Issun's port, staying");
+                    Log.Write($"[setup] Next on the Tailscale page: Tailscale has an address but Funnel isn't on for Issun's port, staying");
                     TailscaleError = "Funnel isn't on for Issun. Turn on Funnel, and then select Next.";
                     return;
                 }
-                Log.Write("[setup] Next on the Tailscale page: Tailscale has this PC's address and Funnel is on");
+                Log.Write($"[setup] Next on the Tailscale page: Tailscale has this PC's address and Funnel is on");
                 Go(SetupPage.Source);
                 break;
-            case SetupPage.StartWithWindows:
-                await FinishAsync("Finish");
+            case LastPage:
+                await FinishAsync("Finish", _shareLog);
                 break;
             default:
                 Go(_page + 1);
@@ -210,12 +216,12 @@ public sealed class SetupViewModel : Observable, IDisposable
 
     private void Go(SetupPage page)
     {
-        if (page < SetupPage.Tailscale || page > SetupPage.StartWithWindows || page == _page)
+        if (page < SetupPage.Tailscale || page > LastPage || page == _page)
             return;
         // Leaving Connect your relay with an edited endpoint still applies it.
         if (_page == SetupPage.Source)
             _ = Pairing.ApplyPendingAsync();
-        Log.Write($"[setup] {Describe(_page)} -> {Describe(page)}");
+        Log.Write($"[setup] {Describe(_page):public} -> {Describe(page):public}");
         _page = page;
         Raise(nameof(Page));
         Raise(nameof(CloseLabel));
@@ -234,6 +240,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     {
         SetupPage.Tailscale => "Tailscale",
         SetupPage.StartWithWindows => "Start with Windows",
+        SetupPage.ShareLog => "Share the log",
         _ => "Connect your source",
     };
 
@@ -309,7 +316,7 @@ public sealed class SetupViewModel : Observable, IDisposable
             if (!SetStartWithWindows(value))
                 return;
             _startUnwritten = false;
-            Log.Write($"[setup] Start with Windows {(value ? "ticked" : "unticked")}");
+            Log.Write($"[setup] Start with Windows {(value ? "ticked" : "unticked"):public}");
             _startChange = WriteStartWithWindowsAsync(value, _startChange);
         }
     }
@@ -336,19 +343,21 @@ public sealed class SetupViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Write($"[setup] couldn't read Start with Windows: {ex.Message}");
+            Log.Write($"[setup] couldn't read Start with Windows: {ex:message}");
         }
     }
 
     /// <summary>
     /// Ends setup from its last page, for Finish and for Skip. A first run's
-    /// Yes is written here, so Cancel on any page leaves Windows' startup apps
-    /// as they were. Issun once added itself as setup opened, two pages before
-    /// the question (the guidelines check of Dec 27, 2026). When Windows
-    /// doesn't take that Yes, the page says so and shows No, and setup stays
-    /// open for the reason to be read. The next Finish or Skip closes it.
+    /// Yes for startup is written here, so Cancel on any page leaves Windows'
+    /// startup apps as they were. Issun once added itself as setup opened, two
+    /// pages before the question (the guidelines check of Dec 27, 2026). When
+    /// Windows doesn't take that Yes, setup goes back to its page, which says
+    /// so and shows No, and stays open for the reason to be read. The next
+    /// Finish or Skip closes it.
     /// </summary>
-    private async Task FinishAsync(string button)
+    /// <param name="share">Finish's answer about the log, and null for Skip, which saves none.</param>
+    private async Task FinishAsync(string button, bool? share)
     {
         if (_finishing)
             return;
@@ -358,23 +367,33 @@ public sealed class SetupViewModel : Observable, IDisposable
             if (_startUnwritten)
             {
                 _startUnwritten = false;
-                Log.Write($"[setup] {button}: the first run's Yes is written now");
+                Log.Write($"[setup] {button:public}: the first run's Yes is written now");
                 _startChange = WriteStartWithWindowsAsync(true, _startChange);
                 await _startChange;
                 if (StartError.Length > 0)
                 {
-                    Log.Write($"[setup] {button}: setup stays open, because Windows didn't take the choice");
+                    Log.Write($"[setup] {button:public}: setup stays open, because Windows didn't take the choice");
+                    Go(SetupPage.StartWithWindows);
                     return;
                 }
             }
             else
                 await _startChange;
-            Log.Write($"[setup] {button}: setup finished");
+
+            if (share is { } answer)
+            {
+                // Cleared first, so a second failure is read out and shown again.
+                ShareLogError = null;
+                ShareLogError = await MainViewModel.SaveShareLogAsync(_host, answer, "setup");
+                if (ShareLogError is not null)
+                    return;
+            }
+            Log.Write($"[setup] {button:public}: setup finished");
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
         {
-            Log.Write($"[setup] {button} failed on the Start with Windows page: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[setup] {button:public} failed: {ex:type}");
         }
         finally
         {
@@ -411,14 +430,45 @@ public sealed class SetupViewModel : Observable, IDisposable
             // The page shows that Yes, and FinishAsync writes it.
             _startUnwritten = !on && firstRun;
             if (_startUnwritten)
-                Log.Write("[setup] first run: Yes is picked for Launch on startup, and is written when Finish or Skip ends setup");
+                Log.Write($"[setup] first run: Yes is picked for Launch on startup, and is written when Finish or Skip ends setup");
             SetStartWithWindows(on || _startUnwritten);
         }
         catch (Exception ex)
         {
-            Log.Write($"[setup] couldn't read Start with Windows: {ex.Message}");
+            Log.Write($"[setup] couldn't read Start with Windows: {ex:message}");
         }
     }
+
+    // ───────────────────────────── Share the log ─────────────────────────────
+
+    // The answer that's picked, and null until one is.
+    private bool? _shareLog;
+
+    /// <summary>
+    /// The last page's two answers, as the SelectedIndex of WinUI's
+    /// RadioButtons: 0 shares the log, 1 doesn't, and -1 is no answer, as when
+    /// Issun has never been told one. Nothing is saved before Finish. Skip,
+    /// Cancel and closing the window save nothing, and nothing is shared
+    /// without a saved yes.
+    /// </summary>
+    public int ShareIndex
+    {
+        get => _shareLog switch { true => 0, false => 1, null => -1 };
+        set
+        {
+            // The control sets -1 when it has no selection, which isn't an answer.
+            if (value is not (0 or 1) || value == ShareIndex)
+                return;
+            _shareLog = value == 0;
+            Log.Write($"[setup] {(value == 0 ? "Share with Kayden" : "Don't share"):public} is picked");
+            Raise(nameof(ShareIndex));
+            NextCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    /// <summary>Why the answer wasn't saved, under the two, in the main window's words.</summary>
+    public string? ShareLogError { get => _shareLogError; private set => Set(ref _shareLogError, value); }
+    private string? _shareLogError;
 
     // ───────────────────────────── Source ─────────────────────────────
 
@@ -441,7 +491,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     /// </summary>
     private void SourceConnectedChanged()
     {
-        Log.Write(Pairing.SourceConnected ? "[setup] Connect your source: connected, Next available" : "[setup] Connect your source: waiting, Next greyed out");
+        Log.Write($"[setup] Connect your source: {(Pairing.SourceConnected ? "connected, Next available" : "waiting, Next greyed out"):public}");
         NextCommand.RaiseCanExecuteChanged();
     }
 
@@ -469,7 +519,7 @@ public sealed class SetupViewModel : Observable, IDisposable
 
     private static void Open(string url, string what)
     {
-        Log.Write($"[setup] opening {what}");
+        Log.Write($"[setup] opening {what:public}");
         DesktopShell.OpenLink(new Uri(url));
     }
 
@@ -480,6 +530,6 @@ public sealed class SetupViewModel : Observable, IDisposable
         _disposed = true;
         _host.Changed -= OnHostChanged;
         _ = Pairing.ApplyPendingAsync();
-        Log.Write($"[setup] closed on the {Describe(_page)} page");
+        Log.Write($"[setup] closed on the {Describe(_page):public} page");
     }
 }

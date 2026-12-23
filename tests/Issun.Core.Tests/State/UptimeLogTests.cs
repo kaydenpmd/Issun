@@ -14,7 +14,7 @@ internal sealed class FakeDiagnostics : IPhoneDiagnostics
     public JsonObject? Latest { get; set; }
     public double LatestAt { get; set; }
     public string SummaryText { get; set; } = "no diagnostics (app build predates them)";
-    public string Summary() => SummaryText;
+    public LogText Summary() => $"{SummaryText}";
 }
 
 /// <summary>A folder under %TEMP% that disappears with the test.</summary>
@@ -101,13 +101,17 @@ public class UptimeLogTests : IDisposable
             ", app stayed up 20695s -> 20852s — suspended, no pushes failed",
     };
 
+    private static string Verdict(double gap, bool down, PyValue uptime, PyDict? diag, bool afterStop = false,
+        (string, string)? update = null, PyValue? previousDeviceUptime = null) =>
+        UptimeLog.GapVerdict(gap, down, uptime, diag, afterStop, update, previousDeviceUptime).Full;
+
     [Fact]
     public void Gap_verdict_matches_relay_except_where_issun_deliberately_differs()
     {
         foreach (var (gap, down, prevJson, diagJson, expected) in RelayParityData.Verdicts)
         {
             var issun = IssunVerdicts.GetValueOrDefault((gap, down, prevJson, diagJson), expected);
-            Assert.Equal(issun, UptimeLog.GapVerdict(gap, down, Int(prevJson), Dict(diagJson)));
+            Assert.Equal(issun, Verdict(gap, down, Int(prevJson), Dict(diagJson)));
         }
 
         // Every difference is still one of relay.py's cases, and still differs.
@@ -127,7 +131,7 @@ public class UptimeLogTests : IDisposable
     {
         var diag = Dict($"{{\"app_uptime_s\": {up}, \"push_fails\": 0}}");
         Assert.Equal($", app stayed up {prev}s -> {up}s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(gap, false, Int($"{prev}"), diag));
+            Verdict(gap, false, Int($"{prev}"), diag));
     }
 
     [Fact]
@@ -135,12 +139,12 @@ public class UptimeLogTests : IDisposable
     {
         // A 100 s gap: a process started in it can be at most 100 + 20 s old.
         Assert.Equal(", app restarted 50s -> 119s — it died",
-            UptimeLog.GapVerdict(100, false, Int("50"), Dict("{\"app_uptime_s\": 119, \"push_fails\": 0}")));
+            Verdict(100, false, Int("50"), Dict("{\"app_uptime_s\": 119, \"push_fails\": 0}")));
         Assert.Equal(", app stayed up 50s -> 120s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(100, false, Int("50"), Dict("{\"app_uptime_s\": 120, \"push_fails\": 0}")));
+            Verdict(100, false, Int("50"), Dict("{\"app_uptime_s\": 120, \"push_fails\": 0}")));
         // Uptime that went backwards is a new process at any age.
         Assert.Equal(", app restarted 90000s -> 5000s — it died",
-            UptimeLog.GapVerdict(100, false, Int("90000"), Dict("{\"app_uptime_s\": 5000, \"push_fails\": 0}")));
+            Verdict(100, false, Int("90000"), Dict("{\"app_uptime_s\": 5000, \"push_fails\": 0}")));
     }
 
     [Fact]
@@ -148,15 +152,15 @@ public class UptimeLogTests : IDisposable
     {
         var prev = Int("20695");
         Assert.Equal(", app stayed up 20695s -> 20852s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(157, false, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 0}")));
+            Verdict(157, false, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 0}")));
         Assert.Equal(", app stayed up 20695s -> 20852s — the path failed, not the app, 4 pushes failed over 00:02:36",
-            UptimeLog.GapVerdict(157, false, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 4, \"offline_s\": 156}")));
+            Verdict(157, false, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 4, \"offline_s\": 156}")));
         // A build that doesn't count failed pushes can't tell the two apart.
         Assert.Equal(", app stayed up 20695s -> 20852s — the path failed, not the app",
-            UptimeLog.GapVerdict(157, false, prev, Dict("{\"app_uptime_s\": 20852}")));
+            Verdict(157, false, prev, Dict("{\"app_uptime_s\": 20852}")));
         // The receiver being down explains the silence by itself.
         Assert.Equal(", app stayed up 20695s -> 20852s",
-            UptimeLog.GapVerdict(157, true, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 0}")));
+            Verdict(157, true, prev, Dict("{\"app_uptime_s\": 20852, \"push_fails\": 0}")));
     }
 
     [Fact]
@@ -166,20 +170,20 @@ public class UptimeLogTests : IDisposable
         var prev = Int("6554");
 
         Assert.Equal($", app restarted 6554s -> 12s — it died, last ran {at} engine=no",
-            UptimeLog.GapVerdict(3000, false, prev,
+            Verdict(3000, false, prev,
                 Dict("{\"app_uptime_s\": 12, \"push_fails\": 0, \"prev_alive\": \"2026-11-04T18:50:06Z engine=no\"}")));
         // The new process's own failed pushes come after.
         Assert.Equal($", app restarted 6554s -> 12s — it died, last ran {at} engine=yes, 2 pushes failed over 00:00:10",
-            UptimeLog.GapVerdict(3000, false, prev,
+            Verdict(3000, false, prev,
                 Dict("{\"app_uptime_s\": 12, \"push_fails\": 2, \"offline_s\": 10, \"prev_alive\": \"2026-11-04T18:50:06Z engine=yes\"}")));
         // A stamp that doesn't parse goes on as it came, on one line.
         Assert.Equal(", app restarted 6554s -> 12s — it died, last ran soon after noon",
-            UptimeLog.GapVerdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": \"soon\\nafter noon\"}")));
+            Verdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": \"soon\\nafter noon\"}")));
         Assert.Equal(", app restarted 6554s -> 12s — it died",
-            UptimeLog.GapVerdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": 5}")));
+            Verdict(3000, false, prev, Dict("{\"app_uptime_s\": 12, \"prev_alive\": 5}")));
         // A process that stayed up had no predecessor, whatever it reports.
         Assert.Equal(", app stayed up 6554s -> 9554s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(3000, false, prev,
+            Verdict(3000, false, prev,
                 Dict("{\"app_uptime_s\": 9554, \"push_fails\": 0, \"prev_alive\": \"2026-11-04T18:50:06Z engine=no\"}")));
     }
 
@@ -194,12 +198,12 @@ public class UptimeLogTests : IDisposable
             Dict("{\"app_uptime_s\": 1, \"push_fails\": 0, \"prev_alive\": \"2026-12-21T05:06:43Z engine=yes\", \"prev_tail\": " + journal + "}");
 
         Assert.Equal($", app restarted 75916s -> 1s — stopped on the phone, last ran {at} engine=yes",
-            UptimeLog.GapVerdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z interrupted\", \"2026-12-21T05:06:51Z stop\"]")));
+            Verdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z interrupted\", \"2026-12-21T05:06:51Z stop\"]")));
         // Stopped, started again, and then it died.
         Assert.Equal($", app restarted 75916s -> 1s — it died, last ran {at} engine=yes",
-            UptimeLog.GapVerdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z stop\", \"2026-12-21T04:47:12Z start\"]")));
+            Verdict(2458, false, prev, After("[\"2026-12-21T04:47:10Z stop\", \"2026-12-21T04:47:12Z start\"]")));
         Assert.Equal($", app restarted 75916s -> 1s — it died, last ran {at} engine=yes",
-            UptimeLog.GapVerdict(2458, false, prev, After("[]")));
+            Verdict(2458, false, prev, After("[]")));
     }
 
     [Fact]
@@ -207,10 +211,10 @@ public class UptimeLogTests : IDisposable
     {
         var prev = Int("1000");
         Assert.Equal(", app stayed up 1000s -> 4600s — stopped on the phone",
-            UptimeLog.GapVerdict(3600, false, prev, Dict("{\"app_uptime_s\": 4600, \"push_fails\": 0}"), afterStop: true));
+            Verdict(3600, false, prev, Dict("{\"app_uptime_s\": 4600, \"push_fails\": 0}"), afterStop: true));
         // Ended while stopped: no death, and no last run to name.
         Assert.Equal(", app restarted 1000s -> 30s — stopped on the phone",
-            UptimeLog.GapVerdict(3600, false, prev,
+            Verdict(3600, false, prev,
                 Dict("{\"app_uptime_s\": 30, \"push_fails\": 0, \"prev_alive\": \"2026-11-04T18:50:06Z engine=yes\"}"), afterStop: true));
     }
 
@@ -223,22 +227,22 @@ public class UptimeLogTests : IDisposable
         var update = ("1.0 (181)", "1.0 (184)");
 
         Assert.Equal($", app restarted 5937s -> 0s — updated, 1.0 (181) -> 1.0 (184), last ran {at} engine=yes",
-            UptimeLog.GapVerdict(99, false, prev,
+            Verdict(99, false, prev,
                 Dict("{\"app_uptime_s\": 0, \"push_fails\": 0, \"prev_alive\": \"2026-11-14T12:00:46Z engine=yes\"}"),
                 update: update));
         // The new process's own failed pushes come after, as on a death.
         Assert.Equal(", app restarted 5937s -> 0s — updated, 1.0 (181) -> 1.0 (184), 2 pushes failed over 00:00:10",
-            UptimeLog.GapVerdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 2, \"offline_s\": 10}"),
+            Verdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 2, \"offline_s\": 10}"),
                 update: update));
         // The same build restarting is still a death.
         Assert.Equal(", app restarted 5937s -> 0s — it died",
-            UptimeLog.GapVerdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 0}")));
+            Verdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 0}")));
         // A process that stayed up wasn't replaced, whatever the builds say.
         Assert.Equal(", app stayed up 5937s -> 6036s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(99, false, prev, Dict("{\"app_uptime_s\": 6036, \"push_fails\": 0}"), update: update));
+            Verdict(99, false, prev, Dict("{\"app_uptime_s\": 6036, \"push_fails\": 0}"), update: update));
         // A gap that began with the goodbye is still explained by it.
         Assert.Equal(", app restarted 5937s -> 0s — stopped on the phone",
-            UptimeLog.GapVerdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 0}"),
+            Verdict(99, false, prev, Dict("{\"app_uptime_s\": 0, \"push_fails\": 0}"),
                 afterStop: true, update: update));
     }
 
@@ -278,42 +282,42 @@ public class UptimeLogTests : IDisposable
             "{\"app_uptime_s\": 0, \"push_fails\": 0" + (device.Length > 0 ? ", \"device_uptime_s\": " + device : "") + more + "}";
 
         Assert.Equal($", app restarted 153233s -> 0s — the phone restarted, devup 232063s -> 3452s, last ran {at} engine=yes",
-            UptimeLog.GapVerdict(6957, false, prev,
+            Verdict(6957, false, prev,
                 Dict(Restarted("3452", ", \"prev_alive\": \"2026-11-16T04:36:11Z engine=yes\"")), previousDeviceUptime: prevDev));
         // The new process's own failed pushes come after, as on a death.
         Assert.Equal(", app restarted 153233s -> 0s — the phone restarted, devup 232063s -> 3452s, 2 pushes failed over 00:00:10",
-            UptimeLog.GapVerdict(6957, false, prev,
+            Verdict(6957, false, prev,
                 Dict("{\"app_uptime_s\": 0, \"device_uptime_s\": 3452, \"push_fails\": 2, \"offline_s\": 10}"),
                 previousDeviceUptime: prevDev));
 
         // The same boot: the device uptime went on, so the app died.
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("235000")), previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("235000")), previousDeviceUptime: prevDev));
         // A new boot is no older than the gap plus a push's time in flight.
         Assert.Equal(", app restarted 153233s -> 0s — the phone restarted, devup 232063s -> 6976s",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("6976")), previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("6976")), previousDeviceUptime: prevDev));
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("6977")), previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("6977")), previousDeviceUptime: prevDev));
         // Either side without a whole number of seconds says nothing.
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("3452"))));
+            Verdict(6957, false, prev, Dict(Restarted("3452"))));
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("3452")), previousDeviceUptime: PyValue.None));
+            Verdict(6957, false, prev, Dict(Restarted("3452")), previousDeviceUptime: PyValue.None));
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("")), previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("")), previousDeviceUptime: prevDev));
         Assert.Equal(", app restarted 153233s -> 0s — it died",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("3452.0")), previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("3452.0")), previousDeviceUptime: prevDev));
 
         // A process that stayed up wasn't ended by a restart, whatever the device says.
         Assert.Equal(", app stayed up 153233s -> 160000s — suspended, no pushes failed",
-            UptimeLog.GapVerdict(6957, false, prev,
+            Verdict(6957, false, prev,
                 Dict("{\"app_uptime_s\": 160000, \"device_uptime_s\": 3452, \"push_fails\": 0}"), previousDeviceUptime: prevDev));
         // An update and a goodbye are still the explanation when they apply.
         Assert.Equal(", app restarted 153233s -> 0s — updated, 1.0 (181) -> 1.0 (184)",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("3452")),
+            Verdict(6957, false, prev, Dict(Restarted("3452")),
                 update: ("1.0 (181)", "1.0 (184)"), previousDeviceUptime: prevDev));
         Assert.Equal(", app restarted 153233s -> 0s — stopped on the phone",
-            UptimeLog.GapVerdict(6957, false, prev, Dict(Restarted("3452")), afterStop: true, previousDeviceUptime: prevDev));
+            Verdict(6957, false, prev, Dict(Restarted("3452")), afterStop: true, previousDeviceUptime: prevDev));
     }
 
     [Fact]
@@ -348,7 +352,7 @@ public class UptimeLogTests : IDisposable
     {
         // relay.py fell back on whatever snapshot it last held, which described
         // an earlier push rather than this one.
-        Assert.Equal("", UptimeLog.GapVerdict(2270, false, PyValue.FromJson(JsonNode.Parse("1000")), null));
+        Assert.Equal("", Verdict(2270, false, PyValue.FromJson(JsonNode.Parse("1000")), null));
     }
 
     [Fact]
@@ -427,9 +431,9 @@ public class UptimeLogTests : IDisposable
         var log = new UptimeLog(path, diag, clock, Base);
 
         using var capture = Log.Capture();
-        log.Line("issun started");
+        log.Line($"issun started");
         diag.PhoneVersionAndCommit = "1.0 (81)";
-        log.Line("second");
+        log.Line($"second");
 
         Assert.Equal(new[]
         {
@@ -451,7 +455,7 @@ public class UptimeLogTests : IDisposable
         var log = new UptimeLog(_temp.Path, new FakeDiagnostics(), new ManualClock(Base), Base);
 
         using var capture = Log.Capture();
-        log.Line("gap 00:01:30  phone silent, relay up throughout");
+        log.Line($"gap 00:01:30  phone silent, relay up throughout");
 
         Assert.Equal(2, capture.Lines.Count);
         Assert.StartsWith("[uptime] gap 00:01:30", capture.Lines[0]);
@@ -506,7 +510,7 @@ public class UptimeLogTests : IDisposable
 
         using (Log.Capture())
         {
-            log.Line("issun started");
+            log.Line($"issun started");
             clock.Advance(4000);
             log.NoteSilence(Base + 100);
             log.NoteCheckin(Base + 100, clock.Now, PyValue.FromJson(JsonNode.Parse("100")),

@@ -69,18 +69,18 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
 
     public async Task<TailscaleStatus> ProbeAsync(int port, CancellationToken ct)
     {
-        var lines = new List<string>();
+        var lines = new List<LogText>();
         var status = await ProbeCore(port, lines, ct).ConfigureAwait(false);
         Conclude(status, port, lines);
         _probeLog.Write(lines);
         return status;
     }
 
-    private async Task<TailscaleStatus> ProbeCore(int port, List<string> log, CancellationToken ct)
+    private async Task<TailscaleStatus> ProbeCore(int port, List<LogText> log, CancellationToken ct)
     {
         if (_locate() is null)
         {
-            log.Add($"[tailscale] no socket at {string.Join(" or ", SocketPaths)}");
+            log.Add($"[tailscale] no socket at {string.Join(" or ", SocketPaths):public}");
             return new TailscaleStatus(false, false, null, false, false, NotFoundDetail);
         }
 
@@ -103,7 +103,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
     }
 
     /// <summary>Tailscale's status, or what to show instead when it can't be read.</summary>
-    private async Task<(SelfStatus? Self, TailscaleStatus? Problem)> ReadStatusAsync(List<string> log, CancellationToken ct)
+    private async Task<(SelfStatus? Self, TailscaleStatus? Problem)> ReadStatusAsync(List<LogText> log, CancellationToken ct)
     {
         var asked = await AskAsync(HttpMethod.Get, "localapi/v0/status?peers=false", "status", log, ct).ConfigureAwait(false);
         if (asked.Failure is { } failure)
@@ -125,10 +125,10 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
     {
         if (port is < 1 or > 65535)
         {
-            Say($"[tailscale] not turning Funnel on: {Num(port)} isn't a port");
+            Say($"[tailscale] not turning Funnel on: {port} isn't a port");
             return (false, $"{Num(port)} isn't a usable port.");
         }
-        var log = new List<string>();
+        var log = new List<LogText>();
         try
         {
             return await TurnOnFunnelAsync(port, log, ct).ConfigureAwait(false);
@@ -140,11 +140,11 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
         }
     }
 
-    private async Task<(bool Ok, string Output)> TurnOnFunnelAsync(int port, List<string> log, CancellationToken ct)
+    private async Task<(bool Ok, string Output)> TurnOnFunnelAsync(int port, List<LogText> log, CancellationToken ct)
     {
         if (_locate() is null)
         {
-            log.Add("[tailscale] not turning Funnel on: no socket");
+            log.Add($"[tailscale] not turning Funnel on: no socket");
             return (false, NotFoundDetail);
         }
         var (self, problem) = await ReadStatusAsync(log, ct).ConfigureAwait(false);
@@ -173,7 +173,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
             }
             if (!complete)
             {
-                log.Add($"[tailscale] Funnel isn't allowed for this tailnet yet{(link is null ? "" : ", and Tailscale gave a link")}");
+                log.Add($"[tailscale] Funnel isn't allowed for this tailnet yet{(link is null ? "" : ", and Tailscale gave a link"):public}");
                 var lines = new List<string>();
                 if (text.Length > 0) lines.Add(text);
                 if (link is not null) lines.Add(link);
@@ -204,7 +204,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
             }
             catch (JsonException ex)
             {
-                log.Add($"[tailscale] couldn't parse serve-config: {ex.Message}");
+                log.Add($"[tailscale] couldn't parse serve-config: {ex:message}");
                 return (false, "Tailscale answered with Funnel settings Issun couldn't read. Updating Tailscale may fix it.");
             }
             catch (PortTakenException taken)
@@ -220,13 +220,13 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
             switch (set.Answer!.Status)
             {
                 case HttpStatusCode.OK:
-                    log.Add($"[tailscale] Funnel turned on: https 443 -> localhost:{Num(port)}");
+                    log.Add($"[tailscale] Funnel turned on: https 443 -> localhost:{port}");
                     return (true, "");
                 case HttpStatusCode.PreconditionFailed when attempt == 1:
-                    log.Add("[tailscale] Funnel's settings changed while Issun was changing them; trying again");
+                    log.Add($"[tailscale] Funnel's settings changed while Issun was changing them; trying again");
                     continue;
                 case HttpStatusCode.Forbidden:
-                    log.Add("[tailscale] tailscaled refused the change: this user isn't root or Tailscale's operator");
+                    log.Add($"[tailscale] tailscaled refused the change: this user isn't root or Tailscale's operator");
                     return (false, OperatorDetail);
                 default:
                     var said = ErrorText(set.Answer.Body);
@@ -317,7 +317,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
     /// <summary>Run unattended is a Windows setting. The Linux app never offers it.</summary>
     public Task<(bool Ok, string Output)> EnableUnattendedAsync(CancellationToken ct)
     {
-        Say("[tailscale] not turning on Run unattended: Linux doesn't have it");
+        Say($"[tailscale] not turning on Run unattended: Linux doesn't have it");
         return Task.FromResult((false, "Run unattended is a Windows setting."));
     }
 
@@ -328,7 +328,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
     /// </summary>
     public Task<TailscaleInstallResult> InstallAsync(CancellationToken ct)
     {
-        Say("[tailscale] not installing: the Linux app installs from Tailscale's download page");
+        Say($"[tailscale] not installing: the Linux app installs from Tailscale's download page");
         return Task.FromResult(new TailscaleInstallResult(false, true, ""));
     }
 
@@ -341,7 +341,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
     /// <param name="Failure">What to show when tailscaled couldn't be asked at all.</param>
     private sealed record Asked(Answer? Answer, string? Failure);
 
-    private async Task<Asked> AskAsync(HttpMethod method, string path, string what, List<string> log, CancellationToken ct,
+    private async Task<Asked> AskAsync(HttpMethod method, string path, string what, List<LogText> log, CancellationToken ct,
         string? body = null, string? ifMatch = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -360,12 +360,12 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            log.Add($"[tailscale] {what} timed out after {Num(ProbeTimeout.TotalSeconds)} s");
+            log.Add($"[tailscale] {what:public} timed out after {ProbeTimeout.TotalSeconds} s");
             return new Asked(null, "Tailscale didn't answer within 5 seconds. " + QuitAndStartAgain);
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException socket)
         {
-            log.Add($"[tailscale] couldn't connect to tailscaled for {what}: {socket.SocketErrorCode}: {socket.Message}");
+            log.Add($"[tailscale] couldn't connect to tailscaled for {what:public}: {socket.SocketErrorCode}: {socket:message}");
             return socket.SocketErrorCode switch
             {
                 // A stopped tailscaled leaves its socket behind, and the socket refuses.
@@ -376,7 +376,7 @@ public sealed class TailscaleLocalApi : ITailscale, IDisposable
         }
         catch (HttpRequestException ex)
         {
-            log.Add($"[tailscale] {what} failed: {ex.Message}");
+            log.Add($"[tailscale] {what:public} failed: {ex:message}");
             return new Asked(null, $"Tailscale reported a problem: {ex.Message}");
         }
     }

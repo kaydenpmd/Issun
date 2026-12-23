@@ -62,7 +62,7 @@ public static class Images
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] {what} didn't decode ({bytes.Length} bytes): {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] {what:public} didn't decode ({bytes.Length} bytes): {ex:type}");
             return null;
         }
     }

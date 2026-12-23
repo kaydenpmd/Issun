@@ -26,12 +26,12 @@ public class PhoneDiagnosticsTests
     {
         var (_, json, expected) = RelayParityData.Summaries.Single(s => s.Name == name);
 
-        Assert.Equal(expected, PhoneDiagnostics.Summarize(Dict(json)));
+        Assert.Equal(expected, PhoneDiagnostics.Summarize(Dict(json)).Full);
 
         var diag = new PhoneDiagnostics();
         using var capture = Log.Capture();
         diag.RecordDiag(Json(json), 1);
-        Assert.Equal(expected, diag.Summary());
+        Assert.Equal(expected, diag.Summary().Full);
     }
 
     public static TheoryData<string> SequenceNames()
@@ -99,6 +99,53 @@ public class PhoneDiagnosticsTests
         }, capture.Lines);
     }
 
+    [Theory]
+    [InlineData("2026.12.17-dev", true)]
+    [InlineData("2026.12.17.1-dev (a1b2c3d)", true)]
+    [InlineData("2026.12.17-dev (local)", true)]
+    [InlineData("1.0 (184)", true)]
+    [InlineData("a1b2c3d", true)]
+    [InlineData("unknown", true)]
+    [InlineData("192.168.1.10", false)]
+    [InlineData("1.0 (Someone)", false)]
+    [InlineData("Someone's phone", false)]
+    [InlineData("2026.12.17-dev\n", false)]
+    public void A_version_is_shared_only_when_it_reads_as_one(string text, bool shared)
+    {
+        var line = PhoneDiagnostics.VersionForLog(text);
+        Assert.Equal(text, line.Full);
+        Assert.Equal(shared ? text : "<private>", line.Shared);
+    }
+
+    [Fact]
+    public void The_shared_log_has_the_phones_numbers_and_none_of_its_text()
+    {
+        var before = Dict("{\"running\": true, \"low_power\": false, \"route\": \"Speaker\", \"resume_failures\": 1}");
+        var after = Dict("{\"running\": true, \"low_power\": true, \"route\": \"Kayden's AirPods\", \"resume_failures\": 3, " +
+            "\"mem_mb\": 21, \"last_error\": \"no route to Kayden's AirPods\"}");
+
+        Assert.StartsWith("engine=no want=yes route=<private> resumes=? fails=3 ", PhoneDiagnostics.Summarize(after).Shared);
+        Assert.EndsWith(" mem=21MB avail=?MB availmin=?MB memwarn=? state=? lpm=yes thermal=? appup=?s devup=?s pushfail=?/? last_error=<private>",
+            PhoneDiagnostics.Summarize(after).Shared);
+        Assert.Equal(
+            ["[keepalive] low_power False -> True; route <private> -> <private>; resume_failures +2 (now 3)", "[keepalive] resume failed: <private>"],
+            PhoneDiagnostics.Changes(before, after).Select(l => l.Shared));
+    }
+
+    [Fact]
+    public void The_shared_log_has_the_dates_in_the_phones_journal_and_none_of_its_words()
+    {
+        var lines = new PhoneDiagnostics().PreviousRun(Dict("{\"prev_alive\": \"2026-11-04T18:52:10Z engine=no\", " +
+            "\"prev_tail\": [\"2026-11-04T18:50:06Z route Kayden's AirPods\", \"a line with no date\"]}"));
+
+        Assert.Equal(
+        [
+            $"[keepalive] previous run last ran {Local("2026-11-04T18:52:10Z")} <private>; its journal's last 2 lines follow",
+            $"[keepalive] journal: {Local("2026-11-04T18:50:06Z")} <private>",
+            "[keepalive] journal: <private>",
+        ], lines.Select(l => l.Shared));
+    }
+
     [Fact]
     public void A_missing_or_non_object_diag_changes_nothing()
     {
@@ -112,7 +159,7 @@ public class PhoneDiagnosticsTests
         Assert.Empty(capture.Lines);
         Assert.Null(diag.Latest);
         Assert.Equal(0, diag.LatestAt);
-        Assert.Equal("no diagnostics (app build predates them)", diag.Summary());
+        Assert.Equal("no diagnostics (app build predates them)", diag.Summary().Full);
     }
 
     [Fact]
@@ -211,7 +258,7 @@ public class PhoneDiagnosticsTests
             "sincebegan=15s sinceended=900s mem=21MB avail=2000MB availmin=1990MB memwarn=3 state=background " +
             "lpm=no thermal=nominal appup=7000s devup=90000s pushfail=0/1 " +
             "last_error=\"engine.start: refused [2003329396 'what']\"",
-            PhoneDiagnostics.Summarize(Dict(json)));
+            PhoneDiagnostics.Summarize(Dict(json)).Full);
 
         // After a recovery: the run is over and the engine is up, and the last
         // failure's step and code are still there to read.
@@ -221,7 +268,7 @@ public class PhoneDiagnosticsTests
             "lpm=no thermal=? appup=?s devup=?s pushfail=?/?",
             PhoneDiagnostics.Summarize(Dict("{\"engine_running\": true, \"running\": true, \"resume_failures\": 3, " +
                 "\"fail_run\": 0, \"fail_run_max\": 5, \"fail_stage\": \"engine.start\", \"fail_code\": 2003329396, " +
-                "\"secs_since_fail\": 300, \"down_s\": null}")));
+                "\"secs_since_fail\": 300, \"down_s\": null}")).Full);
     }
 
     [Fact]

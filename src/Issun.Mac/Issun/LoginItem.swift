@@ -26,7 +26,7 @@ final class LoginItem {
     func change(to on: Bool, receiver: Receiver) -> String? {
         guard !demo else {
             isOn = on
-            receiver.log("[ui] open at login \(on ? "on" : "off"), unchanged in System Settings, because this is the demo")
+            receiver.log("[ui] open at login \(on ? "on" : "off", privacy: .public), unchanged in System Settings, because this is the demo")
             return nil
         }
         defer { refresh() }
@@ -36,10 +36,10 @@ final class LoginItem {
             } else {
                 try SMAppService.mainApp.unregister()
             }
-            receiver.log("[ui] open at login \(on ? "on" : "off"), now \(status)")
+            receiver.log("[ui] open at login \(on ? "on" : "off", privacy: .public), now \(status, privacy: .public)")
             return nil
         } catch {
-            receiver.log("[ui] couldn't turn open at login \(on ? "on" : "off"): \(error)")
+            receiver.log("[ui] couldn't turn open at login \(on ? "on" : "off", privacy: .public): \(error)")
             return "Issun couldn’t change its login item. \(error.localizedDescription)"
         }
     }

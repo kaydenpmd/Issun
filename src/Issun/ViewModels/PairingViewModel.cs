@@ -24,13 +24,13 @@ namespace Issun.ViewModels;
 public sealed class PairingViewModel : Observable
 {
     private readonly IIssunHost _host;
-    private readonly string _tag;
+    private readonly LogText _tag;
 
     /// <param name="tag">The log lines' tag: "setup" or "ui", the window it's in.</param>
     public PairingViewModel(IIssunHost host, DispatcherQueue dispatcher, string tag)
     {
         _host = host;
-        _tag = tag;
+        _tag = $"{tag:public}";
         EndpointCopied = new Flash(dispatcher);
         KeyCopied = new Flash(dispatcher);
 
@@ -58,7 +58,7 @@ public sealed class PairingViewModel : Observable
             KeyChanged();
         }, ex =>
         {
-            Log.Write($"[{_tag}] couldn't make a new key: {ex.Message}");
+            Log.Write($"[{_tag}] couldn't make a new key: {ex:message}");
             KeyProblem = $"Couldn't create a new key: {ex.Message}";
         });
 
@@ -169,7 +169,7 @@ public sealed class PairingViewModel : Observable
             // button goes, unless a new key is waiting to go into the code.
             var dirty = _endpointText != _appliedEndpointText;
             if (dirty != _endpointDirty)
-                Log.Write(dirty ? $"[{_tag}] endpoint edited" : $"[{_tag}] endpoint edit undone");
+                Log.Write($"[{_tag}] endpoint {(dirty ? "edited" : "edit undone"):public}");
             _endpointDirty = dirty;
             Raise(nameof(ShowReload));
             Raise(nameof(QrBlurAmount));
@@ -204,7 +204,7 @@ public sealed class PairingViewModel : Observable
         }
         catch (Exception ex)
         {
-            Log.Write($"[{_tag}] couldn't apply the endpoint: {ex.Message}");
+            Log.Write($"[{_tag}] couldn't apply the endpoint: {ex:message}");
         }
     }
 
@@ -291,9 +291,10 @@ public sealed class PairingViewModel : Observable
             return Task.FromResult(false);
         }
         var tailscale = _host.Snapshot.Tailscale?.PublicBase?.TrimEnd('/');
-        Log.Write(address.Length == 0 ? $"[{_tag}] endpoint applied: none, so the code carries only the key"
-            : address == tailscale ? $"[{_tag}] endpoint applied: Tailscale's address"
-            : $"[{_tag}] endpoint applied: an address of {address.Length} characters, for the QR code only");
+        var applied = address.Length == 0 ? "none, so the code carries only the key"
+            : address == tailscale ? "Tailscale's address"
+            : $"an address of {address.Length} characters, for the QR code only";
+        Log.Write($"[{_tag}] endpoint applied: {applied:public}");
         _endpointDirty = false;
         _qrKeyStale = false;
         _qrKey = _host.Settings.Key;
@@ -301,7 +302,7 @@ public sealed class PairingViewModel : Observable
         Raise(nameof(QrBlurAmount));
         Raise(nameof(QrOpacity));
         FillEndpoint(address.Length > 0 ? address + "/now-playing" : null);
-        Log.Write($"[{_tag}] QR code redrawn {(address.Length > 0 ? "with" : "without")} an endpoint");
+        Log.Write($"[{_tag}] QR code redrawn {(address.Length > 0 ? "with" : "without"):public} an endpoint");
         return Task.FromResult(true);
     }
 
@@ -318,7 +319,7 @@ public sealed class PairingViewModel : Observable
                 Raise(nameof(KeyName));
                 Raise(nameof(ToggleKeyLabel));
                 Raise(nameof(ToggleKeyName));
-                Log.Write($"[{_tag}] key {(value ? "shown" : "hidden")}");
+                Log.Write($"[{_tag}] key {(value ? "shown" : "hidden"):public}");
             }
         }
     }
@@ -375,7 +376,7 @@ public sealed class PairingViewModel : Observable
             Raise(nameof(ToggleQrName));
             Raise(nameof(QrBlurAmount));
         Raise(nameof(QrOpacity));
-            Log.Write($"[{_tag}] QR code {(value ? "shown" : "hidden")}");
+            Log.Write($"[{_tag}] QR code {(value ? "shown" : "hidden"):public}");
         }
     }
     private bool _qrShown;
@@ -447,12 +448,12 @@ public sealed class PairingViewModel : Observable
         {
             SetQrPixels(PairingCode.Render(payload, dark));
             if (_qrFor is not null && _qrFor[.._qrFor.IndexOf(':')] != drawn[..drawn.IndexOf(':')])
-                Log.Write($"[{_tag}] QR code redrawn for the {(dark ? "dark" : "light")} theme");
+                Log.Write($"[{_tag}] QR code redrawn for the {(dark ? "dark" : "light"):public} theme");
             _qrFor = drawn;
         }
         catch (Exception ex)
         {
-            Log.Write($"[{_tag}] couldn't draw the QR code: {ex.Message}");
+            Log.Write($"[{_tag}] couldn't draw the QR code: {ex:message}");
             SetQrPixels(null);
         }
     }

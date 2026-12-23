@@ -42,7 +42,7 @@ final class Receiver {
     @ObservationIgnored private var nextID = 1
     @ObservationIgnored private var waiting: [Int: CheckedContinuation<Reply, Never>] = [:]
     /// Lines logged while no receiver was running, sent when the next one starts.
-    @ObservationIgnored private var pendingLog: [String] = []
+    @ObservationIgnored private var pendingLog: [LogMessage] = []
 
     // Nonisolated, so the app delegate can make it as its properties are made.
     nonisolated init(arguments: [String]) {
@@ -105,7 +105,7 @@ final class Receiver {
         problem = nil
         // The lines from before the receiver ran go first, so the log keeps their order.
         for line in pendingLog {
-            send(["op": "log", "line": line])
+            sendLog(line)
         }
         pendingLog.removeAll()
         log("[ui] started the receiver, process \(process.processIdentifier)\(arguments.isEmpty ? "" : " with \(arguments.joined(separator: " "))")")
@@ -136,15 +136,40 @@ final class Receiver {
     }
 
     /// A line for Issun's log, such as "[ui] menu: Settings…". Also goes to the
-    /// system log, where the UI tests read it.
-    func log(_ line: String) {
-        NSLog("%@", line)
-        if input == nil || !send(["op": "log", "line": line]) {
+    /// Mac's own system log, where the UI tests read it. The receiver gets it in
+    /// full and with its private values taken out, for the log Issun shares
+    /// (LogMessage).
+    func log(_ line: LogMessage) {
+        NSLog("%@", line.full)
+        if input == nil || !sendLog(line) {
             // A receiver that won't start would otherwise collect lines without end.
             if pendingLog.count < 500 {
                 pendingLog.append(line)
             }
         }
+    }
+
+    @discardableResult
+    private func sendLog(_ line: LogMessage) -> Bool {
+        send(["op": "log", "line": line.full, "shared": line.shared])
+    }
+
+    /// Changes a setting the receiver keeps, and returns whether it did. `name` is what
+    /// the log calls it.
+    @discardableResult
+    func change(_ setting: String, _ name: String, to on: Bool) async -> Bool {
+        log("[ui] settings: \(name, privacy: .public) \(on ? "on" : "off", privacy: .public)")
+        let reply = await request("settings", [setting: on])
+        if !reply.ok {
+            log("[ui] settings: \(name, privacy: .public) wasn't changed: \(reply.error ?? "no reason given")")
+        }
+        return reply.ok
+    }
+
+    /// Shares Issun's log with the developer, or stops, and returns what to tell the
+    /// person when that couldn't be saved.
+    func shareLog(_ share: Bool) async -> String? {
+        await change("shareLog", "log sharing", to: share) ? nil : "This setting couldn’t be saved. Try again."
     }
 
     /// Sends a command and waits for the receiver's reply. A receiver that stops
@@ -194,7 +219,7 @@ final class Receiver {
                     await self.handle(event)
                 }
             } catch {
-                await self.log("[ui] couldn't read from the receiver: \(error.localizedDescription)")
+                await self.log("[ui] couldn't read from the receiver: \(error)")
             }
         }
     }
@@ -203,7 +228,7 @@ final class Receiver {
         switch event {
         case .hello(let hello):
             self.hello = hello
-            log("[ui] the receiver is \(hello.version) (\(hello.commit))")
+            log("[ui] the receiver is \(hello.version, privacy: .public) (\(hello.commit, privacy: .public))")
         case .settings(let settings):
             self.settings = settings
         case .snapshot(let snapshot):
@@ -226,7 +251,11 @@ final class Receiver {
             receiver: StatusText.receiverProblem(s.server, settingsFile: hello?.settingsFile))
         for (name, before, after) in [("Discord", reported.discord, now.discord),
                                       ("receiver", reported.receiver, now.receiver)] where before != after {
-            log(after.map { "[ui] \(name) problem: \($0)" } ?? "[ui] \(name) problem gone")
+            if let after {
+                log("[ui] \(name, privacy: .public) problem: \(after)")
+            } else {
+                log("[ui] \(name, privacy: .public) problem gone")
+            }
         }
         reported = now
     }

@@ -45,10 +45,10 @@ public static class CrashHandlers
 
     private static void Report(string where, Exception? ex, bool fatal)
     {
-        var text = ex is null ? "unknown error" : Describe(ex);
-        Log.Write($"[ui] unhandled error {where}{(fatal ? ", Issun is closing" : "")}: {text}");
+        var text = ex is null ? $"unknown error" : Describe(ex);
+        Log.Write($"[ui] unhandled error {where:public}{(fatal ? ", Issun is closing" : ""):public}: {text}");
         if (ex?.StackTrace is { Length: > 0 } stack)
-            Log.Write("[ui] " + stack.Trim().Replace(Environment.NewLine, Environment.NewLine + "[ui] "));
+            Log.Write(new LogText(Tagged(stack.Trim()), Tagged(LogText.Trace(ex))));
         // The runtime ends the process without raising ProcessExit, where the
         // log is otherwise written out, so the lines go to the file now.
         if (fatal)
@@ -74,7 +74,7 @@ public static class CrashHandlers
         }
         catch (Exception boxError)
         {
-            Log.Write($"[ui] couldn't show the error message: {boxError.Message}");
+            Log.Write($"[ui] couldn't show the error message: {boxError:message}");
         }
         finally
         {
@@ -82,13 +82,15 @@ public static class CrashHandlers
         }
     }
 
+    private static string Tagged(string lines) => "[ui] " + lines.Replace(Environment.NewLine, Environment.NewLine + "[ui] ");
+
     /// <summary>"TypeName: message", unwrapping the AggregateException a task failure arrives in.</summary>
-    public static string Describe(Exception ex)
+    public static LogText Describe(Exception ex)
     {
         // An AggregateException's own message is "One or more errors occurred",
         // which says nothing; the first inner one is the actual failure.
         if (ex is AggregateException { InnerExceptions.Count: > 0 } agg)
             ex = agg.Flatten().InnerExceptions[0];
-        return $"{ex.GetType().Name}: {ex.Message}";
+        return $"{ex:type}";
     }
 }

@@ -32,10 +32,10 @@ internal sealed class HttpLogProvider : ILoggerProvider
             var message = formatter(state, exception);
             // A warning's exception is usually the whole story in one line; an
             // error gets its full trace, as relay.py's handle_error gave real errors.
-            var line = exception switch
+            LogText line = exception switch
             {
                 null => $"[http] {message}",
-                _ when logLevel == LogLevel.Warning => $"[http] {message}: {exception.GetType().Name}: {exception.Message}",
+                _ when logLevel == LogLevel.Warning => $"[http] {message}: {exception:type}",
                 _ => $"[http] {message}: {exception}",
             };
             IssunLog.Write(line);

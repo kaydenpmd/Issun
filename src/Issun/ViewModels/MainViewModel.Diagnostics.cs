@@ -8,7 +8,8 @@ namespace Issun.ViewModels;
 
 // The Diagnostics and Log sections, both collapsed until asked for. They are
 // where the owner looks when something has gone quiet, so they show the same
-// text the log file and the uptime log hold, in the same words.
+// text the log file and the uptime log hold, in the same words. The switch under
+// About for sharing the log with the developer is here too.
 public sealed partial class MainViewModel
 {
     private readonly LogTail _logTail = new();
@@ -49,8 +50,53 @@ public sealed partial class MainViewModel
             _ => LogCopied.ShowCopied(false));
     }
 
+    /// <summary>The Diagnostic data switch, which applies at once. Off until the person has answered, in setup or here.</summary>
+    public bool ShareLog
+    {
+        get => _host.Settings.SharesLog() ?? false;
+        set
+        {
+            if (value == ShareLog)
+                return;
+            Log.Write($"[ui] settings: Diagnostic data {OnOff(value):public}");
+            _ = ShareLogAsync(value);
+        }
+    }
+
+    public string? ShareLogError { get => _shareLogError; private set => Set(ref _shareLogError, value); }
+    private string? _shareLogError;
+
+    private async Task ShareLogAsync(bool share)
+    {
+        ShareLogError = await SaveShareLogAsync(_host, share, "ui");
+        // The switch goes back when the change wasn't saved.
+        Raise(nameof(ShareLog));
+    }
+
+    /// <summary>
+    /// Saves whether the log is shared, for this window's switch and for
+    /// setup's last page, so that both say the same when that fails.
+    /// </summary>
+    /// <param name="tag">The log line's tag, "ui" or "setup".</param>
+    /// <returns>What the person reads when it couldn't be saved, or null.</returns>
+    internal static async Task<string?> SaveShareLogAsync(IIssunHost host, bool share, string tag)
+    {
+        try
+        {
+            await host.UpdateSettingsAsync(host.Settings.WithLogShared(share));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[{tag:public}] couldn't turn sharing the log {OnOff(share):public}: {ex:type}");
+            return "This setting couldn't be saved. Try again.";
+        }
+    }
+
     private void RefreshDiagnostics(HostSnapshot s)
     {
+        // Setup's last page changes it too.
+        Raise(nameof(ShareLog));
         DiagSummary = string.IsNullOrWhiteSpace(s.DiagSummary)
             ? "The source hasn't sent a report yet."
             : s.DiagSummary;

@@ -54,7 +54,7 @@ internal sealed class FakeDiagnostics : IPhoneDiagnostics
     public double LatestAt { get; set; }
     public string SummaryText { get; set; } = "";
 
-    public string Summary() => SummaryText;
+    public LogText Summary() => $"{SummaryText}";
 }
 
 internal sealed class FakeArtwork : IArtworkResolver

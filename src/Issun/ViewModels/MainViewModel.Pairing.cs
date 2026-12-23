@@ -20,7 +20,7 @@ public sealed partial class MainViewModel
     {
         OpenSetupCommand = new Command(() =>
         {
-            Log.Write("[ui] Open setup clicked");
+            Log.Write($"[ui] Open setup clicked");
             OpenSetup?.Invoke();
         });
     }

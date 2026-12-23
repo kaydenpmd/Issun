@@ -65,6 +65,9 @@ public static class Paths
     public static string SettingsFile => Path.Combine(ConfigDir, "settings.json");
     public static string LogFile => Path.Combine(LogDir, "issun.log");
 
+    /// <summary>The log without its private values, waiting to go to the developer (<see cref="LogOutbox"/>).</summary>
+    public static string SharedLog => Path.Combine(LogDir, "shared.log");
+
     /// <summary>
     /// The source's check-in history. Named ammy-uptime.log, relay.py's name for
     /// it, until Sept 23, 2026; IssunHost moves a file by that name here once.

@@ -124,7 +124,7 @@ public sealed class SelfInstall
         }
         catch (Exception ex)
         {
-            Log.Write($"[install] copying {ExePath} to {InstalledExe} failed: {ex.Message}");
+            Log.Write($"[install] copying {ExePath} to {InstalledExe} failed: {ex:message}");
             try
             {
                 if (File.Exists(InstalledExe))
@@ -134,14 +134,16 @@ public sealed class SelfInstall
             }
             catch (Exception undo)
             {
-                Log.Write($"[install] and putting the previous copy back failed too: {undo.Message}");
+                Log.Write($"[install] and putting the previous copy back failed too: {undo:message}");
             }
             throw;
         }
 
-        Log.Write(hadPrevious
-            ? $"[install] replaced {oldVersion} in {InstallDir} with {IssunInfo.VersionAndCommit}; the old one is kept as {PreviousName}"
-            : $"[install] installed {IssunInfo.VersionAndCommit} to {InstallDir} from {ExePath}");
+        Log.Write(hadPrevious switch
+        {
+            true => $"[install] replaced {oldVersion:public} in {InstallDir} with {IssunInfo.VersionAndCommit:public}; the old one is kept as {PreviousName:public}",
+            false => $"[install] installed {IssunInfo.VersionAndCommit:public} to {InstallDir} from {ExePath}",
+        });
         WriteUninstallEntry(InstalledExe);
         RefreshShellIcons();
     }
@@ -177,14 +179,14 @@ public sealed class SelfInstall
                 && SamePath(key.GetValue("InstallLocation") as string ?? "", InstallDir))
                 return;
             WriteUninstallEntry(InstalledExe);
-            Log.Write($"[install] registered {IssunInfo.VersionAndCommit} in Settings › Apps");
+            Log.Write($"[install] registered {IssunInfo.VersionAndCommit:public} in Settings › Apps");
             // A new build at the installed path, put there by Install or by
             // hand: either way its icon may be new.
             RefreshShellIcons();
         }
         catch (Exception ex)
         {
-            Log.Write($"[install] could not update the Settings › Apps entry: {ex.Message}");
+            Log.Write($"[install] could not update the Settings › Apps entry: {ex:message}");
         }
     }
 
@@ -224,18 +226,18 @@ public sealed class SelfInstall
     /// </summary>
     public void Uninstall(IAutostart autostart, StartMenuShortcut shortcut)
     {
-        try { autostart.Disable(); Log.Write("[install] uninstall: removed Start with Windows"); }
-        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove Start with Windows: {ex.Message}"); }
+        try { autostart.Disable(); Log.Write($"[install] uninstall: removed Start with Windows"); }
+        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove Start with Windows: {ex:message}"); }
 
         try { shortcut.Remove(); }
-        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove the Start menu entry: {ex.Message}"); }
+        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove the Start menu entry: {ex:message}"); }
 
         try
         {
             Registry.CurrentUser.DeleteSubKeyTree(_uninstallKeyPath, throwOnMissingSubKey: false);
-            Log.Write("[install] uninstall: removed the Settings › Apps entry");
+            Log.Write($"[install] uninstall: removed the Settings › Apps entry");
         }
-        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove the Settings › Apps entry: {ex.Message}"); }
+        catch (Exception ex) { Log.Write($"[install] uninstall: could not remove the Settings › Apps entry: {ex:message}"); }
 
         if (!Directory.Exists(InstallDir))
             return;
@@ -261,7 +263,7 @@ public sealed class SelfInstall
         }
         catch (Exception ex)
         {
-            Log.Write($"[install] uninstall: could not remove {InstallDir}: {ex.Message}");
+            Log.Write($"[install] uninstall: could not remove {InstallDir}: {ex:message}");
         }
     }
 

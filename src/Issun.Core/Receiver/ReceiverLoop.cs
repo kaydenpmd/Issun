@@ -85,7 +85,7 @@ public sealed class ReceiverLoop
         }
         catch (Exception ex)
         {
-            Log.Write($"[receiver] the host didn't start: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[receiver] the host didn't start: {ex:type}");
         }
         OnChanged();
     }
@@ -104,7 +104,7 @@ public sealed class ReceiverLoop
             catch (JsonException ex)
             {
                 // Never the line itself, which may hold the key.
-                Log.Write($"[receiver] couldn't read a line from the app: {ex.Message}");
+                Log.Write($"[receiver] couldn't read a line from the app: {ex:message}");
                 continue;
             }
 
@@ -112,10 +112,10 @@ public sealed class ReceiverLoop
             {
                 case "log":
                     if (command.Line is { Length: > 0 } text)
-                        Log.Write(text);
+                        Log.Write(new LogText(text, command.Shared));
                     break;
                 case "quit":
-                    Log.Write("[receiver] the app asked the receiver to stop");
+                    Log.Write($"[receiver] the app asked the receiver to stop");
                     return;
                 case "settings":
                     Start(command, ChangeSettingsAsync);
@@ -138,7 +138,7 @@ public sealed class ReceiverLoop
                     break;
             }
         }
-        Log.Write("[receiver] the app closed its end of the input");
+        Log.Write($"[receiver] the app closed its end of the input");
     }
 
     /// <summary>
@@ -147,7 +147,11 @@ public sealed class ReceiverLoop
     /// </summary>
     private void Start(ReceiverCommand command, Func<ReceiverCommand, Task> run)
     {
-        Log.Write(command.Id is { } id ? $"[receiver] {command.Op} (request {id})" : $"[receiver] {command.Op}");
+        Log.Write(command.Id switch
+        {
+            { } id => $"[receiver] {command.Op:public} (request {id})",
+            null => $"[receiver] {command.Op:public}",
+        });
         _ = Task.Run(async () =>
         {
             try
@@ -157,7 +161,7 @@ public sealed class ReceiverLoop
             }
             catch (Exception ex)
             {
-                Log.Write($"[receiver] {command.Op} failed: {ex.GetType().Name}: {ex.Message}");
+                Log.Write($"[receiver] {command.Op:public} failed: {ex:type}");
                 Reply(command.Id, false, w => w.WriteString("error", ReceiverEvents.Prose(ex.Message)));
             }
         });
@@ -165,8 +169,11 @@ public sealed class ReceiverLoop
 
     private async Task ChangeSettingsAsync(ReceiverCommand command)
     {
-        var current = _host.Settings;
-        var updated = current with { PublicRead = command.PublicRead ?? current.PublicRead };
+        var updated = _host.Settings;
+        if (command.PublicRead is { } publicRead)
+            updated = updated with { PublicRead = publicRead };
+        if (command.ShareLog is { } share)
+            updated = updated.WithLogShared(share);
         // A host that refuses throws, and Start logs it and answers with its reason.
         await _host.UpdateSettingsAsync(updated).ConfigureAwait(false);
         Send(SettingsEvent);
@@ -289,7 +296,7 @@ public sealed class ReceiverLoop
                 // The app has gone. Its end of the input closes too, which
                 // stops the receiver, so this is said once.
                 _outputLost = true;
-                Log.Write($"[receiver] couldn't write to the app: {ex.Message}");
+                Log.Write($"[receiver] couldn't write to the app: {ex:message}");
             }
         }
     }

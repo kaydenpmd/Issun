@@ -16,6 +16,10 @@ public sealed class LogFileWriterTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
+    private LogFileWriter Writer(long maxBytes = LogFileWriter.DefaultMaxBytes) => new(_path, line => line.Full, maxBytes);
+
+    private static bool Flush(LogFileWriter writer) => writer.Written().Wait(Patience);
+
     // As PowerShell's Get-Content reads it: sharing with the writer, which keeps the file open.
     // Lines end as the system's do, CRLF on Windows and LF on the Mac.
     private static string[] ReadLines(string path)
@@ -28,14 +32,14 @@ public sealed class LogFileWriterTests : IDisposable
     [Fact]
     public void Lines_from_many_threads_all_reach_the_file_each_thread_in_its_own_order()
     {
-        using var writer = new LogFileWriter(_path);
+        using var writer = Writer();
 
         Parallel.For(0, 8, t =>
         {
             for (var i = 0; i < 1000; i++)
                 writer.Add($"t{t} {i}");
         });
-        Assert.True(writer.Flush(Patience));
+        Assert.True(Flush(writer));
 
         var lines = ReadLines(_path);
         Assert.Equal(8000, lines.Length);
@@ -50,7 +54,7 @@ public sealed class LogFileWriterTests : IDisposable
     [Fact]
     public void Dispose_writes_what_was_queued_before_it_returns()
     {
-        var writer = new LogFileWriter(_path);
+        var writer = Writer();
         writer.Add("one");
         writer.Add("two");
 
@@ -62,13 +66,13 @@ public sealed class LogFileWriterTests : IDisposable
     [Fact]
     public void A_full_file_moves_to_old_and_the_next_line_starts_a_new_one()
     {
-        using var writer = new LogFileWriter(_path, maxBytes: 1000);
+        using var writer = Writer(maxBytes: 1000);
 
         // 98 characters and CRLF: 100 bytes a line. The eleventh line takes the
         // file past 1,000 bytes, so the twelfth starts a new file.
         for (var i = 1; i <= 15; i++)
             writer.Add(("line " + i.ToString("D2", CultureInfo.InvariantCulture)).PadRight(98, '.'));
-        Assert.True(writer.Flush(Patience));
+        Assert.True(Flush(writer));
 
         var old = ReadLines(_path + ".old");
         var current = ReadLines(_path);
@@ -82,10 +86,10 @@ public sealed class LogFileWriterTests : IDisposable
     public void A_file_already_full_when_the_writer_starts_moves_to_old_first()
     {
         File.WriteAllText(_path, new string('x', 2000));
-        using var writer = new LogFileWriter(_path, maxBytes: 1000);
+        using var writer = Writer(maxBytes: 1000);
 
         writer.Add("first");
-        Assert.True(writer.Flush(Patience));
+        Assert.True(Flush(writer));
 
         Assert.Equal(2000, new FileInfo(_path + ".old").Length);
         Assert.Equal(["first"], ReadLines(_path));
@@ -100,14 +104,14 @@ public sealed class LogFileWriterTests : IDisposable
         // Two copies of Issun write the same log while a download installs
         // itself over a running copy. Each line must be written whole, and none
         // over another.
-        using var a = new LogFileWriter(_path);
-        using var b = new LogFileWriter(_path);
+        using var a = Writer();
+        using var b = Writer();
 
         Parallel.Invoke(
             () => { for (var i = 0; i < 2000; i++) a.Add("a " + i.ToString(CultureInfo.InvariantCulture)); },
             () => { for (var i = 0; i < 2000; i++) b.Add("b " + i.ToString(CultureInfo.InvariantCulture)); });
-        Assert.True(a.Flush(Patience));
-        Assert.True(b.Flush(Patience));
+        Assert.True(Flush(a));
+        Assert.True(Flush(b));
 
         var lines = ReadLines(_path);
         Assert.Equal(4000, lines.Length);
@@ -119,16 +123,16 @@ public sealed class LogFileWriterTests : IDisposable
     [Fact]
     public void Lines_that_cannot_be_written_are_counted_in_the_next_line_that_can()
     {
-        using var writer = new LogFileWriter(_path);
+        using var writer = Writer();
 
         using (new FileStream(_path, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
         {
             writer.Add("lost one");
             writer.Add("lost two");
-            Assert.True(writer.Flush(Patience));
+            Assert.True(Flush(writer));
         }
         writer.Add("back");
-        Assert.True(writer.Flush(Patience));
+        Assert.True(Flush(writer));
 
         var lines = ReadLines(_path);
         Assert.Equal(2, lines.Length);

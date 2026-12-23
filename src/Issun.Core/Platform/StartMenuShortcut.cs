@@ -91,7 +91,7 @@ public sealed class StartMenuShortcut
             if (string.IsNullOrWhiteSpace(ExePath)
                 || string.Equals(Path.GetFileName(ExePath), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
             {
-                Log.Write("[startmenu] not adding a Start menu entry: not running as Issun.exe");
+                Log.Write($"[startmenu] not adding a Start menu entry: not running as Issun.exe");
                 return;
             }
 
@@ -111,11 +111,11 @@ public sealed class StartMenuShortcut
                     if (IsOldDescription(ReadDescription(ShortcutPath)))
                     {
                         ClearDescription();
-                        Log.Write("[startmenu] took the old description off the Start menu entry");
+                        Log.Write($"[startmenu] took the old description off the Start menu entry");
                     }
                     // An entry from a build before Issun had an app ID.
                     if (GiveAppId(ShortcutPath))
-                        Log.Write($"[startmenu] gave the Start menu entry the app ID {AppId}");
+                        Log.Write($"[startmenu] gave the Start menu entry the app ID {AppId:public}");
                 }
             }
             else if (!File.Exists(_markerPath))
@@ -130,7 +130,7 @@ public sealed class StartMenuShortcut
         }
         catch (Exception ex)
         {
-            Log.Write($"[startmenu] could not update the Start menu entry: {ex.Message}");
+            Log.Write($"[startmenu] could not update the Start menu entry: {ex:message}");
         }
     }
 
@@ -186,11 +186,11 @@ public sealed class StartMenuShortcut
             try
             {
                 if (GiveAppId(pin))
-                    Log.Write($"[startmenu] gave the taskbar pin {Path.GetFileName(pin)} the app ID {AppId}");
+                    Log.Write($"[startmenu] gave the taskbar pin {Path.GetFileName(pin)} the app ID {AppId:public}");
             }
             catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
             {
-                Log.Write($"[startmenu] could not give the taskbar pin {Path.GetFileName(pin)} the app ID: {ex.Message}");
+                Log.Write($"[startmenu] could not give the taskbar pin {Path.GetFileName(pin)} the app ID: {ex:message}");
             }
         }
     }

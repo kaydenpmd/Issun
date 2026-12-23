@@ -80,7 +80,7 @@ public sealed class TrayIcon : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] the tray menu can't follow dark mode here: {ex.Message}");
+            Log.Write($"[ui] the tray menu can't follow dark mode here: {ex:message}");
         }
 
         _tip = Clip(vm.TrayTooltip);
@@ -98,7 +98,7 @@ public sealed class TrayIcon : IDisposable
     {
         if (GetDpiForMonitor(MonitorFromWindow(_hwnd, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, out dpi, out _) != 0)
         {
-            Log.Write("[ui] couldn't read the scale of the notification area's display; using the tray window's");
+            Log.Write($"[ui] couldn't read the scale of the notification area's display; using the tray window's");
             dpi = GetDpiForWindow(_hwnd);
         }
         return IconSize(dpi, SM_CXSMICON);
@@ -112,7 +112,7 @@ public sealed class TrayIcon : IDisposable
             Log.Write($"[ui] tray icon {size} px, from its {framePx} px frame");
             return icon;
         }
-        Log.Write("[ui] the tray icon image is missing from the build; using the app icon");
+        Log.Write($"[ui] the tray icon image is missing from the build; using the app icon");
         return LoadAppIcon(size);
     }
 
@@ -130,7 +130,7 @@ public sealed class TrayIcon : IDisposable
         var size = TrayIconSize(out var dpi);
         if (size == _iconSize)
             return;
-        Log.Write($"[ui] the notification area is at {dpi} dpi after {after}; the tray icon goes from {_iconSize} to {size} px");
+        Log.Write($"[ui] the notification area is at {dpi} dpi after {after:public}; the tray icon goes from {_iconSize} to {size} px");
         var old = _icon;
         _icon = LoadIcon(size);
         _iconSize = size;
@@ -139,7 +139,7 @@ public sealed class TrayIcon : IDisposable
         // of scale until the next song (the lab of Dec 29, 2026).
         var d = Data(NIF_ICON | NIF_SHOWTIP);
         if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
-            Log.Write("[ui] the tray icon couldn't be redrawn at its new size");
+            Log.Write($"[ui] the tray icon couldn't be redrawn at its new size");
         if (old != 0)
             DestroyIcon(old);
     }
@@ -165,12 +165,12 @@ public sealed class TrayIcon : IDisposable
         var d = Data(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
         if (!Shell_NotifyIconW(NIM_ADD, ref d))
         {
-            Log.Write("[ui] the tray icon couldn't be added");
+            Log.Write($"[ui] the tray icon couldn't be added");
             return;
         }
         // Version 4: a click arrives as NIN_SELECT and the menu key as WM_CONTEXTMENU, with the point.
         if (!Shell_NotifyIconW(NIM_SETVERSION, ref d))
-            Log.Write("[ui] the tray icon didn't take version 4");
+            Log.Write($"[ui] the tray icon didn't take version 4");
     }
 
     /// <summary>A notification from the tray icon. Used once, ever, to say that closing the window left Issun running. Selecting it opens Issun.</summary>
@@ -184,7 +184,7 @@ public sealed class TrayIcon : IDisposable
         d.szInfo = text.Length > 255 ? text[..255] : text;
         d.dwInfoFlags = NIIF_NONE;
         if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
-            Log.Write("[ui] couldn't show the tray notification");
+            Log.Write($"[ui] couldn't show the tray notification");
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -207,7 +207,7 @@ public sealed class TrayIcon : IDisposable
         {
             if (msg == _taskbarCreated && _taskbarCreated != 0)
             {
-                Log.Write("[ui] Explorer restarted; adding the tray icon again");
+                Log.Write($"[ui] Explorer restarted; adding the tray icon again");
                 Add();
                 FitIcon("Explorer restarted");
                 return 0;
@@ -236,7 +236,7 @@ public sealed class TrayIcon : IDisposable
                         _open();
                     else if (ev == NIN_BALLOONUSERCLICK)
                     {
-                        Log.Write("[ui] the tray notification was selected; opening Issun");
+                        Log.Write($"[ui] the tray notification was selected; opening Issun");
                         _open();
                     }
                     return 0;
@@ -248,11 +248,11 @@ public sealed class TrayIcon : IDisposable
                 // answers yes always gets WM_ENDSESSION, whose wParam says
                 // whether the session ends.
                 case WM_QUERYENDSESSION:
-                    Log.Write($"[ui] Windows asks before {Describe(Reason(lParam))}; Issun said yes and keeps running until Windows confirms");
+                    Log.Write($"[ui] Windows asks before {Describe(Reason(lParam)):public}; Issun said yes and keeps running until Windows confirms");
                     return 1;
                 case WM_ENDSESSION:
                     if (wParam == 0)
-                        Log.Write($"[ui] Windows isn't {Describe(Reason(lParam))} after all; Issun keeps running");
+                        Log.Write($"[ui] Windows isn't {Describe(Reason(lParam)):public} after all; Issun keeps running");
                     else
                         _sessionEnding(Reason(lParam));
                     return 0;
@@ -260,7 +260,7 @@ public sealed class TrayIcon : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] tray icon error: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] tray icon error: {ex:type}");
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
@@ -307,7 +307,7 @@ public sealed class TrayIcon : IDisposable
                 _vm.ChangeStartWithWindows(!startsWithWindows, "tray menu");
                 break;
             case CmdQuit:
-                Log.Write("[ui] tray menu: Quit Issun");
+                Log.Write($"[ui] tray menu: Quit Issun");
                 _quit();
                 break;
         }

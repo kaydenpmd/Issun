@@ -89,7 +89,7 @@ public sealed class AsyncCommand(string what, Func<Task> execute, Action<Excepti
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] {what} failed: {ex.GetType().Name}: {ex.Message}");
+            Log.Write($"[ui] {what:public} failed: {ex:type}");
             onError(ex);
         }
         finally

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Issun.Core;
 
 /// <summary>
@@ -36,6 +38,21 @@ public sealed record Settings
 
     /// <summary>ART_MIN_SCORE: fuzzy-match floor. Deliberately low; 0 always takes the best match.</summary>
     public double ArtMinScore { get; init; } = 0.35;
+
+    /// <summary>
+    /// Whether Issun shares its log with the developer: null until the person
+    /// has answered, "" for no, and for yes this copy's number, 16 random hex
+    /// digits. The number tells one copy's logs from another's and says nothing
+    /// about the person. A yes makes a new one, and a yes on top of a yes keeps
+    /// the one there is.
+    /// </summary>
+    public string? ShareLogAs { get; init; }
+
+    /// <summary><see cref="ShareLogAs"/> without the number: yes, no, or not answered yet.</summary>
+    public bool? SharesLog() => ShareLogAs is null ? null : ShareLogAs.Length > 0;
+
+    public Settings WithLogShared(bool share) => share == SharesLog() ? this
+        : this with { ShareLogAs = share ? RandomNumberGenerator.GetHexString(16, lowercase: true) : "" };
 }
 
 /// <summary>

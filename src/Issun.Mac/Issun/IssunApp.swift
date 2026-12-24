@@ -21,8 +21,9 @@ struct IssunApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsView(receiver: delegate.receiver, loginItem: delegate.loginItem,
-                         showInMenuBar: $showInMenuBar, openSetup: delegate.showSetup)
+            SettingsView(receiver: delegate.receiver, loginItem: delegate.loginItem, showInMenuBar: $showInMenuBar) {
+                delegate.showSetup(firstRun: false)
+            }
         }
     }
 }
@@ -30,7 +31,7 @@ struct IssunApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let receiver = Receiver(arguments: Receiver.demoArguments(ProcessInfo.processInfo.arguments))
-    let loginItem = LoginItem()
+    let loginItem = LoginItem(demo: ProcessInfo.processInfo.arguments.contains("--demo"))
     private var setupWindow: NSWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -51,27 +52,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         receiver.start()
+        receiver.followToday()
+        loginItem.refresh()
         // Windows opens its setup window once ever, on the first run (UiState.SetupShown there).
         if !UserDefaults.standard.bool(forKey: "setupShown") {
-            showSetup()
+            showSetup(firstRun: true)
         }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        loginItem.refresh()
     }
 
     /// Setup, which opens by itself on the first run and from Set Up Again… in
     /// Settings. It's an AppKit window around SetupView, because a SwiftUI Window
     /// scene marked to open at launch didn't open in this app, which has no Dock
     /// icon, and closing Settings then quit the app (run 49915651048, Dec 16, 2026).
-    func showSetup() {
-        let first = !UserDefaults.standard.bool(forKey: "setupShown")
+    func showSetup(firstRun: Bool) {
         if setupWindow == nil {
+            // Its size is its content's, so it has no resize control.
+            let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
+            // As wide as the settings window, because both show the same rows. 670
+            // points hold the relay page, the tallest, with an address on two lines
+            // under its label, which takes 664 (run 51521717562). So the window keeps
+            // one size, as Migration Assistant's does. No system value gives it. On a
+            // screen too short for that, the window is as tall as the screen leaves,
+            // and the page scrolls above the buttons, as on Windows.
+            let room = NSScreen.main.map { NSWindow.contentRect(forFrameRect: $0.visibleFrame, styleMask: style).height } ?? .infinity
             let content = NSHostingController(
-                rootView: SetupView(receiver: receiver, loginItem: loginItem) { [weak self] in
+                rootView: SetupView(receiver: receiver, loginItem: loginItem, firstRun: firstRun) { [weak self] in
                     self?.setupWindow?.close()
-                })
+                }
+                .frame(width: SettingsView.width, height: min(670, room)))
             let window = NSWindow(contentViewController: content)
             window.title = "Set Up Issun"
-            // Its size is its content's, so it has no resize control.
-            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.styleMask = style
             window.isReleasedWhenClosed = false
             window.delegate = self
             // The window takes its content's size only as it opens, so it's
@@ -83,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             setupWindow = window
         }
         UserDefaults.standard.set(true, forKey: "setupShown")
-        receiver.log("[setup] window opened\(first ? " for the first time" : "")")
+        receiver.log("[setup] window opened\(firstRun ? " for the first time" : "")")
         // An app with no Dock icon comes forward first, or its window opens behind.
         NSApp.activate()
         setupWindow?.makeKeyAndOrderFront(nil)
@@ -92,6 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if (notification.object as? NSWindow) === setupWindow {
             receiver.log("[setup] window closed")
+            // The next opening makes another window, which starts on the first page.
+            setupWindow = nil
         }
     }
 

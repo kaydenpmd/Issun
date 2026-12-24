@@ -10,7 +10,8 @@ namespace Issun.Core.Demo;
 /// owner's PC, songs from a list kept there; see DemoSongs), a phone that
 /// checks in every five seconds, a Discord connection that drops and comes
 /// back, and a phone that goes quiet once per loop. That covers every state the window
-/// has to draw, cycling in about three minutes.
+/// has to draw but one, cycling in about three minutes. The one is Issun before
+/// anything has pushed to it, which --demo-phase 7 shows and keeps.
 ///
 /// It receives nothing, sends nothing to Discord, runs no Tailscale commands,
 /// touches no registry key and writes nothing to Issun's data folders. What it
@@ -42,7 +43,7 @@ public sealed class DemoHost : IIssunHost
     private const string DemoVersion = "2026.12.17-dev";
     private const string DemoCommit = "8291f46";
 
-    private enum Kind { Play, Paused, PhoneQuiet }
+    private enum Kind { Play, Paused, PhoneQuiet, NoPushYet }
 
     private sealed record Phase(Kind Kind, double Length, int Track = -1, bool DiscordDrops = false);
 
@@ -58,6 +59,9 @@ public sealed class DemoHost : IIssunHost
         new(Kind.Play, 26, 3),
         new(Kind.PhoneQuiet, 14),
         new(Kind.Play, 26, 4),
+        // Always last, because the loop leaves the last one out: a phone that has
+        // checked in can't go back to it.
+        new(Kind.NoPushYet, double.PositiveInfinity),
     ];
 
     private readonly object _gate = new();
@@ -318,7 +322,7 @@ public sealed class DemoHost : IIssunHost
             if (_phase < 0)
                 EnterPhase(_startPhase, now, lines);
             else if (now - _phaseStart >= Script[_phase].Length)
-                EnterPhase((_phase + 1) % Script.Length, now, lines);
+                EnterPhase((_phase + 1) % (Script.Length - 1), now, lines);
             Advance(now, lines);
             changed = !Equals(before, _snapshot);
         }
@@ -369,7 +373,7 @@ public sealed class DemoHost : IIssunHost
         var phase = Script[_phase];
         var t = now - _phaseStart;
 
-        if (phase.Kind != Kind.PhoneQuiet && now - _lastCheckin >= CheckinEvery)
+        if (phase.Kind is Kind.Play or Kind.Paused && now - _lastCheckin >= CheckinEvery)
             CheckIn(now, lines);
 
         var playing = phase.Kind == Kind.Play;
@@ -446,7 +450,7 @@ public sealed class DemoHost : IIssunHost
             PhoneSilent = phase.Kind == Kind.PhoneQuiet,
             PhoneVersion = DemoVersion,
             SourceName = "Demo Player",
-            DiagSummary = Diag(_lastCheckin),
+            DiagSummary = phase.Kind == Kind.NoPushYet ? "" : Diag(_lastCheckin),
             Discord = discord,
             Server = new ServerStatus(true, _settings.Port, null),
             Tailscale = _tailscale,

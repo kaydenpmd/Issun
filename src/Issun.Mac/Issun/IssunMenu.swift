@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// The menu. What's playing comes first, as Windows' tray tooltip has it. A line
-/// for each problem follows while there is one, as the General pane shows them
-/// (the owner, Dec 16, 2026: "i only want these things to show up as a banner if
-/// there's an error"), each a label and its state, as the Mac's Wi-Fi and Bluetooth
-/// menu bar extras once showed "Wi-Fi: On" above their commands. Menu items are
+/// The menu. What's playing comes first, or why nothing is, as Windows' tray tooltip
+/// has it. A line for each problem follows while there is one, as the General pane
+/// shows them (the owner, Dec 16, 2026: "i only want these things to show up as a
+/// banner if there's an error"), each a label and its state, as the Mac's Wi-Fi and
+/// Bluetooth menu bar extras once showed "Wi-Fi: On" above their commands. Menu items are
 /// title-style (HIG, Menus), so the states are too, and the General pane has them
 /// as sentences, with what to do. Settings… opens the window, where Windows' tray
 /// menu has Open Issun.
@@ -15,7 +15,7 @@ struct IssunMenu: View {
 
     var body: some View {
         if let snapshot = receiver.snapshot {
-            Text(MenuText.nowPlaying(snapshot))
+            Text(MenuText.nowPlaying(snapshot, today: receiver.today))
             let lines = MenuText.problems(receiver.problems, snapshot)
             if !lines.isEmpty {
                 Divider()

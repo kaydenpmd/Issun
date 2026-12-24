@@ -50,6 +50,8 @@ targets:
     platform: macOS
     sources:
       - path: UITests
+      # The tests look for the words setup's pages have.
+      - path: Issun/SetupPage.swift
     dependencies:
       - target: Issun
     settings:

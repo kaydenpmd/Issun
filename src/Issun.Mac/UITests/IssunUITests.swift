@@ -1,22 +1,52 @@
 import AppKit
 import XCTest
 
-/// Runs Issun on its demo, the receiver's made-up data, and saves pictures of the
-/// setup window, the menu, each pane of the settings window and the About window.
+/// Runs Issun on its demo, the receiver's made-up data, and saves pictures of each
+/// page of setup, the menu, each pane of the settings window and the About window.
 /// run-mode.sh runs it once in each appearance. The menu's song comes from the
 /// receiver, so a menu without it means the receiver inside the app didn't run.
 final class IssunUITests: LabTestCase {
     /// Phase 6 of the demo's script plays "Ubiquitous", the song the Mac's pictures
     /// show, as Windows' show "Some Years" from phase 0.
-    private let demoPhase = 6
+    private static let demoPhase = 6
+
+    /// An address too long for one line of the endpoint's field.
+    private static let longAddress = "https://a-mac-with-quite-a-long-name-of-its-own.example-tailnet.ts.net/now-playing"
 
     /// Issun on its demo. -setupShown overrides the saved setting for this launch only.
-    private func launch(setupShown: Bool, tailscale: Int) -> XCUIApplication {
+    private func launch(setupShown: Bool, tailscale: Int, phase: Int = IssunUITests.demoPhase) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--demo", "--demo-phase", String(demoPhase), "--demo-tailscale", String(tailscale),
+        app.launchArguments = ["--demo", "--demo-phase", String(phase), "--demo-tailscale", String(tailscale),
                                "-setupShown", setupShown ? "YES" : "NO"]
         app.launch()
         return app
+    }
+
+    /// Where the text with these words is, once it's on show, and nil if it isn't in
+    /// 10 seconds. It's looked for in a snapshot of the window, because XCTest runs a
+    /// query inside the app, where it doesn't find a heading by its label, though the
+    /// snapshot has the label (run 51510902695). A query by the words alone takes 128
+    /// characters at most, and setup's descriptions are longer.
+    private func frame(ofText words: String, in window: XCUIElement) -> CGRect? {
+        guard appears(window) else { return nil }
+        let end = Date().addingTimeInterval(10)
+        repeat {
+            var left = (try? window.snapshot()).map { [$0] } ?? []
+            while let element = left.popLast() {
+                if element.elementType == .staticText, element.label == words || element.value as? String == words {
+                    return element.frame
+                }
+                left += element.children
+            }
+            usleep(200_000)
+        } while Date() < end
+        return nil
+    }
+
+    /// Whether a switch or a checkbox is on. Its value is a number or its digits.
+    private func isOn(_ control: XCUIElement) -> Bool {
+        let value = control.value
+        return (value as? NSNumber)?.boolValue ?? (value as? String == "1")
     }
 
     /// Clicks the toolbar button for a settings pane and waits until the window,
@@ -45,11 +75,15 @@ final class IssunUITests: LabTestCase {
             XCTFail("no status item")
             return nil
         }
-        // The receiver needs a moment to start and send its first snapshot,
-        // and the demo's phone checks in as it starts.
-        sleep(3)
-        item.click()
+        // A closed menu has its lines too. The first says "Starting…" until the
+        // receiver sends its first snapshot, which has the demo's first check-in.
         let menu = item.menus.firstMatch
+        let line = menu.menuItems.firstMatch
+        let end = Date().addingTimeInterval(10)
+        while (!line.exists || line.title == "Starting…") && Date() < end {
+            usleep(100_000)
+        }
+        item.click()
         guard appears(menu, timeout: 5) else {
             XCTFail("no menu")
             return nil
@@ -79,10 +113,29 @@ final class IssunUITests: LabTestCase {
         return window
     }
 
+    /// Checks the page of setup that's on show and saves a picture of it: its title
+    /// and its description, its last row above the buttons, and its buttons in the
+    /// window, with Back on every page but the first.
+    private func checkSetupPage(_ window: XCUIElement, _ page: SetupPage, last: XCUIElement) {
+        XCTAssertNotNil(frame(ofText: page.title, in: window), "setup's \(page) page has no title")
+        XCTAssertNotNil(frame(ofText: page.explanation, in: window), "setup's \(page) page has no description")
+        XCTAssertTrue(appears(last), "setup's \(page) page has no last row")
+        settle(window)
+        saveWindow(window, "setup-\(page)")
+        let button = page.next == nil ? "Done" : "Continue"
+        let moveOn = window.buttons[button].frame
+        let end = last.frame.maxY
+        log("setup \(page): last row ends at \(end), \(button) at \(NSStringFromRect(moveOn)), scroll bars \(window.scrollBars.count)")
+        XCTAssertTrue(window.frame.contains(moveOn), "\(button) is out of sight on setup's \(page) page")
+        XCTAssertLessThan(end, moveOn.minY, "setup's \(page) page doesn't fit over the buttons")
+        XCTAssertEqual(window.buttons["Back"].exists, page.previous != nil, "Back on setup's \(page) page")
+    }
+
     /// The first run's setup window, with Tailscale's Funnel off, as on a Mac
-    /// that has Tailscale but hasn't set up Funnel yet.
+    /// that has Tailscale but hasn't set up Funnel yet. Then Set Up Again…, which
+    /// opens setup on its first page and shows Open at login as it is.
     func testSetup() {
-        log("setup: demo phase \(demoPhase)")
+        log("setup: demo phase \(Self.demoPhase)")
         let app = launch(setupShown: false, tailscale: 2)
         defer { app.terminate() }
         let window = app.windows["Set Up Issun"]
@@ -91,11 +144,23 @@ final class IssunUITests: LabTestCase {
             XCTFail("no setup window")
             return
         }
-        // The receiver's first snapshot fills the window in.
-        _ = appears(window.buttons["Check Again"])
-        settle(window)
-        saveWindow(window, "setup")
+        // The app isn't the active one until a click, and its default button is gray
+        // till then. The middle of the first page has nothing to press.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        checkSetupPage(window, .tailscale, last: window.buttons["Check Again"])
+        window.buttons["Continue"].click()
+        checkSetupPage(window, .relay, last: window.staticTexts["Port"])
+        typeLongAddress(in: window, "setup-relay-long")
+        XCTAssertEqual(window.scrollBars.count, 0, "setup's relay page scrolls with a longer address")
+        window.buttons["Continue"].click()
+        let login = window.switches.firstMatch
+        checkSetupPage(window, .login, last: login)
+        XCTAssertTrue(isOn(login), "Open at login doesn't start on in the first setup")
 
+        window.buttons["Back"].click()
+        XCTAssertNotNil(frame(ofText: SetupPage.relay.title, in: window), "Back didn't show the page before")
+        XCTAssertEqual(window.textFields.firstMatch.value as? String, Self.longAddress, "Back lost the address typed on the page before")
+        window.buttons["Continue"].click()
         // Done closes setup, and Issun goes on running in the menu bar.
         window.buttons["Done"].click()
         let end = Date().addingTimeInterval(5)
@@ -104,6 +169,37 @@ final class IssunUITests: LabTestCase {
         }
         XCTAssertFalse(window.exists, "Done didn't close setup")
         XCTAssertNotEqual(app.state, .notRunning, "Issun quit when setup closed")
+
+        guard let opened = openMenu(app, "setup-done-menu"),
+              let settings = openSettings(from: opened.menu, of: app),
+              choosePane(settings, "General")
+        else { return }
+        let checkbox = settings.checkBoxes["Open at login"]
+        XCTAssertTrue(isOn(checkbox), "Done didn't turn open at login on")
+
+        // Only the setup that opens by itself turns it on by itself.
+        checkbox.click()
+        settings.buttons["Set Up Again…"].click()
+        XCTAssertNotNil(frame(ofText: SetupPage.tailscale.title, in: window), "Set Up Again… didn't open setup on its first page")
+        window.buttons["Continue"].click()
+        window.buttons["Continue"].click()
+        XCTAssertTrue(appears(login) && !isOn(login), "Set Up Again… turns open at login on by itself")
+    }
+
+    /// The menu's first line with nothing playing: before anything has pushed to
+    /// Issun, while the source is quiet, and while it's paused.
+    func testNothingPlaying() {
+        let lines = [
+            (phase: 7, name: "first-push", line: "Waiting for the First Push"),
+            (phase: 5, name: "quiet", line: "Source Quiet Since "),
+            (phase: 2, name: "paused", line: "Not Playing"),
+        ]
+        for (phase, name, line) in lines {
+            let app = launch(setupShown: true, tailscale: 3, phase: phase)
+            defer { app.terminate() }
+            guard let titles = openMenu(app, "menu-" + name)?.titles else { return }
+            XCTAssertTrue(titles.first?.hasPrefix(line) ?? false, "the menu doesn't start with \"\(line)\": \(titles)")
+        }
     }
 
     /// With Funnel off, the menu's line for it and the General pane's row, with
@@ -123,16 +219,19 @@ final class IssunUITests: LabTestCase {
     }
 
     /// The listing's pictures, of the whole screen as the Mac App Store's are:
-    /// setup with its QR code showing, then the menu open over the Source pane.
-    /// The workflow sets the desktop picture and a 16:10 screen first.
+    /// setup's relay page with its QR code showing, then the menu open over the
+    /// Source pane. The workflow sets the desktop picture and a 16:10 screen first.
     func testListing() {
         let screen = NSScreen.main
         log("listing: screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0)")
         let first = launch(setupShown: false, tailscale: 3)
         let setup = first.windows["Set Up Issun"]
-        // The QR code's Show is the window's first, above the key's.
+        if appears(setup) {
+            setup.buttons["Continue"].click()
+        }
+        // The QR code's Show is the page's first, above the key's.
         let showCode = setup.buttons["Show"].firstMatch
-        if appears(setup), appears(showCode) {
+        if appears(showCode) {
             showCode.click()
             settle(setup)
             log("listing: setup window at \(NSStringFromRect(setup.frame))")
@@ -182,10 +281,46 @@ final class IssunUITests: LabTestCase {
         window.typeKey("w", modifierFlags: .command)
     }
 
+    /// The Source pane's heading, over the rows at the pane's leading edge, and its
+    /// address, which shows whole, on more lines when it's longer than the field.
+    private func checkSource(_ window: XCUIElement) {
+        guard let heading = frame(ofText: SetupPage.relay.title, in: window),
+              let status = frame(ofText: "Status:", in: window),
+              let endpoint = frame(ofText: "Endpoint:", in: window)
+        else {
+            XCTFail("Source has no heading over its rows")
+            return
+        }
+        XCTAssertLessThan(heading.maxY, status.minY, "Source's heading isn't over its rows")
+        // Endpoint: is the widest label, so it starts where the pane's content does.
+        XCTAssertEqual(heading.minX, endpoint.minX, accuracy: 2, "Source's heading isn't at the pane's leading edge")
+
+        let field = window.textFields.firstMatch
+        let address = field.value as? String ?? ""
+        let width = (address as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
+        log("source: heading \(NSStringFromRect(heading)), field \(NSStringFromRect(field.frame)), address \(width) wide")
+        XCTAssertGreaterThan(field.frame.width, width, "Source's field cuts off \(address)")
+        typeLongAddress(in: window, "settings-source-long")
+    }
+
+    /// Types the long address over the one in the endpoint's field, saves a picture, and
+    /// checks that the field takes another line for it. Issun doesn't save what's typed.
+    private func typeLongAddress(in window: XCUIElement, _ name: String) {
+        let field = window.textFields.firstMatch
+        let before = field.frame
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(Self.longAddress)
+        settle(window)
+        log("\(name): field \(NSStringFromRect(before)) before, \(NSStringFromRect(field.frame)) with a longer address")
+        saveWindow(window, name)
+        XCTAssertGreaterThan(field.frame.height, before.height, "the field in \(name) doesn't wrap a longer address")
+    }
+
     /// The menu, then each pane of the settings window, then About Issun.
     func testMenuAndSettings() {
         let screen = NSScreen.main
-        log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), demo phase \(demoPhase)")
+        log("start: out \(out.path), screen \(NSStringFromRect(screen?.frame ?? .zero)), scale \(screen?.backingScaleFactor ?? 0), demo phase \(Self.demoPhase)")
         let app = launch(setupShown: true, tailscale: 3)
         defer { app.terminate() }
         guard let opened = openMenu(app, "menu") else { return }
@@ -212,6 +347,7 @@ final class IssunUITests: LabTestCase {
             } else {
                 log("no Show button in Source")
             }
+            checkSource(window)
         }
         // The pane people saw last opens next time, so the next run starts on General.
         _ = choosePane(window, "General")

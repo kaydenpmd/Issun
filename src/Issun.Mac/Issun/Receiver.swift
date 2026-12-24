@@ -16,6 +16,9 @@ final class Receiver {
     private(set) var hello: Hello?
     private(set) var settings: ReceiverSettings?
     private(set) var snapshot: Snapshot?
+    /// Today, for the menu, where a time on another day comes with its date. No
+    /// snapshot comes when the day changes.
+    private(set) var today = Date.now
     /// What's wrong, for the General pane and the menu. While the receiver
     /// isn't running, the app's own reason takes the receiver's place, because
     /// a receiver that stopped sends no snapshot to say why.
@@ -107,6 +110,13 @@ final class Receiver {
         pendingLog.removeAll()
         log("[ui] started the receiver, process \(process.processIdentifier)\(arguments.isEmpty ? "" : " with \(arguments.joined(separator: " "))")")
         read(fromReceiver.fileHandleForReading)
+    }
+
+    /// Keeps today right past midnight. Called once, as the app starts.
+    func followToday() {
+        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { self.today = .now }
+        }
     }
 
     /// Asks the receiver to stop and waits for it, five seconds at most, then ends it.

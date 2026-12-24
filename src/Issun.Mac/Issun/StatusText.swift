@@ -87,11 +87,27 @@ struct Problems: Equatable {
 /// what's wrong. The General pane has the problems as sentences.
 enum MenuText {
     /// What's playing, cut at 60 characters, because a menu is as wide as its
-    /// longest item. No system value gives a menu item's longest title.
-    static func nowPlaying(_ s: Snapshot?) -> String {
-        guard let track = s?.track else { return "Not Playing" }
-        let line = "\(track.title) · \(track.artist)"
-        return line.count > 60 ? String(line.prefix(59)) + "…" : line
+    /// longest item. No system value gives a menu item's longest title. With nothing
+    /// playing, it's what Windows' tray tooltip says (TrayText.cs): that no source
+    /// has checked in yet, or since when the source has been quiet. While the
+    /// receiver isn't listening, neither is known, and the problem's line says why.
+    static func nowPlaying(_ s: Snapshot, today: Date) -> String {
+        if let track = s.track {
+            let line = "\(track.title) · \(track.artist)"
+            return line.count > 60 ? String(line.prefix(59)) + "…" : line
+        }
+        guard s.server.listening else { return "Not Playing" }
+        if s.lastCheckinAt <= 0 { return "Waiting for the First Push" }
+        return s.phoneSilent ? "Source Quiet Since \(moment(s.lastCheckinAt, today: today))" : "Not Playing"
+    }
+
+    /// A time as the Mac writes it, with its date when that isn't today's, as
+    /// Windows' TimeText.Moment has it.
+    private static func moment(_ secondsSince1970: Double, today: Date) -> String {
+        let date = Date(timeIntervalSince1970: secondsSince1970)
+        return Calendar.current.isDate(date, inSameDayAs: today)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.month(.wide).day().hour().minute())
     }
 
     /// A line for each problem there is, in the General pane's order, each a

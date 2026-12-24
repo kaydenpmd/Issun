@@ -4,17 +4,24 @@ import SwiftUI
 /// A pane for each group of Issun's settings, chosen from the window's toolbar,
 /// with the window titled by the pane shown (HIG, Settings). Each pane has the
 /// Mac's columns: labels ending in a colon, lined up on the right of a column,
-/// with their controls after them. Source is a form in that style. The others are
-/// grids, because they have Calendar's separators (GroupSeparator). A setting takes
-/// effect when it's changed, so there's no Apply button. Since Dec 16, 2026, there's
-/// no Status pane: what's wrong shows at the top of General, only while it's wrong.
+/// with their controls after them. Source is a form in that style, under its
+/// heading. The others are grids, because they have Calendar's separators
+/// (GroupSeparator). A setting takes effect when it's changed, so there's no Apply
+/// button. Since Dec 16, 2026, there's no Status pane: what's wrong shows at the top
+/// of General, only while it's wrong.
 struct SettingsView: View {
+    /// As wide as Calendar's settings window on macOS 27 (run 49780658215), which
+    /// leaves room for Tailscale's address in the Source pane. No system value gives
+    /// the width.
+    static let width: CGFloat = 629
+
     let receiver: Receiver
     let loginItem: LoginItem
     @Binding var showInMenuBar: Bool
     let openSetup: @MainActor () -> Void
     // The HIG asks that the window open on the pane people used last.
     @AppStorage("settingsPane") private var pane = SettingsPane.general
+    @State private var typedEndpoint: String?
 
     var body: some View {
         TabView(selection: $pane) {
@@ -22,11 +29,18 @@ struct SettingsView: View {
                 GeneralPane(receiver: receiver, loginItem: loginItem, showInMenuBar: $showInMenuBar, openSetup: openSetup)
             }
             Tab("Source", systemImage: "antenna.radiowaves.left.and.right", value: SettingsPane.source) {
-                Form {
-                    // The owner's heading on Windows. Apple's settings windows have
-                    // no heading inside a pane to copy, so it keeps sentence-style capitals.
-                    Section("Connect your relay") {
-                        SourceRows(receiver: receiver, tag: "settings")
+                // The owner's heading on Windows, as setup has it. Calendar's and
+                // Terminal's panes have none, so its place, its bold and its capitals
+                // are those of System Settings' headings, over the group at its leading
+                // edge, with the 10 points a grouped form leaves between them. No system
+                // value gives the 10. As the form's own section heading, it was in the
+                // column of values.
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(SetupPage.relay.title)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Form {
+                        SourceRows(receiver: receiver, grouped: false, typedEndpoint: $typedEndpoint)
                     }
                 }
             }
@@ -39,10 +53,7 @@ struct SettingsView: View {
         // each side of the window, and only its Help button 19 (run 49780658215).
         // No system value gives the 36.
         .padding(.horizontal, 36)
-        // No system value gives a settings pane's width. 500 is a judgment.
-        // Calendar's settings window on macOS 27 is 629 points wide, and its
-        // labels are longer than Issun's (run 49772134193).
-        .frame(width: 500)
+        .frame(width: Self.width)
         .onAppear { receiver.log("[ui] settings window opened on \(pane)") }
         .onChange(of: pane) { receiver.log("[ui] settings pane: \(pane)") }
     }
@@ -55,6 +66,7 @@ struct GeneralPane: View {
     let loginItem: LoginItem
     @Binding var showInMenuBar: Bool
     let openSetup: @MainActor () -> Void
+    @State private var loginProblem: String?
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: settingsRowSpacing) {
@@ -86,7 +98,7 @@ struct GeneralPane: View {
                 GroupSeparator()
             }
             settingsRow {
-                OpenAtLoginToggle(receiver: receiver, loginItem: loginItem)
+                OpenAtLoginToggle(isOn: openAtLogin, problem: loginProblem)
             }
             settingsRow {
                 // People decide whether the menu bar extra shows, in the app's
@@ -122,6 +134,10 @@ struct GeneralPane: View {
         .onChange(of: showInMenuBar) { receiver.log("[ui] settings: show in menu bar \(showInMenuBar ? "on" : "off")") }
     }
 
+    private var openAtLogin: Binding<Bool> {
+        Binding { loginItem.isOn } set: { loginProblem = loginItem.change(to: $0, receiver: receiver) }
+    }
+
     private var publicRead: Binding<Bool> {
         Binding {
             receiver.settings?.publicRead ?? false
@@ -137,31 +153,18 @@ struct GeneralPane: View {
     }
 }
 
-/// Open at login, in the General pane and the setup window.
+/// Open at login, in the General pane and on setup's last page, over why the
+/// system refused it.
 struct OpenAtLoginToggle: View {
-    let receiver: Receiver
-    let loginItem: LoginItem
-    @State private var problem: String?
+    @Binding var isOn: Bool
+    let problem: String?
 
     var body: some View {
         VStack(alignment: .leading) {
-            Toggle("Open at login", isOn: Binding { loginItem.isOn } set: { change($0) })
+            Toggle("Open at login", isOn: $isOn)
             if let problem {
                 Text(problem).noteStyle()
             }
-        }
-        // System Settings can change it while Issun runs.
-        .onAppear { loginItem.refresh() }
-    }
-
-    private func change(_ on: Bool) {
-        do {
-            try loginItem.set(on)
-            problem = nil
-            receiver.log("[ui] open at login \(on ? "on" : "off"), now \(loginItem.status)")
-        } catch {
-            problem = "Issun couldn’t change its login item. \(error.localizedDescription)"
-            receiver.log("[ui] couldn't turn open at login \(on ? "on" : "off"): \(error)")
         }
     }
 }
@@ -241,14 +244,17 @@ struct TailscaleControls: View {
 ///
 /// The endpoint field follows the endpoint Issun knows, Tailscale's, until it's
 /// edited, and the QR code follows what's typed. As on Windows, nothing typed is
-/// saved: the field is only for the code.
+/// saved: the field is only for the code. The window around the rows keeps what's
+/// typed while it's open.
 struct SourceRows: View {
     let receiver: Receiver
-    /// The log lines' tag: "settings" or "setup", the window it's in.
-    let tag: String
-    @Environment(\.colorScheme) private var colorScheme
+    /// True in setup, where the rows are grouped and have no colon after a label and
+    /// their controls at the right, as System Settings' rows do. False in the settings
+    /// window, where they're in columns.
+    let grouped: Bool
     /// Nil until the field is edited.
-    @State private var typedEndpoint: String?
+    @Binding var typedEndpoint: String?
+    @Environment(\.colorScheme) private var colorScheme
     @State private var qrShown = false
     @State private var keyShown = false
     @State private var keyProblem: String?
@@ -263,7 +269,7 @@ struct SourceRows: View {
 
         // First since Dec 16, 2026, as on Windows (the owner: "move the "source"
         // card to the top of the section, and rename said card to "status."").
-        LabeledContent("Status:") {
+        LabeledContent(label("Status")) {
             // Until a source checks in, Windows shows a progress ring and the
             // owner's "Waiting...", then "Connected" (Nov 12, 2026), with no
             // mark since Dec 17, 2026 (the owner: "remove the checkmark from
@@ -279,7 +285,7 @@ struct SourceRows: View {
         }
         // The label lines up with the first line of text beside it, so the
         // button comes first and the code goes on its own row under it.
-        LabeledContent("QR code:") {
+        LabeledContent(label("QR code")) {
             Button(qrShown ? "Hide" : "Show") {
                 qrShown.toggle()
                 receiver.log("[ui] \(tag): QR code \(qrShown ? "shown" : "hidden")")
@@ -305,11 +311,15 @@ struct SourceRows: View {
                 .opacity(stale ? 0.3 : 1)
                 .accessibilityLabel("QR code with the endpoint and key")
         }
-        LabeledContent("Endpoint:") {
-            VStack(alignment: .leading) {
+        LabeledContent(label("Endpoint")) {
+            VStack(alignment: alignment) {
                 HStack {
-                    TextField("Endpoint", text: endpoint)
+                    // An address longer than the field wraps, and the window makes room
+                    // for it. Without noteWraps(), the field stayed one line tall and
+                    // showed only the address's last line (run 51516950699).
+                    TextField("Endpoint", text: endpoint, axis: .vertical)
                         .labelsHidden()
+                        .noteWraps()
                     Button("Copy") {
                         copy(endpoint.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines), "endpoint")
                     }
@@ -321,8 +331,8 @@ struct SourceRows: View {
                 }
             }
         }
-        LabeledContent("Key:") {
-            VStack(alignment: .leading) {
+        LabeledContent(label("Key")) {
+            VStack(alignment: alignment) {
                 // The Mac's own mask for a secret, a bullet a character.
                 Text(keyShown ? key : String(repeating: "•", count: key.count))
                     .monospaced()
@@ -345,7 +355,7 @@ struct SourceRows: View {
         // changed only in the settings file (the owner, Dec 16, 2026: "add a
         // "port" card to this section under "key."", "make it editable in the
         // settings file only").
-        LabeledContent("Port:") {
+        LabeledContent(label("Port")) {
             Text(receiver.settings.map { String($0.port) } ?? "")
                 .textSelection(.enabled)
         }
@@ -356,10 +366,19 @@ struct SourceRows: View {
         let dark: Bool
     }
 
+    /// The log lines' tag, the window the rows are in.
+    private var tag: String { grouped ? "setup" : "settings" }
+
+    private var alignment: HorizontalAlignment { grouped ? .trailing : .leading }
+
+    private func label(_ name: String) -> String { grouped ? name : name + ":" }
+
     private var endpoint: Binding<String> {
         Binding {
             shownEndpoint
-        } set: { text in
+        } set: { edited in
+            // A field that wraps takes line breaks, and no address has one.
+            let text = edited.filter { !$0.isNewline }
             // The field writes back the text it shows when it takes the focus,
             // which isn't an edit. The setup window's field took the focus while
             // it was still empty, before the receiver's first report, and stayed

@@ -13,7 +13,7 @@
     <p>Issun shows what you’re playing on Discord, as Rich Presence. It runs beside the Discord desktop app.</p>
   </description>
   <launchable type="desktop-id">io.github.kaydenpmd.Issun.desktop</launchable>
-  <url type="homepage">https://apps.kaydenpmd.net/app/issun</url>
+  <url type="homepage">https://apps.kaydenpmd.net/issun</url>
   <url type="vcs-browser">https://github.com/kaydenpmd/Issun</url>
   <releases>
     <release version="@VERSION@" date="@DATE@"/>

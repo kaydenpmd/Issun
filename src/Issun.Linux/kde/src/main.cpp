@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
     // name, and in the Flatpak it has to be the app's ID.
     about.setOrganizationDomain(QByteArrayLiteral("kaydenpmd.github.io"));
     about.setDesktopFileName(QStringLiteral("io.github.kaydenpmd.Issun"));
-    about.setHomepage(QStringLiteral("https://apps.kaydenpmd.net/app/issun"));
+    about.setHomepage(QStringLiteral("https://apps.kaydenpmd.net/issun"));
     // Without this, the About page's Report a Bug would open KDE's bug tracker.
     about.setBugAddress(QByteArray());
     KAboutData::setApplicationData(about);

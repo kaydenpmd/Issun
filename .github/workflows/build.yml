@@ -290,7 +290,7 @@ jobs:
             $.NSWorkspace.sharedWorkspace.setDesktopImageURLForScreenOptionsError(url, $.NSScreen.mainScreen, $.NSDictionary.dictionary, null) ? "set" : "not set"' || echo "::warning::The desktop picture wasn't set."
 
       # The runner's screen is 1024 x 768, where no 16:10 picture holds the
-      # 672-point setup window (run 49941603295). Its display offers no 16:10
+      # 670-point setup window (run 49941603295). Its display offers no 16:10
       # mode, only 4:3 and 16:9 ones up to 1920 x 1080 and 1600 x 1200 (run
       # 49943726984), so this picks the largest mode no wider than 16:10, and
       # the listing's pictures are cut to 16:10 from the top, which keeps the
@@ -402,6 +402,9 @@ jobs:
       # Without the Mac job's output, ZIP is ".zip", which no file matches.
       EXE: ${{ needs.build.outputs.name }}.exe
       ZIP: ${{ needs.mac.outputs.name }}.zip
+      # linux.yml's file for every kind of Linux PC. Its name has no version, because it
+      # installs the newest Issun whenever it's opened.
+      FLATPAK_REF: Issun.flatpakref
       # linux.yml's bundles, renamed for the release.
       FLATPAK_X86: ${{ needs.build.outputs.name }}-x86_64.flatpak
       FLATPAK_ARM: ${{ needs.build.outputs.name }}-aarch64.flatpak
@@ -428,9 +431,9 @@ jobs:
       # is the release notes. Trailers are for git, not for someone deciding
       # whether to download.
       #
-      # The hashes are there because neither download is signed by a
-      # developer certificate. They are the only way to check that a copy is
-      # the one this run built.
+      # The hashes are there because no download is signed by a developer
+      # certificate. They are the only way to check that a copy is the one
+      # this run built.
       - name: Write the release notes
         run: |
           set -euo pipefail
@@ -438,6 +441,7 @@ jobs:
           # that separated the removed trailers from the body.
           MESSAGE=$(git log -1 --format='%B' HEAD | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' || true)
           if [ -d linux ]; then
+            mv linux/flatpak-ref/Issun.flatpakref "$FLATPAK_REF"
             mv linux/flatpak-x86_64/issun.flatpak "$FLATPAK_X86"
             mv linux/flatpak-aarch64/issun.flatpak "$FLATPAK_ARM"
           fi
@@ -447,7 +451,7 @@ jobs:
             echo "---"
             echo
             echo "Built from commit ${GITHUB_SHA}."
-            for FILE in "$EXE" "$ZIP" "$FLATPAK_X86" "$FLATPAK_ARM"; do
+            for FILE in "$EXE" "$ZIP" "$FLATPAK_REF" "$FLATPAK_X86" "$FLATPAK_ARM"; do
               if [ -f "$FILE" ]; then
                 echo
                 echo "SHA-256 of \`${FILE}\`: \`$(sha256sum "$FILE" | cut -d' ' -f1)\`"
@@ -462,9 +466,9 @@ jobs:
               echo
               echo "This build has no Mac app, because the Mac build didn't pass."
             fi
-            if [ -f "$FLATPAK_X86" ]; then
+            if [ -f "$FLATPAK_REF" ]; then
               echo
-              echo "Issun for Linux is a Flatpak. \`${FLATPAK_X86}\` is for most PCs, and \`${FLATPAK_ARM}\` is for PCs with an ARM processor. Open the file in GNOME Software or Discover, or run \`flatpak install --user\` with the file's name in a terminal. The first install also downloads KDE's runtime from Flathub. After that, Issun gets its updates from its own Flatpak repository, as your other Flatpak apps get theirs."
+              echo "Issun for Linux is a Flatpak. Open \`${FLATPAK_REF}\` in GNOME Software or Discover, or run \`flatpak install --user ${FLATPAK_REF}\` in the folder you downloaded it to. It installs the newest Issun for your PC's processor from Issun's own Flatpak repository, and the first install also downloads KDE's runtime from Flathub. After that, Issun gets its updates from its repository, as your other Flatpak apps get theirs. The \`.flatpak\` files have this version in them, \`${FLATPAK_X86}\` for most PCs and \`${FLATPAK_ARM}\` for PCs with an ARM processor."
             else
               echo
               echo "This build has no Linux app, because the Linux build didn't pass."
@@ -479,7 +483,7 @@ jobs:
           mkdir release
           mv "$EXE" release/
           if [ -f "$ZIP" ]; then mv "$ZIP" release/; fi
-          if [ -f "$FLATPAK_X86" ]; then mv "$FLATPAK_X86" "$FLATPAK_ARM" release/; fi
+          if [ -f "$FLATPAK_REF" ]; then mv "$FLATPAK_REF" "$FLATPAK_X86" "$FLATPAK_ARM" release/; fi
           ls -l release
 
       # GitHub attaches the files to the tag, and .github/day-number.sh reads
@@ -523,8 +527,7 @@ jobs:
       # forced. A release without the Mac app or the Flatpaks keeps the
       # download the site already had for that platform, and a release made
       # again after a newer one leaves the site as it is (build_site_app.py).
-      # The site's Linux download is the x86_64 Flatpak, which most PCs take,
-      # and the GitHub Release has the ARM one beside it.
+      # The site's Linux download is Issun.flatpakref, for every kind of PC.
       - name: Add to the site
         working-directory: site-repo
         run: |
@@ -537,8 +540,8 @@ jobs:
             DOWNLOADS+=(--download "Mac=$BASE/$ZIP=$GITHUB_WORKSPACE/release/$ZIP")
           fi
           DOWNLOADS+=(--download "Windows=$BASE/$EXE=$GITHUB_WORKSPACE/release/$EXE")
-          if [ -f "$GITHUB_WORKSPACE/release/$FLATPAK_X86" ]; then
-            DOWNLOADS+=(--download "Linux=$BASE/$FLATPAK_X86=$GITHUB_WORKSPACE/release/$FLATPAK_X86")
+          if [ -f "$GITHUB_WORKSPACE/release/$FLATPAK_REF" ]; then
+            DOWNLOADS+=(--download "Linux=$BASE/$FLATPAK_REF=$GITHUB_WORKSPACE/release/$FLATPAK_REF")
           fi
 
           for ATTEMPT in 1 2 3; do

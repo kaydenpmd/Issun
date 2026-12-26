@@ -29,8 +29,8 @@ Issun keeps running in the menu bar after you close its windows. To stop it, cli
 
 If your PC doesn't have Flatpak yet, set it up first with the steps on [flathub.org/setup](https://flathub.org/setup).
 
-1. Download the `.flatpak` file whose name ends in `-x86_64` from the newest release on the [Releases](https://github.com/kaydenpmd/Issun/releases) page, or the one that ends in `-aarch64` for a PC with an ARM processor.
-2. Open it in GNOME Software or Discover, or run `flatpak install --user` with the file's name in a terminal. If your PC doesn't have KDE's Flatpak runtime 6.11 yet, Flatpak downloads it from Flathub too.
+1. Download `Issun.flatpakref` from the newest release on the [Releases](https://github.com/kaydenpmd/Issun/releases) page. It's the same file for x86_64 and ARM64 PCs.
+2. Open it in GNOME Software or Discover, or run `flatpak install --user Issun.flatpakref` in the folder you downloaded it to. Flatpak installs Issun for your PC's processor. If your PC doesn't have KDE's Flatpak runtime 6.11 yet, Flatpak downloads it from Flathub too.
 3. Open Issun from your apps. It opens setup.
 
 Issun gets its updates from its own Flatpak repository, as your other Flatpak apps get theirs. It keeps running after you close its window. To stop it on GNOME, press Ctrl+Q in its window, or click its close button under Background Apps in the system menu. On KDE Plasma, choose **Quit** from the main menu in its window's toolbar, or press Ctrl+Q. To remove it, remove it in GNOME Software or Discover, or run `flatpak uninstall io.github.kaydenpmd.Issun`.

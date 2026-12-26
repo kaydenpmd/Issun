@@ -235,7 +235,7 @@ jobs:
     # bundle names, so Flatpak updates Issun from it (the owner's choice of Dec 18, 2026).
     # It's made from the two bundles, which keep their commits and signatures, and its
     # summary is signed with the same key. An older Issun updates from any newer commit, so
-    # it keeps no history. Installing Issun from it here checks it, and build.yml's release
+    # it keeps no history. The job below installs Issun from it, and build.yml's release
     # puts it on GitHub Pages.
     needs: flatpak
     runs-on: ubuntu-24.04
@@ -269,14 +269,34 @@ jobs:
           ostree --repo=repo refs
           du -sh repo
 
-      # As someone who added the repository would, with its public key.
-      - name: Install Issun from the repository
+      # The one download for every kind of Linux PC (the owner's yes of Dec 26, 2026). It
+      # has no app in it. It names the app, its repository and the repository's public key,
+      # and Flatpak installs the build for the PC's own processor from there. The keys are
+      # those of Flathub's, GNOME's and KDE's own files, in the order of the first two.
+      # Title is what Discover calls the app when it can't read the repository. A remote
+      # with a suggested name shows in the software centers' lists of repositories.
+      - name: Make Issun.flatpakref
         run: |
           set -euo pipefail
-          flatpak remote-add --user --gpg-import=src/Issun.Linux/flatpak/issun-repo.gpg issun-test "file://$PWD/repo"
-          flatpak remote-ls --user --show-details issun-test
-          flatpak install --user -y --noninteractive issun-test io.github.kaydenpmd.Issun
-          flatpak info --user io.github.kaydenpmd.Issun
+          cat > Issun.flatpakref <<EOF
+          [Flatpak Ref]
+          Name=io.github.kaydenpmd.Issun
+          Branch=stable
+          Title=Issun
+          IsRuntime=false
+          Url=https://kaydenpmd.github.io/Issun/repo/
+          SuggestRemoteName=issun
+          GPGKey=$(base64 -w0 src/Issun.Linux/flatpak/issun-repo.gpg)
+          RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          EOF
+          cat Issun.flatpakref
+
+      # Named as the bundles' artifacts are, so build.yml's release gets it with them.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-ref
+          path: Issun.flatpakref
+          if-no-files-found: error
 
       # The repository at repo/ on GitHub Pages, as this run's Pages artifact, which
       # build.yml's flatpak-repository job deploys after a release. A run with no
@@ -287,6 +307,52 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  install:
+    # Issun installed from Issun.flatpakref on each kind of PC, as the software centers
+    # and `flatpak install` do it. The file names the repository on GitHub Pages, which has
+    # the last release's builds, so a copy of the file names this run's Pages artifact in
+    # its place, served on the runner.
+    name: Install on ${{ matrix.arch }}
+    needs: repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-ref
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+
+      # The build has to be the one for this processor, from the remote the file suggests,
+      # and Flathub has to be there for KDE's runtime.
+      - name: Install Issun
+        run: |
+          set -euo pipefail
+          mkdir site && tar -xf artifact.tar -C site
+          python3 -I -m http.server --bind 127.0.0.1 --directory site 8080 2> server.log &
+          curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/repo/config
+          sed 's|^Url=.*|Url=http://127.0.0.1:8080/repo/|' Issun.flatpakref > test.flatpakref
+          flatpak install --user -y --noninteractive test.flatpakref
+          flatpak remotes --user --show-details
+          flatpak remote-ls --user --show-details issun
+          flatpak info --user io.github.kaydenpmd.Issun
+          [ "$(flatpak info --user --show-ref io.github.kaydenpmd.Issun)" = 'app/io.github.kaydenpmd.Issun/${{ matrix.arch }}/stable' ]
+          [ "$(flatpak info --user --show-origin io.github.kaydenpmd.Issun)" = issun ]
+          flatpak remotes --user --columns=name | grep -qx flathub
 
   desktops:
     # The Flatpak on GNOME Shell and on KWin, each started without a display in an Arch

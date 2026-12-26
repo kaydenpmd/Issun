@@ -1292,3 +1292,42 @@ The session "Everything" had a helper check Issun against the four rules of the 
 **Checks.** The Windows app built from the branch and from the scratch copy without a warning. No test ran, because no code changed.
 
 **Not checked.** Proposals 1 and 5 on a Linux desktop, and proposals 2 and 3 in a real window, with the keyboard or with Narrator. What GNOME Shell's own media card does with a wide cover isn't known.
+
+## Dec 26, 2026: 2026.12.26-dev, with one download for Linux and the changes of Dec 24
+
+At 12:47 PM the owner said yes to a release with the Mac's new setup, one Linux download for every kind of PC, and the five changes that the entry before this one proposed. The session "Everything" had a helper build it on the branch `next-release`, on top of the Mac's change (be8775c) and the new address of Issun's page (9482675). The new GitHub About text isn't part of a build, and "Everything" puts it in. The branch `log-sharing` isn't in this release, because the owner hasn't said yes to it.
+
+**One download for Linux.** A release had a Flatpak for x86_64 and one for ARM64, and the site's Linux button led to the first. `Issun.flatpakref` is one file for both. It has no app in it. It names Issun, its Flatpak repository, the repository's public key and Flathub, and Flatpak installs the build for the PC's own processor. Its keys are the eight that Flathub's, GNOME's and KDE's own files have (design library, `cross-platform/linux-downloads-for-two-processors/`). Its name has no version, because it installs the newest Issun whenever it's opened. linux.yml makes it, each release has it beside the two `.flatpak` files, and the README, the release notes and the site give it as the way to install. The file is 1.7 KB, so the site, which shows a size for each download, leaves its size out (kaydenpmd/apps, 951880a). For about a minute after a release it still installs the one before, because the release's last job puts the new builds on GitHub Pages. The branch `site-arm64`, which gave the site a second Linux button, isn't needed any more.
+
+**Covers on Linux.** A cover that isn't square shows whole, in the middle of the square, with its corners and its hairline at the picture's own edges.
+
+**Start at login on Linux.** The setup that opens by itself has the switch on, and Set Up Again… shows it as the person left it. On KDE, going back a step and on again had turned it on too, because each step is a new page. The window keeps the choice now.
+
+**Windows' settings.** Public now playing and Start with Windows are switches at their cards' right edge that apply as they change, in the same card as Nuzzle's switches. Nuzzle's goes back when the toy doesn't take a change. Issun's go back too, and an error in the card says why, in the words that Apply's errors had. Apply, Undo changes and "Saved" are gone. Start with Windows' switch and the tray's item are one property now. A switch that's turned again while Windows is still busy ends where the person left it.
+
+**Setup's window on Windows** is 880 high inside, and Connect your relay shows whole.
+
+**Smaller things.** `Issun.csproj` has version 0.9.0 of Microsoft's WinUI analyzer, which doesn't report anything. The log box's 320 has a comment that says where it came from. Of the out-of-date comments in the entry before this one, those in `SetupWindow.cs`, `tools/sandbox/test.ps1` and `build.yml` are corrected. The ones in `DemoHost.cs`, `App.xaml.cs`, `StartupOptions.cs`, `SetupViewModel.cs` and `PairingViewModel.cs` are left, because this work didn't change those files. The design library's notes on the shared parts, Settings' cards, covers on Linux and Linux downloads say what was built.
+
+**What the tests found.**
+
+- The KDE desktop test passed every check and then ended with exit code 139 (run 51997923363). It types through a connection to KWin of its own, and Python closed that connection ahead of the objects that use it. The test closes it first since ecafda2.
+- UI Automation can't open Set up again. The toolkit's 8.2 offers the Invoke pattern on such a card, and nothing happens when a program uses it. The toolkit fixed that on Dec 15, 2026 (#930), in a preview of its version 9 alone so far. The test focuses the card and presses Enter.
+- In a local build, turning Start with Windows on logs "Issun will start with Windows", and the next line says that it's still off. The first line was there before, and it's right in a release, so it stays.
+
+**The lab.** The branch `next-release-lab` has a workflow for what the release's own jobs don't do. On GitHub's Windows runner it runs the sandbox test and drives the settings in a real window. On Linux it runs the new checks on the last release, opens `Issun.flatpakref` in GNOME Software and in Discover, and installs from the real address. It isn't for merging.
+
+**Checks.**
+
+- On this PC, all 1,247 C# tests passed, and the solution built without a warning.
+- In CI, run 52000114886, at ecafda2, passed on all three systems. That's 1,247 C# tests on Windows, 1,197 on the Mac with its five UI tests in dark and in light, and the Linux windows' tests on GNOME and KDE in dark and in light. Run 51999731379, at the same commit, passed the Linux part too. The commits after it change notes only.
+- The three new Linux checks, a wide cover, a tall one and Set Up Again… with the switch off, fail on 2026.12.23-dev and pass now, on both desktops (runs 51998525688 and 52000114886).
+- `Issun.flatpakref` installed the right build on an x86_64 and an ARM64 runner, from the repository the same run built. From the real address it installed 2026.12.23-dev on both (run 51999529984). `flatpak update` then brought both to the new build, from the new repository served on the runner, because the real address gets that only at the release.
+- GNOME Software and Discover each opened the file, showed Issun and installed it (runs 51998525688 and 52000336228). Discover got KDE's runtime from Flathub too, because the PC had none. On the page that Discover makes from the file, Issun has a plain icon. With Issun already installed from its `.flatpak` file, GNOME Software's page has Open and Uninstall. Discover wasn't tried that way.
+- On Windows, the sandbox test passed in a release-numbered build (run 51998365001), and Start with Windows' switch changed Windows' own list at once, both ways. In run 52000336228, Public now playing worked by mouse and by UI Automation. With `settings.json` locked, Public now playing went back and said "Couldn't save", with Windows' reason. In a local build, Start with Windows went back and said "Windows still has this off. The log might say why." Setup was 600 by 880 inside. On a 1366x768 screen it was 616 by 720 outside, its page scrolled, and its buttons showed.
+- The release job runs only on main. Its steps for the notes and the site ran on this PC, with stub files and a local copy of the site's repository. On the page that came of it, a visitor on Linux gets the Linux button first, which leads to `Issun.flatpakref`.
+- Claude read the whole diff by hand from /simplify's four angles, reuse, simpler form, wasted work and right depth, and no finding needed a change.
+
+**Not checked.** Narrator on the two switches, Issun for Linux on a real PC, and what the owner's PC shows. GitHub dropped the Mac job of the day's first run, because it had waited 15 minutes for a machine. If that happens to the release's run, running the job again adds the Mac app. That's how 2026.12.17-dev got its Mac zip, 14 minutes after it went out.
+
+**Left.** The site's Mac picture shows the old Source pane. GNOME Software and Discover both say that Issun's license is unknown, because the repository has none, and choosing one is up to the owner. The branch `log-sharing` puts its switch's error line under the card, where this release has the two others inside, so one of them changes when that branch comes in.

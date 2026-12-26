@@ -187,19 +187,19 @@ class Application(Adw.Application):
         hello = self.receiver.hello or {}
         if kind == "hello" and hello.get("firstRun") and not self._setup_shown and not self.options.screenshot:
             self.receiver.log("[setup] the first run, so setup opens")
-            self._open_setup(0)
+            self._open_setup(0, start_at_login=True)
 
-    def _open_setup(self, page):
+    def _open_setup(self, page, start_at_login):
         self._setup_shown = True
         if self.setup is None:
             self.setup = Setup(self.window)
         if not self.window.get_visible():
             self.window.present()
-        self.setup.open(page)
+        self.setup.open(page, start_at_login)
 
     def _setup_again(self, _action, _parameter):
         self.receiver.log("[ui] menu: Set Up Again…")
-        self._open_setup(0)
+        self._open_setup(0, start_at_login=self.prefs["startAtLogin"])
 
     def _about(self, _action, _parameter):
         self.receiver.log("[ui] menu: About Issun")
@@ -290,7 +290,7 @@ class Application(Adw.Application):
             if not settled and waited < SCREENSHOT_WAIT * 10:
                 return GLib.SOURCE_CONTINUE
             if options.setup_page is not None and self.setup is None:
-                self._open_setup(options.setup_page)
+                self._open_setup(options.setup_page, start_at_login=True)
                 return GLib.SOURCE_CONTINUE
             # Half a second more, for the banners' and the dialog's own motion.
             GLib.timeout_add(500, draw)

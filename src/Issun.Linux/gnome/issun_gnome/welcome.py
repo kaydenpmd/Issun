@@ -82,13 +82,14 @@ class Setup(Adw.Dialog):
         self.receiver.listen(self._changed)
         self._changed("state")
 
-    def open(self, page=0):
-        """Shows the dialog on page, 0 to 2, with the first run's choice to start at
-        login turned on, and later ones as they were."""
-        first_run = bool((self.receiver.hello or {}).get("firstRun"))
-        self.login.set_active(True if first_run else self.app.prefs["startAtLogin"])
+    def open(self, page, start_at_login):
+        """Shows the dialog on page, 0 to 2, with the last page's switch as start_at_login
+        says: on in the setup that opens by itself, and as the person left it in one they
+        open."""
+        self.login.set_active(start_at_login)
         self.navigation.replace(self.pages[: page + 1])
-        self.receiver.log(f"[setup] opened on the {self.pages[page].get_tag()} page")
+        self.receiver.log(f"[setup] opened on the {self.pages[page].get_tag()} page, "
+                          f"with Start at Login {'on' if start_at_login else 'off'}")
         self.present(self.window)
 
     def toast(self, title):

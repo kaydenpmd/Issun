@@ -33,13 +33,24 @@ Kirigami.ApplicationWindow {
         root.requestActivate();
     }
 
+    // What setup's switch says. Each step is a new page whenever it opens, so the
+    // window keeps it, and going back a step and on again leaves it as it was.
+    QtObject {
+        id: setupChoices
+
+        property bool startAtLogin
+    }
+
     // Setup's steps are layers over the main page, one a step, so the toolbar's
-    // back button goes to the step before and leaves setup from the first.
-    function openSetup(step) {
+    // back button goes to the step before and leaves setup from the first. The last
+    // step's switch starts on in the setup that opens by itself, and as the person
+    // left it in one they open.
+    function openSetup(step, startAtLogin) {
+        setupChoices.startAtLogin = startAtLogin;
         root.pageStack.layers.clear();
         for (let i = 0; i <= step; ++i)
-            root.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: i }, i < step ? QQC2.StackView.Immediate : QQC2.StackView.PushTransition);
-        issun.log(`[setup] opened on step ${step + 1}`);
+            root.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: i, choices: setupChoices }, i < step ? QQC2.StackView.Immediate : QQC2.StackView.PushTransition);
+        issun.log(`[setup] opened on step ${step + 1}, with Start at login ${startAtLogin ? "on" : "off"}`);
     }
 
     globalDrawer: Kirigami.GlobalDrawer {
@@ -49,7 +60,7 @@ Kirigami.ApplicationWindow {
                 text: "Set Up Again…"
                 onTriggered: {
                     issun.log("[ui] main menu: Set Up Again…");
-                    root.openSetup(0);
+                    root.openSetup(0, issun.startAtLogin);
                 }
             },
             Kirigami.Action {
@@ -86,7 +97,7 @@ Kirigami.ApplicationWindow {
             root.showWindow();
         }
         function onSetupRequested(page) {
-            root.openSetup(page);
+            root.openSetup(page, true);
         }
         function onPassiveMessage(text) {
             root.showPassiveNotification(text);

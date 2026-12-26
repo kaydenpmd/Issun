@@ -1,7 +1,9 @@
-// A cover, square, at KDE's large icon size, with a hairline round its edge in the
-// color Kirigami draws its separators and frames with. With no cover, a plain
-// square in the same place, with no hairline, because it isn't a picture (global
-// CLAUDE.md, the exception for pictures).
+// A cover in a square of KDE's large icon size, with a hairline round its edge in the
+// color Kirigami draws its separators and frames with. One that isn't square shows
+// whole, in the middle of the square, as Elisa and Plasma's media controller show it,
+// with its corners and hairline at its own edges. With no cover, a plain square in the
+// same place, with no hairline, because it isn't a picture (global CLAUDE.md, the
+// exception for pictures).
 import QtQuick
 import org.kde.kirigami as Kirigami
 
@@ -25,13 +27,20 @@ Item {
     Kirigami.ShadowedImage {
         id: image
 
-        anchors.fill: parent
+        // The picture's width over its height.
+        readonly property real shape: status === Image.Ready ? sourceSize.width / sourceSize.height : 1
+
+        anchors.centerIn: parent
+        width: Math.round(cover.width * Math.min(shape, 1))
+        height: Math.round(cover.height / Math.max(shape, 1))
         source: cover.source
         visible: status === Image.Ready
         asynchronous: true
+        // Trims what the rounding above leaves over, less than a point.
         fillMode: Image.PreserveAspectCrop
-        sourceSize.width: width * Screen.devicePixelRatio
-        sourceSize.height: height * Screen.devicePixelRatio
+        // With no height asked for, -1, sourceSize reads back the loaded picture's own
+        // (qquickimagebase.cpp, Qt 6.11). Setting sourceSize.width alone asks for 0.
+        sourceSize: Qt.size(cover.width * Screen.devicePixelRatio, -1)
         radius: Kirigami.Units.cornerRadius
         border.width: 1
         // Kirigami.Separator's own color.

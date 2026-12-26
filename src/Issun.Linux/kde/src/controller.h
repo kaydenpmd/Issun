@@ -44,7 +44,6 @@ class Controller : public QObject
     Q_PROPERTY(QUrl coverUrl READ coverUrl NOTIFY changed)
     // Its own signal, so the inline messages are made again only when they change.
     Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged)
-    Q_PROPERTY(bool firstRun READ firstRun NOTIFY changed)
     Q_PROPERTY(bool sourceConnected READ sourceConnected NOTIFY changed)
     Q_PROPERTY(QString ownEndpoint READ ownEndpoint NOTIFY changed)
     Q_PROPERTY(QString key READ key NOTIFY changed)
@@ -67,7 +66,6 @@ public:
     QString trackArtist() const;
     QUrl coverUrl() const;
     QVariantList problems() const;
-    bool firstRun() const;
     bool sourceConnected() const;
     QString ownEndpoint() const;
     QString key() const;

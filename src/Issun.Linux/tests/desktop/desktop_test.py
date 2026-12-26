@@ -11,19 +11,20 @@ It drives the window through the accessibility bus:
    the dialog that Ctrl+? opens. On KDE, the passive notification after Copy Endpoint
    to Clipboard. Then the window's own --screenshot. Each GNOME picture's cover is
    checked for a picture of its own.
-2. Setup opens on the first run and closes after Finish.
-3. A fake source pushes a song, and the window and a fake Discord get it.
-4. With Discord gone, the window says so, and the message goes when Discord is back.
+2. A wide cover and a tall one show whole, in the middle of a square one's place.
+3. Setup opens on the first run and closes after Finish. Once the person turns Start at
+   login off, Set Up Again leaves it off, in the same session.
+4. A fake source pushes a song, and the window and a fake Discord get it.
+5. With Discord gone, the window says so, and the message goes when Discord is back.
    Then a picture of the window with Public now playing turned on, which marks its
    second line as a warning.
-5. Closing the window leaves the receiver running. The source goes quiet, and the
+6. Closing the window leaves the receiver running. The source goes quiet, and the
    status line says since when. On GNOME, Shell lists Issun under Background Apps with
    that line, in a picture of the menu, and Issun quits from there. On KDE, the tray
    icon shows with that line, opening Issun again shows the window, and Issun quits
-   from the tray icon's menu. Kirigami's main menu button takes no action from the
-   accessibility bus.
-6. issun.log has the window's lines, the song and the quit.
-7. In dark mode, the site's picture: the whole desktop, with the demo's main page. The KDE window
+   from the tray icon's menu.
+7. issun.log has the window's lines, the song and the quit.
+8. In dark mode, the site's picture: the whole desktop, with the demo's main page. The KDE window
    gets taller first, so that its bottom edge falls between two rows.
 
 It keeps Issun's rules. The receiver listens on a free port, never 8787. The only Discord
@@ -42,7 +43,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -53,6 +54,11 @@ from sandbox_test import APP, DISCORD_SOCKET, FakeDiscord, free_port, say, wait_
 APP_HOME = Path.home() / ".var" / "app" / APP
 SONGS = APP_HOME / "demo-songs"
 DEMO_SONGS = f"ISSUN_DEMO_SONGS={SONGS}"
+# The covers the test draws: each shape with its size in pixels. A band of its own color
+# crosses each of a cover's two ends, an eighth of its length, which a crop to a square
+# would cut away.
+COVERS = {"square": (360, 360), "wide": (640, 360), "tall": (360, 640)}
+BANDS = ((255, 0, 255), (0, 255, 0))
 # Setup's title, which shows while setup is open.
 SETUP = "Set Up Issun"
 # Part of the window's name on the accessibility bus, in both windows.
@@ -240,6 +246,13 @@ def log_text():
     return "\n".join(p.read_text(errors="replace") for p in sorted(APP_HOME.rglob("issun.log")))
 
 
+def starts_at_login():
+    """Whether Start at login is on in the window's own settings (prefs.py), or None before
+    the window has saved any."""
+    path = APP_HOME / "config" / "issun" / "desktop.json"
+    return json.loads(path.read_text())["startAtLogin"] if path.exists() else None
+
+
 def save_log(out, name):
     """Copies issun.log to OUT and returns its text."""
     text = log_text()
@@ -296,6 +309,30 @@ def check_cover(results, path, cover, frame, what):
                                    left + (x + width - 4) * scale, top + (y + height - 4) * scale))
     value = spread(path, box)
     results.check(value > 8, f"{what} has its cover", f"spread {value} in {box}")
+
+
+def draw_cover(path, size):
+    """A gray cover with one of BANDS across each of its ends."""
+    width, height = size
+    image = Image.new("RGB", size, (128, 128, 128))
+    across, down = (width // 8, height) if width >= height else (width, height // 8)
+    image.paste(BANDS[0], (0, 0, across, down))
+    image.paste(BANDS[1], (width - across, height - down, width, height))
+    # The demo's covers are JPEGs, and without subsampling each band is one even color.
+    image.save(path, quality=95, subsampling=0)
+
+
+def cover_box(path):
+    """Where one of draw_cover()'s covers is in a picture, as its left, top, right and bottom
+    in pixels, or None when it doesn't show both its ends."""
+    with Image.open(path) as picture:
+        image = picture.convert("RGB")
+    ends = []
+    for color in BANDS:
+        red, green, blue = ImageChops.difference(image, Image.new("RGB", image.size, color)).split()
+        furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+        ends.append(furthest.point(lambda v: 255 if v < 48 else 0).getbbox())
+    return (*ends[0][:2], *ends[1][2:]) if all(ends) else None
 
 
 def check_picture(results, path, scheme, what, page=False):
@@ -505,7 +542,14 @@ class Gnome:
         self.js(f"{self.POINTER}.notify_button(0, 1, 0)")
         say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer from {moved} to {under}")
 
+    LOGIN = "Start at Login"
     PUBLIC = "Public Now Playing"
+
+    def setup_again(self):
+        """Runs the main menu's Set Up Again…, through the action GApplication has on the
+        session bus, because GTK gives a menu's items no action on the accessibility bus."""
+        call(APP, "/" + APP.replace(".", "/"), "org.freedesktop.Application", "ActivateAction",
+             GLib.Variant("(sava{sv})", ("setup", [], {})))
 
     def before_close(self, results):
         return []
@@ -542,6 +586,7 @@ class Kde:
     def __init__(self, out):
         self.out = out
         self.scripts = 0
+        self.keyboard = None
         self.match = f"(w => w.desktopFileName === {APP!r} || String(w.resourceClass).toLowerCase().includes('kaydenpmd'))"
 
     def kwin(self, code):
@@ -564,7 +609,25 @@ class Kde:
         return self.kwin(f"for (const w of workspace.windowList()) if ({self.match}(w)) {{ {script} }}")
 
     def prepare(self):
-        """KWin's outputs, with their scale, which session.sh sets to 200%."""
+        """Makes the keyboard that key() types with, before any window starts, as on GNOME, and
+        returns KWin's outputs with their scale, which session.sh sets to 200%. The keyboard
+        is KWin's own, from its protocol for made-up input, which container.sh makes a
+        module of. KWin keeps the protocol from programs it doesn't know, unless its
+        permission checks are off, as they are here (session.sh)."""
+        sys.path.append("/opt/wayland")
+        from fake_input import OrgKdeKwinFakeInput
+        from pywayland.client import Display
+
+        def bind(registry, number, interface, version):
+            if interface == OrgKdeKwinFakeInput.name:
+                self.keyboard = registry.bind(number, OrgKdeKwinFakeInput, version)
+        self.display = Display()
+        self.display.connect()
+        registry = self.display.get_registry()
+        registry.dispatcher["global"] = bind
+        self.display.roundtrip()
+        self.keyboard.authenticate("desktop_test.py", "types as a person would")
+        self.display.roundtrip()
         try:
             (info,) = call("org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
             lines = [line.strip() for line in info.splitlines() if line.strip().startswith(("Scale", "Geometry"))]
@@ -608,12 +671,31 @@ class Kde:
     def whole_screen(self, path):
         self.screen(path)
 
+    # The space bar, in linux/input-event-codes.h.
+    SPACE = 57
+
+    def key(self, code):
+        """Presses a key and lets it go. Its state is 1 while pressed and 0 once released."""
+        self.keyboard.keyboard_key(code, 1)
+        self.keyboard.keyboard_key(code, 0)
+        self.display.roundtrip()
+
+    def setup_again(self):
+        """Opens the main menu with the space bar and presses Set Up Again… there. Kirigami's
+        button for the menu has no name, and the accessibility bus can only give it the focus."""
+        say(f"focus: {self.window_js('workspace.activeWindow = w;')}")
+        for button in atspi.find_all(window_app(), "", "push button menu")[:1]:
+            say(f"the menu's button gets the focus: {atspi.Atspi.Component.grab_focus(button)}")
+        self.key(self.SPACE)
+        press("Set Up Again…")
+
     # The Settings card's rows in the page's order, and the Diagnostics row under that card.
     # The KDE window is as tall as KDE Connect's, and its page scrolls. In the site's picture
     # of Dec 23, 2026, the window's bottom edge cut through Public now playing's second line.
+    LOGIN = "Start at login"
     PUBLIC = "Public now playing"
     TRAY = "Show icon in system tray"
-    LISTING_ROWS = (("Start at login", "check box"), (PUBLIC, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
+    LISTING_ROWS = ((LOGIN, "check box"), (PUBLIC, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
 
     def fit_listing(self, results):
         """For the site's picture alone, makes the window as tall as the lowest row end that
@@ -811,6 +893,21 @@ def finish_setup(results, opened, closed):
     results.need(wait_text(SETUP, 20, present=False), closed)
 
 
+def render(desktop, results, out, scheme, name, songs):
+    """The window's own picture at twice its size, which GTK draws on GNOME and Qt Quick on
+    KDE, with nothing round it. SONGS is the folder of the demo's songs. Returns its copy
+    in OUT, or None when --screenshot failed."""
+    path = APP_HOME / "pictures" / f"{name}-{scheme}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    app = App(out, name, "--screenshot", str(path), "--expanded", env=[f"ISSUN_DEMO_SONGS={songs}"])
+    code = app.wait(90)
+    if code is None:
+        app.kill()
+    if not results.check(code == 0 and path.exists(), f"--screenshot draws the window, {name}", f"exit code {code}"):
+        return None
+    return shutil.copy(path, out / f"{desktop.name}-{name}-{scheme}.png")
+
+
 def pictures(desktop, results, out, scheme):
     """The demo's setup and main page, as the site shows them."""
     clear_state()
@@ -853,20 +950,35 @@ def pictures(desktop, results, out, scheme):
         app.kill()
     save_log(out, "pictures")
 
-    # The window's own picture at twice its size, which GTK draws on GNOME and Qt Quick on
-    # KDE, with nothing round it.
-    path = APP_HOME / "pictures" / f"render-{scheme}.png"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    app = App(out, "render", "--screenshot", str(path), "--expanded", env=[DEMO_SONGS])
-    code = app.wait(90)
-    if code is None:
-        app.kill()
-    if results.check(code == 0 and path.exists(), "--screenshot draws the window", f"exit code {code}"):
-        copy = out / f"{desktop.name}-render-{scheme}.png"
-        shutil.copy(path, copy)
-        check_picture(results, copy, scheme, "--screenshot's main page", page=True)
+    path = render(desktop, results, out, scheme, "render", SONGS)
+    if path:
+        check_picture(results, path, scheme, "--screenshot's main page", page=True)
         if desktop.name == "gnome":
-            check_cover(results, copy, cover, (0, 0, width_of(copy)), "--screenshot's main page")
+            check_cover(results, path, cover, (0, 0, width_of(path)), "--screenshot's main page")
+
+
+def covers(desktop, results, out, scheme):
+    """A cover that isn't square shows whole, in the middle of a square one's place."""
+    clear_state()
+    places = {}
+    for shape, size in COVERS.items():
+        songs = APP_HOME / f"{shape}-cover"
+        (songs / "covers").mkdir(parents=True)
+        draw_cover(songs / "covers" / "cover.jpg", size)
+        (songs / "songs.json").write_text(json.dumps([{"title": f"A {shape} cover", "artist": "The desktop test", "cover": "cover.jpg"}]))
+        path = render(desktop, results, out, scheme, f"{shape}-cover", songs)
+        places[shape] = path and cover_box(path)
+    results.need(places["square"], "a square cover shows", str(places["square"]))
+    left, top, right, bottom = places.pop("square")
+    side = right - left
+    results.check(side == bottom - top, "and is square", f"{side} by {bottom - top} pixels")
+    for shape, place in places.items():
+        width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
+        x, y = left + (side - width) / 2, top + (side - height) / 2
+        expected = (x, y, x + width, y + height)
+        # 2 points at 200%, for the hairline, which hides an edge, and for whole points.
+        results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 4,
+                      f"a {shape} cover shows whole, in the middle", f"{place}, and {expected} expected")
 
 
 def behavior(desktop, results, out, scheme):
@@ -883,6 +995,12 @@ def behavior(desktop, results, out, scheme):
     try:
         finish_setup(results, "setup opens on the first run", "setup closes after Finish")
         say(f"autostart: {sorted(p.name for p in (Path.home() / '.config' / 'autostart').glob('*'))}")
+        results.check(wait_until(starts_at_login, 15), "setup turns Start at login on")
+        desktop.open_row(desktop.LOGIN)
+        results.check(wait_until(lambda: starts_at_login() is False, 15), "the person turns Start at login off")
+        desktop.setup_again()
+        finish_setup(results, "Set Up Again opens setup", "setup closes after Finish again")
+        results.check(starts_at_login() is False, "Set Up Again leaves Start at login off")
         results.need(wait_until(lambda: health(port) == "ok", 30), f"the receiver answers on port {port}")
 
         key = json.loads(settings.read_text()).get("key", "")
@@ -972,7 +1090,7 @@ def main():
     # first, so no dialog asks, as for someone who said yes before.
     done = subprocess.run(["flatpak", "permission-set", "background", "background", APP, "yes"], capture_output=True, text=True)
     say(f"background permission: exit code {done.returncode} {done.stderr.strip()}")
-    for part in (pictures, behavior, listing):
+    for part in (pictures, covers, behavior, listing):
         try:
             part(desktop, results, out, scheme)
         except Stop as stop:

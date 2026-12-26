@@ -14,8 +14,8 @@ FormCard.FormCardPage {
     id: page
 
     property int step: 0
-    // The first run's choice to start at login is on, and later ones are as they were.
-    property bool startAtLogin: true
+    // Main.qml's setupChoices.
+    property QtObject choices
 
     readonly property var steps: [
         {
@@ -35,16 +35,14 @@ FormCard.FormCardPage {
 
     title: "Set Up Issun"
 
-    Component.onCompleted: startAtLogin = issun.firstRun || issun.startAtLogin
-
     function next() {
         const window = page.QQC2.ApplicationWindow.window;
         if (!last) {
             issun.log(`[setup] Next, on step ${step + 1}`);
-            window.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: step + 1 });
+            window.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: step + 1, choices: choices });
             return;
         }
-        issun.finishSetup(page.startAtLogin);
+        issun.finishSetup(choices.startAtLogin);
         window.pageStack.layers.clear();
     }
 
@@ -129,9 +127,9 @@ FormCard.FormCardPage {
 
         FormCard.FormSwitchDelegate {
             text: "Start at login"
-            checked: page.startAtLogin
+            checked: page.choices.startAtLogin
             // A screen reader's Toggle sets checked without toggled, as on the main page.
-            onCheckedChanged: page.startAtLogin = checked
+            onCheckedChanged: page.choices.startAtLogin = checked
         }
     }
 

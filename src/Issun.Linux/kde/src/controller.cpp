@@ -105,11 +105,6 @@ QVariantList Controller::problems() const
     return m_problems;
 }
 
-bool Controller::firstRun() const
-{
-    return m_receiver->hello().value(u"firstRun").toBool();
-}
-
 bool Controller::sourceConnected() const
 {
     return IssunText::sourceConnected(m_receiver->snapshot());

@@ -25,8 +25,8 @@ BLACK = Gdk.RGBA(red=0, green=0, blue=0, alpha=1)
 WHITE = Gdk.RGBA(red=1, green=1, blue=1, alpha=1)
 
 
-def _rounded(width, height, radius):
-    rect = Graphene.Rect().init(0, 0, width, height)
+def _rounded(x, y, width, height, radius):
+    rect = Graphene.Rect().init(x, y, width, height)
     # GskRoundedRect has no GType, so init_from_rect() returns the struct it was called
     # on, which PyGObject frees with the temporary Gsk.RoundedRect(). Using that return
     # value read freed memory: no cover, and parts of the page blank, in CI runs
@@ -43,9 +43,11 @@ def _alpha(color, alpha):
 
 
 class Cover(Gtk.Widget):
-    """A cover, square, with a hairline in GNOME's border color round its edge. With
-    no cover, a plain square in the same place, with no hairline, because it isn't a
-    picture (global CLAUDE.md, the exception for pictures)."""
+    """A cover in a square, with a hairline in GNOME's border color round its edge. One
+    that isn't square shows whole, in the middle of the square, with its corners and
+    hairline at its own edges, as GNOME Music draws one (coverpaintable.py, be3c566).
+    With no cover, a plain square in the same place, with no hairline, because it isn't
+    a picture (global CLAUDE.md, the exception for pictures)."""
 
     __gtype_name__ = "IssunCover"
 
@@ -61,13 +63,19 @@ class Cover(Gtk.Widget):
 
     def do_snapshot(self, snapshot):
         width, height = self.get_width(), self.get_height()
-        rect, rounded = _rounded(width, height, COVER_RADIUS)
         color = self.get_color()
         if self._texture is None:
+            rect, rounded = _rounded(0, 0, width, height, COVER_RADIUS)
             snapshot.push_rounded_clip(rounded)
             snapshot.append_color(_alpha(color, PLACEHOLDER_ALPHA), rect)
             snapshot.pop()
             return
+        # At whole points, so the hairline stays sharp.
+        scale = min(width / self._texture.get_width(), height / self._texture.get_height())
+        shown_width = round(self._texture.get_width() * scale)
+        shown_height = round(self._texture.get_height() * scale)
+        rect, rounded = _rounded((width - shown_width) // 2, (height - shown_height) // 2,
+                                 shown_width, shown_height, COVER_RADIUS)
         # A plain texture node, as Gtk.Picture draws one, which GTK mipmaps itself when
         # it's shrunk to less than half.
         snapshot.push_rounded_clip(rounded)

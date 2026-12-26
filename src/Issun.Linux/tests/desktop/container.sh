@@ -18,9 +18,10 @@ case $desktop in
   kde)
     # Discover, Dolphin and Firefox are three of the four apps Plasma 6.8.4's panel pins by
     # default (applets/taskmanager/main.xml), with System Settings. Without them, the site's
-    # picture had a blank page in the panel.
+    # picture had a blank page in the panel. The last three make the test's keyboard.
     packages=(kwin spectacle breeze breeze-icons plasma-integration plasma-workspace plasma-desktop noto-fonts
-      qt6-wayland xdg-desktop-portal-kde libkscreen discover dolphin firefox)
+      qt6-wayland xdg-desktop-portal-kde libkscreen discover dolphin firefox
+      python-pywayland pkgconf plasma-wayland-protocols)
     session_env=(XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
       QT_QPA_PLATFORMTHEME=kde QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_FORCE_STDERR_LOGGING=1) ;;
   *)
@@ -57,6 +58,10 @@ rm -rf /run/systemd/seats
 # A container can't run a file with a capability it lacks, and Arch gives kwin_wayland
 # CAP_SYS_NICE.
 if [ -e /usr/bin/kwin_wayland ]; then setcap -r /usr/bin/kwin_wayland || true; fi
+# KWin's protocol for made-up input, as the Python module desktop_test.py's keyboard uses.
+if [ "$desktop" = kde ]; then
+  pywayland-scanner -i /usr/share/plasma-wayland-protocols/fake-input.xml -o /opt/wayland
+fi
 
 as_lab() {
   runuser -u lab -- env -i HOME=/home/lab USER=lab LOGNAME=lab SHELL=/bin/bash LANG=en_US.UTF-8 \

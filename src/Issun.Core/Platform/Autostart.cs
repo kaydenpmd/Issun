@@ -31,10 +31,10 @@ namespace Issun.Core.Platform;
 /// switched off in Task Manager, and one 01 with no timestamp, which nothing
 /// documents. Reading the low bit as the switch fits every value seen, 02 and
 /// 06 on, 01 and 03 off, so that is the rule. Odd means disabled. Misreading
-/// an odd value as off costs little, because ticking the box rewrites it as 02.
+/// an odd value as off costs little, because turning the switch on rewrites it as 02.
 /// An absent value means enabled; Windows only writes one once somebody flips
 /// the switch. Ignoring the value altogether would show "Start with Windows"
-/// ticked for an app Windows will not start.
+/// on for an app Windows will not start.
 ///
 /// Local builds never point the entry at themselves, neither
 /// by <see cref="Enable"/> nor by <see cref="RepairIfMoved"/>. They run out of
@@ -115,10 +115,10 @@ public sealed class Autostart : IAutostart
 
     /// <summary>
     /// Registers this .exe to start at logon, and clears Task Manager's
-    /// "disabled" if it was set. Ticking the box in Issun should mean Issun
+    /// "disabled" if it was set. Turning it on in Issun should mean Issun
     /// starts, whatever was clicked elsewhere before. Failures are logged and
-    /// leave <see cref="IsEnabled"/> accurate, rather than thrown into
-    /// a checkbox binding.
+    /// leave <see cref="IsEnabled"/> accurate, rather than thrown at the window,
+    /// which reads the entry back and says when it didn't change.
     /// </summary>
     public void Enable()
     {
@@ -185,8 +185,8 @@ public sealed class Autostart : IAutostart
     /// Repoints whenever the entry names any other file, not only a missing
     /// one. A newer download kept beside the old copy is the common case, and
     /// leaving the entry alone there is the worse failure. The old copy starts at
-    /// every logon, takes the port first, and the box the person ticked in the
-    /// new copy shows ticked the whole time. The copy that is running is the
+    /// every logon, takes the port first, and the switch the person turned on in
+    /// the new copy shows on the whole time. The copy that is running is the
     /// one the person chose to run, so it is the one that starts at logon.
     /// Both paths go in the log, so a surprise is traceable.
     ///

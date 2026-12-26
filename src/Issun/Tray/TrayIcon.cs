@@ -291,8 +291,7 @@ public sealed class TrayIcon : IDisposable
                 _open();
                 break;
             case CmdStartWithWindows:
-                Log.Write($"[ui] tray menu: Start with Windows {(_vm.StartWithWindows ? "off" : "on")}");
-                _vm.StartWithWindows = !_vm.StartWithWindows;
+                _vm.ChangeStartWithWindows(!_vm.StartWithWindows, "tray menu");
                 break;
             case CmdQuit:
                 Log.Write("[ui] tray menu: Quit Issun");

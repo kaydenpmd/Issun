@@ -304,8 +304,8 @@ if ($Step -in @("all","first")) {
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Next")),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))))
     Expect "Next is greyed out while no source is connected" ($next -and -not $next.Current.IsEnabled)
-    # The page fits the window since Nov 27, 2026, but scrolls where the work
-    # area is too short for the window, and WinUI (unlike WPF) reports what's
+    # The page fits the window at its full 880 inside, but scrolls where the
+    # work area is too short for that, and WinUI (unlike WPF) reports what's
     # scrolled out of view as off screen, so scroll to the status card. Where the
     # page fits, SetScrollPercent throws (seen on Nov 28, 2026, in a sandbox at
     # 150% whose work area held the whole window), so only a page that scrolls
@@ -366,24 +366,24 @@ if ($Step -in @("all","again")) {
     $main = FindWindow "Issun" 5
     if ($main) { CheckFits $main "main" } else { Say "FAIL main window didn't show" }
     Shot "second-open" $null
-    # Start with Windows waits for Apply, like the settings above it (the owner, Nov 12, 2026).
+    # Start with Windows applies as it changes. A ToggleSwitch is a button to
+    # UI Automation, and the card's header has its name too, so the pattern
+    # tells the switch from the header.
     if ($main) {
         $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
         function RunEntry { [bool](Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Issun }
-        $box = $main.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
+        $switch = $main.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
             (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Start with Windows")),
-            (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::CheckBox)))))
-        if (-not $box) { Say "FAIL no Start with Windows checkbox" } else {
-            try { $box.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 500 } catch {}
-            $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+            (New-Object System.Windows.Automation.PropertyCondition($AE::IsTogglePatternAvailableProperty, $true)))))
+        if (-not $switch) { Say "FAIL no Start with Windows switch" } else {
+            try { $switch.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 500 } catch {}
+            $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
             $before = RunEntry
+            Expect "Start with Windows shows what Windows has" (($toggle.Current.ToggleState -eq "On") -eq $before)
             $toggle.Toggle(); Start-Sleep 2
-            Expect "ticking Start with Windows changes nothing before Apply" ((RunEntry) -eq $before)
-            Click $main "Apply" | Out-Null; Start-Sleep 2
-            Expect "Apply changes it" ((RunEntry) -ne $before)
-            $toggle.Toggle(); Start-Sleep 1
-            Click $main "Apply" | Out-Null; Start-Sleep 2
-            Expect "and Apply puts it back" ((RunEntry) -eq $before)
+            Expect "turning it the other way changes Windows' list" ((RunEntry) -ne $before)
+            $toggle.Toggle(); Start-Sleep 2
+            Expect "and turning it back puts it back" ((RunEntry) -eq $before)
         }
     }
 }

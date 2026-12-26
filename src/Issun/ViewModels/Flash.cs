@@ -3,7 +3,7 @@ using Microsoft.UI.Dispatching;
 namespace Issun.ViewModels;
 
 /// <summary>
-/// A few words beside a button that clear themselves, such as "Copied", "Saved".
+/// A few words beside a button that clear themselves, such as "Copied".
 /// Confirmation that belongs to one moment, so it must not stay on screen
 /// asserting it after the moment has passed. UI thread only.
 /// </summary>
@@ -12,10 +12,10 @@ public sealed class Flash : Observable
     private readonly DispatcherQueueTimer _timer;
     private string? _text;
 
-    public Flash(DispatcherQueue dispatcher, TimeSpan? duration = null)
+    public Flash(DispatcherQueue dispatcher)
     {
         _timer = dispatcher.CreateTimer();
-        _timer.Interval = duration ?? TimeSpan.FromSeconds(3);
+        _timer.Interval = TimeSpan.FromSeconds(3);
         _timer.IsRepeating = false;
         _timer.Tick += (_, _) =>
         {

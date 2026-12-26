@@ -2,180 +2,140 @@ using Issun.Core;
 
 namespace Issun.ViewModels;
 
-// The Settings section. Its settings wait for Apply. Public now playing is the
-// one Setting it edits, since the port's field went on Dec 16, 2026 (the owner:
-// "make it editable in the settings file only"), and with it the checks of
-// what had been typed. Start with Windows waits for Apply too (the owner, Nov
-// 12, 2026: "don't apply it straight away for the sake of consistency with the
-// other settings"), though it isn't a Setting but the Run key; the tray menu's
-// item still applies at once, having no Apply to wait for.
+// The Settings section: two switches that apply as they change, since Dec 26,
+// 2026, as Nuzzle's do and as Issun's own do on the Mac, GNOME and KDE. They
+// were check boxes that waited for Apply before that (HISTORY.md). A change
+// that doesn't take puts its switch back, and a line in its card says why.
 public sealed partial class MainViewModel
 {
-    public AsyncCommand ApplySettingsCommand { get; private set; } = null!;
-    public Command RevertSettingsCommand { get; private set; } = null!;
-    public Flash SettingsSaved { get; }
+    private void InitSettings() => _publicRead = _host.Settings.PublicRead;
 
-    private void InitSettings()
-    {
-        ApplySettingsCommand = new AsyncCommand("Apply settings", ApplySettingsAsync,
-            ex => SettingsErrors = $"Couldn't save: {ex.Message}", () => SettingsDirty);
-        RevertSettingsCommand = new Command(() =>
-        {
-            LoadFields(_host.Settings);
-            _loading = true;
-            try { StartWithWindowsField = _startWithWindows; }
-            finally { _loading = false; }
-            SettingsErrors = null;
-            UpdateDirty();
-        });
-        // Only Apply changes Public now playing, so the field is loaded once.
-        LoadFields(_host.Settings);
-    }
+    private static string OnOff(bool value) => value ? "on" : "off";
 
-    private async Task ApplySettingsAsync()
+    public bool PublicRead
     {
-        SettingsSaved.Clear();
-        SettingsErrors = null;
-        // Laid over the host's settings as they are now, not as the form loaded
-        // them, so a change made elsewhere since, such as a new key, is kept.
-        await _host.UpdateSettingsAsync(_host.Settings with { PublicRead = _publicRead });
-        if (_startWithWindowsField != _startWithWindows)
+        get => _publicRead;
+        set
         {
-            Log.Write($"[ui] Apply: start with Windows {OnOff(_startWithWindowsField)}");
-            _startWithWindows = _startWithWindowsField;
-            Raise(nameof(StartWithWindows));
-            await ApplyStartWithWindowsAsync(_startWithWindowsField);
+            if (!Set(ref _publicRead, value))
+                return;
+            Log.Write($"[ui] settings: Public now playing {OnOff(value)}");
+            _ = ApplyPublicReadAsync(value);
         }
-        UpdateDirty();
-        SettingsSaved.Show("Saved");
     }
-
-    private void LoadFields(Settings s)
-    {
-        _loading = true;
-        try { PublicRead = s.PublicRead; }
-        finally { _loading = false; }
-        UpdateDirty();
-    }
-
-    private bool _loading;
-
-    private void Edited()
-    {
-        if (_loading)
-            return;
-        SettingsSaved.Clear();
-        UpdateDirty();
-    }
-
-    private void UpdateDirty()
-    {
-        SettingsDirty = _publicRead != _host.Settings.PublicRead || _startWithWindowsField != _startWithWindows;
-        ApplySettingsCommand.RaiseCanExecuteChanged();
-    }
-
-    public bool SettingsDirty { get => _settingsDirty; private set => Set(ref _settingsDirty, value); }
-    private bool _settingsDirty;
-
-    public string? SettingsErrors { get => _settingsErrors; private set => Set(ref _settingsErrors, value); }
-    private string? _settingsErrors;
-
-    public bool PublicRead { get => _publicRead; set { if (Set(ref _publicRead, value)) Edited(); } }
     private bool _publicRead;
+
+    public string? PublicReadError { get => _publicReadError; private set => Set(ref _publicReadError, value); }
+    private string? _publicReadError;
+
+    private async Task ApplyPublicReadAsync(bool value)
+    {
+        PublicReadError = null;
+        try
+        {
+            // Laid over the host's settings as they are now, so a change made
+            // elsewhere, such as a new key, is kept.
+            await _host.UpdateSettingsAsync(_host.Settings with { PublicRead = value });
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[ui] couldn't turn Public now playing {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
+            PublicReadError = $"Couldn't save: {ex.Message}";
+            Set(ref _publicRead, _host.Settings.PublicRead, nameof(PublicRead));
+        }
+    }
 
     // ─────────────────────────── Start with Windows ───────────────────────────
 
-    /// <summary>
-    /// What Windows does: the tray menu's tick, and set from it at once. The
-    /// host's property touches the registry, so both reading and writing it
-    /// happen off the UI thread; this is the last value read back.
-    /// </summary>
+    /// <summary>The window's switch and the tray menu's tick: what Windows had when it was last read, or what was just asked of it.</summary>
     public bool StartWithWindows
     {
         get => _startWithWindows;
-        set
-        {
-            if (value == _startWithWindows)
-                return;
-            var fieldFollows = _startWithWindowsField == _startWithWindows;
-            _startWithWindows = value;
-            Raise();
-            if (fieldFollows)
-                FollowStartWithWindows();
-            _ = ApplyStartWithWindowsAsync(value);
-        }
+        set => ChangeStartWithWindows(value, "settings");
     }
     private bool _startWithWindows;
-
-    /// <summary>The window's checkbox: a form field, applied by Apply with the rest.</summary>
-    public bool StartWithWindowsField { get => _startWithWindowsField; set { if (Set(ref _startWithWindowsField, value)) Edited(); } }
-    private bool _startWithWindowsField;
-
-    /// <summary>The checkbox takes Windows' value, as a reload, not an edit.</summary>
-    private void FollowStartWithWindows()
-    {
-        _loading = true;
-        try { StartWithWindowsField = _startWithWindows; }
-        finally { _loading = false; }
-        UpdateDirty();
-    }
 
     public string? StartWithWindowsError { get => _startWithWindowsError; private set => Set(ref _startWithWindowsError, value); }
     private string? _startWithWindowsError;
 
-    private async Task ApplyStartWithWindowsAsync(bool value)
+    /// <param name="on">What the person chose.</param>
+    /// <param name="from">Where they chose it, for the log: "settings" or "tray menu".</param>
+    public void ChangeStartWithWindows(bool on, string from)
     {
+        if (!Set(ref _startWithWindows, on, nameof(StartWithWindows)))
+            return;
+        Log.Write($"[ui] {from}: Start with Windows {OnOff(on)}");
         StartWithWindowsError = null;
-        try
-        {
-            await Task.Run(() => _host.StartWithWindows = value);
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"[ui] couldn't turn start with Windows {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
-            StartWithWindowsError = $"Couldn't change this: {ex.Message}";
-        }
-
-        // Read back rather than trusting the click, so what the checkbox shows is
-        // what Windows will actually do at the next sign-in. A change that
-        // didn't take and didn't throw is the kind of failure that
-        // otherwise goes unnoticed until the morning Issun isn't running.
-        if (await ReadStartWithWindowsAsync() is { } actual && actual != value && StartWithWindowsError is null)
-        {
-            Log.Write($"[ui] start with Windows is still {OnOff(actual)} after turning it {OnOff(value)}");
-            StartWithWindowsError = $"Windows still has this {OnOff(actual)}. The log might say why.";
-        }
+        _startWithWindowsAsked = on;
+        _ = SettleStartWithWindowsAsync();
     }
 
     /// <summary>
     /// Reads it again, because the setup window changes it through the host, and this
     /// view model, made before setup ran, would otherwise go on showing the
-    /// first reading, in the checkbox and the tray menu's tick both. Seen on
+    /// first reading, in the switch and the tray menu's tick both. Seen on
     /// Nov 12, 2026: setup's Yes, then an unticked Start with Windows in the
     /// tray menu.
     /// </summary>
-    public void RefreshStartWithWindows() => _ = ReadStartWithWindowsAsync();
+    public void RefreshStartWithWindows() => _ = SettleStartWithWindowsAsync();
 
-    private async Task<bool?> ReadStartWithWindowsAsync()
+    private bool? _startWithWindowsAsked;
+    private bool _settlingStartWithWindows;
+
+    /// <summary>
+    /// Has Windows do what was asked, if anything was, and then shows what
+    /// Windows has. One round at a time, so a switch turned again while Windows
+    /// is busy ends where the person left it.
+    /// </summary>
+    private async Task SettleStartWithWindowsAsync()
     {
+        if (_settlingStartWithWindows)
+            return;
+        _settlingStartWithWindows = true;
         try
         {
-            var actual = await Task.Run(() => _host.StartWithWindows);
-            // The checkbox follows what Windows does, unless it's been edited.
-            var fieldFollows = _startWithWindowsField == _startWithWindows;
-            Set(ref _startWithWindows, actual, nameof(StartWithWindows));
-            if (fieldFollows)
-                FollowStartWithWindows();
-            else
-                UpdateDirty();
-            return actual;
+            while (true)
+            {
+                var asked = _startWithWindowsAsked;
+                _startWithWindowsAsked = null;
+                var (on, problem) = await Task.Run(() => ApplyStartWithWindows(asked));
+                if (_startWithWindowsAsked is not null)
+                    continue;
+                if (asked is not null)
+                    StartWithWindowsError = problem;
+                Set(ref _startWithWindows, on, nameof(StartWithWindows));
+                return;
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            Log.Write($"[ui] couldn't read whether Issun starts with Windows: {ex.GetType().Name}: {ex.Message}");
-            return null;
+            _settlingStartWithWindows = false;
         }
     }
 
-    private static string OnOff(bool value) => value ? "on" : "off";
+    /// <summary>On a worker thread, because the host reads and writes the registry for it.</summary>
+    private (bool On, string? Problem) ApplyStartWithWindows(bool? asked)
+    {
+        if (asked is not { } value)
+            return (_host.StartWithWindows, null);
+        try
+        {
+            _host.StartWithWindows = value;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[ui] couldn't turn start with Windows {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
+            return (_host.StartWithWindows, $"Couldn't change this: {ex.Message}");
+        }
+
+        // Read back rather than trusting the click, so what the switch shows is
+        // what Windows will actually do at the next sign-in. A change that
+        // didn't take and didn't throw is the kind of failure that
+        // otherwise goes unnoticed until the morning Issun isn't running.
+        var on = _host.StartWithWindows;
+        if (on == value)
+            return (on, null);
+        Log.Write($"[ui] start with Windows is still {OnOff(on)} after turning it {OnOff(value)}");
+        return (on, $"Windows still has this {OnOff(on)}. The log might say why.");
+    }
 }

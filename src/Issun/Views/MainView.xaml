@@ -218,7 +218,7 @@
                                  Nov 13, 2026, is a different design the owner turned
                                  down ("this explicit symbol looks like shit"), so it
                                  is drawn from SF Pro's proportions, measured from the
-                                 rasterised glyph (design-research\apple\
+                                 rasterized glyph (design-research\apple\
                                  apple-music-windows-explicit-badge), in a 100-unit
                                  square: corners rounded 15; the E cut out of it,
                                  x 32.3-67.7, y 23.7-74.9, stem 10.1 wide, arms 8.2
@@ -292,20 +292,20 @@
                 </tk:SettingsCard.ActionIcon>
             </tk:SettingsCard>
 
-            <!-- Check boxes, not Windows' toggle switch, because these two
-                 wait for Apply (the owner, Nov 12, 2026), and Microsoft keeps
-                 check boxes for settings that take an extra step to apply
-                 (Toggle switches, Microsoft Learn, ms.date 2025-02-26). So each
-                 sits where the Community Toolkit puts a check box on a card,
-                 at the card's left with the setting's name as its label, and
-                 a description under the label in Caption and the secondary
-                 text color, as PowerToys' CheckBoxWithDescriptionControl
-                 draws one. They were bare boxes at the cards' right edge (the
-                 look audit's M3, Nov 27, 2026). -->
-            <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
-                <CheckBox IsChecked="{x:Bind ViewModel.PublicRead, Mode=TwoWay}" AutomationProperties.Name="Public now playing">
+            <!-- Toggle switches that apply as they change, as Microsoft asks of a
+                 setting that's on or off ("Guidelines for app settings" and
+                 "Toggle switches", Microsoft Learn), and as PowerToys' and
+                 Nuzzle's do (design library, microsoft/windows11-settings-cards).
+                 They were check boxes that waited for Apply until Dec 26, 2026
+                 (HISTORY.md). When a change doesn't take, the switch goes back
+                 and an error says why, inside the card under the setting's
+                 name, as Windows Terminal puts the line that says why its
+                 "Launch at login" can't change
+                 (TerminalSettingsEditor/Launch.xaml, microsoft/terminal
+                 9fd41b2, Oct 16, 2026). -->
+            <tk:SettingsCard Header="Public now playing" Style="{StaticResource Row}">
+                <tk:SettingsCard.Description>
                     <StackPanel>
-                        <TextBlock Text="Public now playing" TextWrapping="Wrap" />
                         <TextBlock Text="Lets a web page read what you're playing from this PC's address without the key." Style="{StaticResource Caption}" />
                         <!-- While it's on, InfoBar's warning icon beside this line,
                              as Windows marks a warning: "an in-place warning icon
@@ -328,38 +328,19 @@
                             </Grid>
                             <TextBlock Grid.Column="1" Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}" />
                         </Grid>
+                        <v:ErrorLine Text="{x:Bind ViewModel.PublicReadError}" Margin="0,8,0,0" />
                     </StackPanel>
-                </CheckBox>
+                </tk:SettingsCard.Description>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.PublicRead, Mode=TwoWay}" AutomationProperties.Name="Public now playing" />
             </tk:SettingsCard>
 
-            <!-- Above Apply, and applied by it, as the settings above it are
-                 (the owner, Nov 12, 2026). -->
-            <tk:SettingsCard ContentAlignment="Left" Style="{StaticResource Row}">
-                <StackPanel>
-                    <CheckBox Content="Start with Windows" IsChecked="{x:Bind ViewModel.StartWithWindowsField, Mode=TwoWay}" />
-                    <!-- No description (the owner, Nov 12, 2026); only an error, when
-                         Windows didn't take the change, straight under the check
-                         box, as Windows Terminal puts the line that says why its
-                         "Launch at login" check box can't change
-                         (TerminalSettingsEditor/Launch.xaml, microsoft/terminal
-                         9fd41b2, Oct 16, 2026). -->
-                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" />
-                </StackPanel>
+            <!-- No description (the owner, Nov 12, 2026), only an error. -->
+            <tk:SettingsCard Header="Start with Windows" Style="{StaticResource Row}">
+                <tk:SettingsCard.Description>
+                    <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" Margin="0,8,0,0" />
+                </tk:SettingsCard.Description>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
             </tk:SettingsCard>
-
-            <StackPanel Padding="2,8,2,4" Margin="0,0,0,4">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Apply" Command="{x:Bind ViewModel.ApplySettingsCommand}"
-                            Style="{StaticResource AccentButtonStyle}" MinWidth="88" Margin="0,0,8,0" />
-                    <Button Content="Undo changes" Command="{x:Bind ViewModel.RevertSettingsCommand}" Margin="0,0,12,0"
-                            Visibility="{x:Bind v:Bind.Visible(ViewModel.SettingsDirty)}" />
-                    <TextBlock Text="{x:Bind ViewModel.SettingsSaved.Text, FallbackValue=''}" Style="{StaticResource Caption}" VerticalAlignment="Center"
-                               v:Announce.Changes="Polite" />
-                </StackPanel>
-                <v:ErrorLine Text="{x:Bind ViewModel.SettingsErrors}" Margin="0,8,0,0" />
-            </StackPanel>
-
-
 
             <!-- ───────────── Diagnostics ───────────── -->
             <!-- SettingsExpander, as Windows 11 Settings' rows that open (the
@@ -414,7 +395,12 @@
                     <!-- Vertical, not Left as in Diagnostics, because Left gives
                          the box the width it asks for, and a box that has been
                          narrower asks for that width again. It stayed narrow
-                         when the window was made wider. -->
+                         when the window was made wider.
+
+                         The box's 320 is Issun's own, from its first window
+                         (Sep 22, 2026). Without a height it would grow to hold
+                         the whole log, since the page scrolls, and WinUI has no
+                         resource for a text box's height. -->
                     <tk:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
                 <StackPanel>
                     <TextBox x:Name="LogBox" IsReadOnly="True" Height="320" AcceptsReturn="True"

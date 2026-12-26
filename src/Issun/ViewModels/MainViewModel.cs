@@ -46,7 +46,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
         Pairing = new PairingViewModel(host, dispatcher, "ui");
         LogCopied = new Flash(dispatcher);
-        SettingsSaved = new Flash(dispatcher, TimeSpan.FromSeconds(4));
 
         InitTailscaleCommands();
         InitPairing();
@@ -55,7 +54,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
         _host.Changed += OnHostChanged;
         Refresh();
-        _ = ReadStartWithWindowsAsync();
+        RefreshStartWithWindows();
     }
 
     /// <summary>Set when the host failed to start; an InfoBar at the top of the window until the receiver listens.</summary>

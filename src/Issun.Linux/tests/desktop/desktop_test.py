@@ -32,6 +32,7 @@ is this test's fake, and no Tailscale runs here.
 
 Each check adds PASS or FAIL to OUT/results.txt, and the last line is "done".
 """
+import atexit
 import json
 import shutil
 import subprocess
@@ -623,6 +624,9 @@ class Kde:
                 self.keyboard = registry.bind(number, OrgKdeKwinFakeInput, version)
         self.display = Display()
         self.display.connect()
+        # Python would otherwise close the connection ahead of the objects that use it, and
+        # crash as it exits.
+        atexit.register(self.display.disconnect)
         registry = self.display.get_registry()
         registry.dispatcher["global"] = bind
         self.display.roundtrip()
@@ -640,7 +644,8 @@ class Kde:
         say(f"focus: {self.window_js('workspace.activeWindow = w;')}")
         time.sleep(1)
         self._spectacle("--activewindow", path)
-        # The KDE window's cover, which Qt Quick draws, isn't checked.
+        # The KDE window's cover isn't looked for here. covers() checks it in the window's
+        # own picture.
         return None
 
     def screen(self, path):
@@ -894,9 +899,9 @@ def finish_setup(results, opened, closed):
 
 
 def render(desktop, results, out, scheme, name, songs):
-    """The window's own picture at twice its size, which GTK draws on GNOME and Qt Quick on
-    KDE, with nothing round it. SONGS is the folder of the demo's songs. Returns its copy
-    in OUT, or None when --screenshot failed."""
+    """The window's own picture, with nothing round it, which GTK draws on GNOME at 2 pixels
+    a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs. Returns its
+    copy in OUT, or None when --screenshot failed."""
     path = APP_HOME / "pictures" / f"{name}-{scheme}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     app = App(out, name, "--screenshot", str(path), "--expanded", env=[f"ISSUN_DEMO_SONGS={songs}"])
@@ -976,7 +981,7 @@ def covers(desktop, results, out, scheme):
         width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
         x, y = left + (side - width) / 2, top + (side - height) / 2
         expected = (x, y, x + width, y + height)
-        # 2 points at 200%, for the hairline, which hides an edge, and for whole points.
+        # 4 pixels, for the hairline, which hides an edge, and for whole points.
         results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 4,
                       f"a {shape} cover shows whole, in the middle", f"{place}, and {expected} expected")
 

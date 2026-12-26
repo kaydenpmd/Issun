@@ -1333,3 +1333,21 @@ At 12:47 PM the owner said yes to a release with the Mac's new setup, one Linux 
 **Left.** GNOME Software and Discover both say that Issun's license is unknown, because the repository has none, and choosing one is up to the owner. The branch `log-sharing` puts its switch's error line under the card, where this release has the two others inside, so one of them changes when that branch comes in.
 
 **The release.** 2026.12.26-dev (8b0ecea) was out at 4:32 PM. Its run, 52016927008, passed on all three systems and published the Windows, Mac and Linux files, `Issun.flatpakref` among them. The push had waited from 2:40 PM until GitHub had a Mac free. The site got the new Mac picture at 4:34 PM, and the owner's PC got the release's own .exe at the same time. It was down for 5 seconds, connected to Discord and heard from the phone 5 seconds later.
+
+## Dec 26, 2026: Discord keeps five cards for one PC
+
+On Dec 18, 2026, no test had found a limit on how many cards Discord shows, and that evening the owner said of the number of applications: "i guess we should bump it up to 10 next time". On Dec 26, 2026, they said "go" to a live test, and then "don't leave any edge case untested".
+
+**The test.** From 1:49 PM to 2:38 PM, `card_driver.py` put test cards on the owner's profile from Issun 2, 3, 4 and 5, over IPC to Discord's desktop app 2.0.101989 for Windows. The tests of Dec 18 ran on the app before 2.0. The results come from Discord's answers, from its log, and from the owner's own profile on Discord's website, build 700817, in Claude's browser pane. The installed Issun ran all the while without a song to show, and its own application took no part. The design library has the driver, its batches and its logs in `discord/rich-presence-card/discord-2-dec-26/`, and every number in the `NOTES.md` beside that folder.
+
+**The limit is five.** Sixteen activities went up one at a time, four types from each of four applications, and Discord's servers never kept more than 5, the newest. The app sends all of them, so the limit is the servers'. When one clears, the one it pushed out comes back. Issun 6 to 10 would add nothing, so nobody has to make them.
+
+**What's different from Dec 18's entries.** Discord's app before 2.0 sent at most one Playing activity. 2.0 sends every one, the servers keep them, and the website draws one of them. The 4,096 bytes in Discord's gateway documentation don't apply to Discord's own app. With eleven cards set, 29,908 bytes of JSON went through, and at 30,008 bytes Discord's connection dropped. It dropped four times during these runs and was back in 2.0 to 3.4 s each time.
+
+**Covers and quick changes.** Of twelve new covers sent without a pause, the first five kept theirs, and after that every other card lost its cover without an error. At one new cover every 3 s, Issun's own pace, 17 in a row kept theirs. One card changed every 3 s for 2 minutes, and its last state arrived.
+
+**Connections.** Discord's app answers two handshakes for one application at once, and then one every 30 s. With Issun's 10 s wait and 10 s pause, the second try got its answer 30.3 s after the start, so Issun recovers from quick restarts by itself, in 40 s at most.
+
+**Nothing in Issun changed.** The build still reads four IDs, and Issun 5's is in `discord-applications.props`. CLAUDE.md, "How many cards Discord shows", has what a build with several cards has to do.
+
+**Not known.** Four test cards stayed up until 2:57 PM for a picture from the owner's iPhone, and none had come when this was written. So how the iPhone draws two cards with one name, or two games, isn't known for 2.0. Two devices at once, Spotify's own card, a custom status, a game that Discord detects by itself, an invisible status, a later Discord 2.0, and Discord 2.0 on a Mac or Linux weren't tested. No song had played since 5:24 AM, so nobody has seen Issun's own card since the test. 2026.12.26-dev connected to Discord at 4:34:50 PM, when it was installed.

@@ -1351,3 +1351,34 @@ On Dec 18, 2026, no test had found a limit on how many cards Discord shows, and 
 **Nothing in Issun changed.** The build still reads four IDs, and Issun 5's is in `discord-applications.props`. CLAUDE.md, "How many cards Discord shows", has what a build with several cards has to do.
 
 **Not known.** Four test cards stayed up until 2:57 PM for a picture from the owner's iPhone, and none had come when this was written. So how the iPhone draws two cards with one name, or two games, isn't known for 2.0. Two devices at once, Spotify's own card, a custom status, a game that Discord detects by itself, an invisible status, a later Discord 2.0, and Discord 2.0 on a Mac or Linux weren't tested. No song had played since 5:24 AM, so nobody has seen Issun's own card since the test. 2026.12.26-dev connected to Discord at 4:34:50 PM, when it was installed.
+
+## Dec 27, 2026: Issun for Windows checked against Microsoft's whole design guidance
+
+The owner chose the check in the session "Everything", from a button whose line was "I'll compare it with Microsoft's design guidelines and only propose changes". Nothing in Issun changed with it. The version checked is 2026.12.26-dev, commit 8b0ecea.
+
+**The method.** Five agents read Microsoft's pages on design, controls, input, accessibility, motion and notifications at commit b71781e of MicrosoftDocs/windows-dev-docs, and the Windows 7 guide's pages on parts the new guidance leaves out, such as the tray icon and message boxes. They read 142 pages, 120 of which say something about an app like Issun. Meanwhile a lab on GitHub's Windows PCs photographed Issun in real windows, from the branch `guidelines-lab`, which released nothing and is deleted: dark and light mode, text sizes 150% and 225%, four contrast themes, a real first run, the tray icon with its menu and notification, and the keyboard focus as a window opens. Claude then checked each of the 52 findings in the code and the pictures. They're 38 different ones, and 2 were dropped.
+
+**The 18 proposals**, in short. Their exact words are in Kayden's PC's `reviews\guidelines-issun-windows-2026-12-27\NOTES.md`, with the pictures and the agents' reports beside it.
+
+1. Discord's trouble says that Discord isn't responding, in place of "Discord opened the pipe but didn't finish the handshake".
+2. The tray icon's tooltip names a problem while a song plays, and doesn't say Discord three times.
+3. The notification at the first close names the icon's place, and a click on it opens Issun.
+4. Copy on the endpoint and the key shows that it worked, or that it failed.
+5. The check-in history's lines wrap.
+6. The main window fits in a quarter of a 1920x1080 screen, its smallest size follows the display's scale, and it opens where it was left.
+7. Setup shows "Working…" while Funnel is being turned on.
+8. The main window has a Download Tailscale link while Tailscale isn't installed.
+9. On setup's last page the arrow keys choose, a change that Windows refuses is shown, and nothing is written before the answer.
+10. Next keeps its height while it checks, and Left and Right move between setup's buttons.
+11. Setup opens with the keyboard on Next, and the main window on its first button.
+12. Contrast themes lose the box behind the words on the accent buttons.
+13. At text size 225% setup scrolls to its error, and Open log folder isn't cut.
+14. A screen reader hears four more changes, and three buttons have fuller names.
+15. The message boxes say "problem", say what to do next and leave the raw error to the log.
+16. An empty Endpoint box shows an example, and its error names one.
+17. A line in the tray menu, text in Diagnostics that can be selected, and a song tooltip only where the title is cut.
+18. What nobody sees: 180 MB left in the temporary folder after an uninstall, a sharper tray icon at 300% and more, Hebrew and Arabic titles in the tooltip, a wrong log line and the shortcut's ID.
+
+**What the lab showed that the code alone didn't.** After a switch to another window and back, setup's Enter pressed Turn on Funnel in place of Next. Asked for a quarter of the screen, 960x516, the window stayed 679 px tall. In a contrast theme, the words on Next and on Turn on Funnel sit in a dark box.
+
+**Two corrections to entries above.** "Working…" beside Turn on Funnel was only ever in the main window. The entry that lists it for the Tailscale card doesn't mean setup's. And the review of Nov 27, 2026, says that the arrow keys don't move between Yes and No on setup's last page. They move the outline and leave the choice.

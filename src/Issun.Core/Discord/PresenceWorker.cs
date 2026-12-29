@@ -50,6 +50,13 @@ public sealed class PresenceWorker : IPresenceWorker
 
     internal const string LostDetail = "Lost the connection to Discord. Reconnecting.";
 
+    // Discord is there and doesn't answer, as while it starts, or it turns the
+    // connection down. The reason is in the log's "[rpc] Discord not
+    // reachable" line and not in the window, since Dec 29, 2026.
+    internal const string NotRespondingDetail = "Discord isn't responding. Issun will keep trying by itself.";
+
+    internal const string RefusedDetail = "Discord refused the connection. Issun will keep trying by itself.";
+
     private readonly string _clientId;
     private readonly Func<IDiscordClient> _clientFactory;
     private readonly IPhoneState _state;
@@ -241,9 +248,9 @@ public sealed class PresenceWorker : IPresenceWorker
     internal static string DetailFor(Exception ex) => ex switch
     {
         DiscordHandshakeException { Code: 4000 } => InvalidIdDetail,
-        DiscordHandshakeException h => $"Discord refused the connection: {h.Message}",
+        DiscordHandshakeException => RefusedDetail,
         DiscordUnavailableException u when u.Message == DiscordIpcClient.NotFoundMessage => NotRunningDetail,
-        _ => $"Couldn't reach Discord: {ex.Message}",
+        _ => NotRespondingDetail,
     };
 
     private async Task LoseConnectionAsync(string reason)

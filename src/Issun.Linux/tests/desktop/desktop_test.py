@@ -71,7 +71,7 @@ SONG = {"playing": True, "title": "Don't Chart", "artist": "Cardi B", "album": "
 # The receiver's words for a Discord it can't reach (PresenceWorker.cs): Discord gone, the
 # connection lost, the socket refusing, or Discord turning the handshake down. GNOME's
 # banner shows each one's first sentence.
-DISCORD_PROBLEMS = ("Discord isn't running", "Lost the connection to Discord", "Couldn't reach Discord",
+DISCORD_PROBLEMS = ("Discord isn't running", "Lost the connection to Discord", "Discord isn't responding",
                     "Discord refused")
 BUS = Gio.bus_get_sync(Gio.BusType.SESSION)
 

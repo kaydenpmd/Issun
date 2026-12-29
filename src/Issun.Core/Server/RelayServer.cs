@@ -130,7 +130,11 @@ public sealed class RelayServer : IRelayServer
                     ? Invariant($"Windows has reserved port {port} for another use.")
                     : $"{ex.GetType().Name}: {ex.Message}";
                 Log.Write(Invariant($"[http] can't listen on 127.0.0.1:{port}: {reason}"));
-                SetStatus(new ServerStatus(false, port, reason, PortUnavailable: reserved));
+                // .NET's name for the failure is for the log, and the window
+                // gets plain words.
+                SetStatus(new ServerStatus(false, port,
+                    reserved ? reason : Invariant($"Issun can't use port {port}. The log might say why."),
+                    PortUnavailable: reserved));
                 throw;
             }
 

@@ -447,6 +447,20 @@ public class PresenceWorkerTests
     }
 
     [Fact]
+    public void A_failed_connection_is_told_without_the_exceptions_text()
+    {
+        Assert.Equal(PresenceWorker.InvalidIdDetail,
+            PresenceWorker.DetailFor(new DiscordHandshakeException(4000, DiscordIpcClient.InvalidIdMessage)));
+        Assert.Equal("Discord refused the connection. Issun will keep trying by itself.",
+            PresenceWorker.DetailFor(new DiscordHandshakeException(4002, "Error Code: 4002 Message: Rate limited")));
+        Assert.Equal(PresenceWorker.NotRunningDetail,
+            PresenceWorker.DetailFor(new DiscordUnavailableException(DiscordIpcClient.NotFoundMessage)));
+        Assert.Equal("Discord isn't responding. Issun will keep trying by itself.",
+            PresenceWorker.DetailFor(new DiscordUnavailableException(
+                $"Discord opened the pipe but didn't finish the handshake: {DiscordIpcClient.NoResponseMessage}")));
+    }
+
+    [Fact]
     public async Task The_default_retry_wording_matches_relay_logs()
     {
         await using var rig = new Rig(options: new PresenceWorkerOptions { TickInterval = TimeSpan.FromMilliseconds(10) });

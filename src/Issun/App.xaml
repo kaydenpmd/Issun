@@ -67,9 +67,14 @@
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
             </Style>
 
+            <!-- The title of a card that isn't a SettingsCard, in the color
+                 a SettingsCard gives its own header. In Light and Dark that's
+                 the primary text color. In a contrast theme it's the button's
+                 text color, which goes with the card's button background,
+                 where the primary text color is the window's. -->
             <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource SettingsCardForeground}" />
             </Style>
 
             <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">

@@ -58,6 +58,13 @@ public partial class App : Application
         }
         AppTheme.Init(_options.Theme switch { ThemeChoice.Dark => true, ThemeChoice.Light => false, _ => null });
         InitializeComponent();
+        // Off, as in Calculator and Windows Terminal. In a contrast theme
+        // WinUI otherwise draws a box in the window's color behind every text
+        // and gives the text the window's text color. The box showed on the
+        // accent buttons, and the error icon lost its circle. Issun's colors
+        // are WinUI's own pairs of a background and its text, which a contrast
+        // theme already fills in. Only code can set this for the whole app.
+        HighContrastAdjustment = ApplicationHighContrastAdjustment.None;
         CrashHandlers.Install(this, quiet: _options.ScreenshotPath is not null);
     }
 

@@ -228,8 +228,15 @@
                  nothing beside it moves. The word stays in the layout at
                  Opacity 0, so the button keeps its height too, at every text
                  size. With the word collapsed it was 29 tall beside Cancel's
-                 32, and 50 at text size 225%. -->
-            <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource AccentFooterButton}"
+                 32, and 50 at text size 225%.
+
+                 Setup opens with the keyboard on Next (SetupView.xaml.cs).
+                 It keeps the focus while it's disabled, during its check and
+                 on a page that it waits on. WinUI moves the focus off a
+                 control that turns disabled, to the next one, which is Cancel
+                 here, and Enter would then close setup. -->
+            <Button x:Name="NextButton" Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource AccentFooterButton}"
+                    AllowFocusWhenDisabled="True"
                     AutomationProperties.Name="{x:Bind ViewModel.NextLabel}"
                     Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowNext)}" KeyboardAcceleratorPlacementMode="Hidden">
                 <Grid>

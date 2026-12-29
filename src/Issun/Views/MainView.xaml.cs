@@ -1,6 +1,7 @@
 using Issun.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Issun.Views;
@@ -21,6 +22,7 @@ public sealed partial class MainView : UserControl
         ViewModel = viewModel;
         InitializeComponent();
         PairingHost.Content = new PairingCards(viewModel.Pairing);
+        FirstFocus.Give(this, "ui", () => FocusManager.FindFirstFocusableElement(this) as Control);
         viewModel.LogUpdated += OnLogUpdated;
         LogBox.Text = viewModel.LogText;
         LogBox.Loaded += (_, _) =>

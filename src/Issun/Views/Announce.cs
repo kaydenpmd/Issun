@@ -46,25 +46,9 @@ public static class Announce
     /// for a message that changes while it's open.
     /// </summary>
     public static void Line(TextBlock line, bool error = false) =>
-        line.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            try
-            {
-                if (!Seen(line))
-                    return;
-                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(line);
-                var words = peer.GetName();
-                if (string.IsNullOrEmpty(words))
-                    return;
-                peer.RaiseNotificationEvent(AutomationNotificationKind.Other,
-                    error ? AutomationNotificationProcessing.ImportantAll : AutomationNotificationProcessing.CurrentThenMostRecent,
-                    words, error ? "IssunError" : "IssunStatus");
-            }
-            catch (Exception ex)
-            {
-                Log.Write($"[ui] couldn't tell screen readers about a change: {ex.GetType().Name}: {ex.Message}");
-            }
-        });
+        line.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Notify(line, null, AutomationNotificationKind.Other,
+            error ? AutomationNotificationProcessing.ImportantAll : AutomationNotificationProcessing.CurrentThenMostRecent,
+            error ? "IssunError" : "IssunStatus"));
 
     /// <summary>
     /// Tells screen readers a few words that the screen shows without words,
@@ -72,13 +56,20 @@ public static class Announce
     /// PowerToys' CopyButton announce theirs the same way, as an action that
     /// completed, of which only the most recent is read.
     /// </summary>
-    public static void Say(UIElement from, string words)
+    public static void Say(UIElement from, string words) =>
+        Notify(from, words, AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, "IssunAction");
+
+    /// <summary>Sends the words, or the element's own name where none are given, from an element that can be seen.</summary>
+    private static void Notify(UIElement from, string? words, AutomationNotificationKind kind, AutomationNotificationProcessing processing, string activity)
     {
         try
         {
-            if (Seen(from))
-                FrameworkElementAutomationPeer.CreatePeerForElement(from).RaiseNotificationEvent(
-                    AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, words, "IssunAction");
+            if (!Seen(from))
+                return;
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(from);
+            words ??= peer.GetName();
+            if (!string.IsNullOrEmpty(words))
+                peer.RaiseNotificationEvent(kind, processing, words, activity);
         }
         catch (Exception ex)
         {

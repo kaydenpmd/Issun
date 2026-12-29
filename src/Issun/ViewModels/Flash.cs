@@ -3,9 +3,9 @@ using Microsoft.UI.Dispatching;
 namespace Issun.ViewModels;
 
 /// <summary>
-/// A few words beside a button that clear themselves, such as "Couldn't copy.
-/// Try again.". Confirmation that belongs to one moment, so it must not stay
-/// on screen asserting it after the moment has passed. UI thread only.
+/// A few words beside a button that clear themselves, such as the words for a
+/// copy that failed. Confirmation that belongs to one moment, so it must not
+/// stay on screen asserting it after the moment has passed. UI thread only.
 /// </summary>
 public sealed class Flash : Observable
 {

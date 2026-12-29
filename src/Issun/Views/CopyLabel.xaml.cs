@@ -37,11 +37,13 @@ public sealed partial class CopyLabel : UserControl
     private static void OnCopies(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var label = (CopyLabel)d;
-        // The first value a binding sets, as the label loads, is the count of
-        // earlier copies and not a new one.
-        if (!label.IsLoaded || (int)e.NewValue <= (int)e.OldValue)
+        // A value that a binding sets as the label loads is the count of
+        // earlier copies, and not a new copy.
+        if (!label.IsLoaded)
             return;
         label.CopiedAnimation.Begin();
-        Announce.Say(label.Parent as UIElement ?? label, "Copied");
+        // The button, which is the parent of its content.
+        if (label.Parent is UIElement button)
+            Announce.Say(button, "Copied");
     }
 }

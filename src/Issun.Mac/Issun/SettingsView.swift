@@ -327,7 +327,7 @@ struct SourceRows: View {
                 }
                 if stale {
                     // Windows' sentence (PairingViewModel.cs).
-                    Text("Enter an endpoint that starts with https://.").noteStyle()
+                    Text("Enter a valid endpoint, like https://example.com/now-playing.").noteStyle()
                 }
             }
         }

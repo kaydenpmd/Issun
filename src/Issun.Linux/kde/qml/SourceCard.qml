@@ -74,7 +74,7 @@ FormCard.FormCard {
         label: "Endpoint"
         status: Kirigami.MessageType.Error
         // The Windows app's words for the same mistake.
-        statusMessage: issun.isAddress(text) ? "" : "Enter an endpoint that starts with https://."
+        statusMessage: issun.isAddress(text) ? "" : "Enter a valid endpoint, like https://example.com/now-playing."
         onTextEdited: {
             const now = text !== issun.ownEndpoint;
             if (now !== edited)

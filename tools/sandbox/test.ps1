@@ -631,7 +631,7 @@ if ($Step -eq "address") {
     Expect "an edit shows the reload button" ($r -and -not $r.Current.IsOffscreen)
     ClickId $w "ReloadQr" | Out-Null; Start-Sleep 2
     Dump $w "after an http endpoint"; Shot "endpoint-rejected" $w
-    Expect "an http endpoint says what to enter" (OnPage $w "Enter an endpoint that starts with https://.")
+    Expect "an http endpoint says what to enter" (OnPage $w "Enter a valid endpoint, like https://example.com/now-playing.")
     Expect "an http endpoint isn't saved" (-not ((Get-Content "$env:APPDATA\Issun\settings.json" -Raw | ConvertFrom-Json).publicBase))
     $value.SetValue("issun-test.example.com")
     ClickId $w "ReloadQr" | Out-Null; Start-Sleep 2

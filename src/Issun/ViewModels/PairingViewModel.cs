@@ -283,7 +283,10 @@ public sealed class PairingViewModel : Observable
         var address = NormaliseAddress(typed);
         if (address is null)
         {
-            EndpointProblem = "Enter an endpoint that starts with https://.";
+            // Names an example, as Windows Settings does for a bad address
+            // ("Please enter a valid URL, like https://www.contoso.com."),
+            // because an address that starts with https:// can be wrong too.
+            EndpointProblem = "Enter a valid endpoint, like https://example.com/now-playing.";
             Log.Write($"[{_tag}] not applying an endpoint of {typed.Trim().Length} characters: not an https address");
             return Task.FromResult(false);
         }

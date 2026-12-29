@@ -97,7 +97,12 @@
                         <v:CopyLabel Text="Copy" Copies="{x:Bind ViewModel.EndpointCopied.Copies, FallbackValue=0}" />
                     </Button>
                 </Grid>
+                <!-- The gray example says what belongs in an empty box, as
+                     PowerToys' samples do ("Example: MyLaptop 192.168.0.24",
+                     Resources.resw at bc4e188). Url gives the touch keyboard
+                     an address's keys. -->
                 <TextBox Text="{x:Bind ViewModel.EndpointText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0"
+                         PlaceholderText="https://example.com/now-playing" InputScope="Url"
                          AutomationProperties.Name="Endpoint" />
                 <v:ErrorLine Text="{x:Bind ViewModel.EndpointProblem}" Margin="0,8,0,0" />
             </StackPanel>

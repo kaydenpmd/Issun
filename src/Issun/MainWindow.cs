@@ -14,9 +14,13 @@ public sealed class MainWindow : Window
     /// <summary>The inside's width in view pixels, which --screenshot renders the window's content at too.</summary>
     public const double ClientWidth = 560;
 
-    public MainWindow(MainViewModel vm)
+    /// <param name="place">Where the window was left the last time, or null.</param>
+    public MainWindow(MainViewModel vm, WindowPlacement? place)
     {
         Content = new MainView(vm);
-        WindowFit.Prepare(this, "Issun", ClientWidth, 820, 520, 640, "main");
+        // At least 480 tall inside, as PowerToys Settings and Dev Home have,
+        // so that the window fits a quarter of a 1920x1080 screen at 100%.
+        // The page scrolls.
+        WindowFit.Prepare(this, "Issun", ClientWidth, 820, 520, 480, "main", place);
     }
 }

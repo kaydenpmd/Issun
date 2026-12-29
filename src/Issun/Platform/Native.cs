@@ -15,7 +15,9 @@ internal static class Native
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_CLOAK = 13;
     public const uint WM_NULL = 0, WM_USER = 0x400, WM_CONTEXTMENU = 0x7B, WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16;
     public const uint WM_SETTINGCHANGE = 0x1A, WM_DISPLAYCHANGE = 0x7E, WM_DPICHANGED = 0x2E0;
-    public const uint MONITOR_DEFAULTTOPRIMARY = 1;
+    public const uint WM_GETMINMAXINFO = 0x24, WM_NCDESTROY = 0x82;
+    public const int GWL_STYLE = -16;
+    public const uint MONITOR_DEFAULTTOPRIMARY = 1, MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;
     public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1, NIN_BALLOONUSERCLICK = WM_USER + 5;
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
@@ -35,6 +37,22 @@ internal static class Native
     public const int AppIconResource = 32512;
 
     public delegate nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    public delegate nint SubclassProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO
+    {
+        public uint cbSize;
+        public RECT rcMonitor, rcWork;
+        public uint dwFlags;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct WNDCLASSEXW
@@ -90,6 +108,11 @@ internal static class Native
     [DllImport("user32")] public static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32")] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport("shcore")] public static extern int GetDpiForMonitor(nint monitor, int dpiType, out uint dpiX, out uint dpiY);
+    [DllImport("user32")] public static extern bool GetMonitorInfoW(nint monitor, ref MONITORINFO info);
+    [DllImport("user32")] public static extern bool AdjustWindowRectExForDpi(ref RECT rect, uint style, bool menu, uint exStyle, uint dpi);
+    [DllImport("comctl32")] public static extern bool SetWindowSubclass(nint hwnd, SubclassProc proc, nuint id, nuint data);
+    [DllImport("comctl32")] public static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc proc, nuint id);
+    [DllImport("comctl32")] public static extern nint DefSubclassProc(nint hwnd, uint msg, nint wParam, nint lParam);
     [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] public static extern nint GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] public static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int MessageBoxW(nint hwnd, string text, string caption, uint type);

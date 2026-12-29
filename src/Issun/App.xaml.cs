@@ -263,7 +263,7 @@ public partial class App : Application
             return;
         if (_window is null)
         {
-            _window = new MainWindow(_vm);
+            _window = new MainWindow(_vm, _uiState?.MainWindow);
             _window.AppWindow.Closing += OnWindowClosing;
         }
         WindowFit.Bring(_window);
@@ -272,11 +272,19 @@ public partial class App : Application
         _vm.RefreshStartWithWindows();
     }
 
+    /// <summary>Keeps the main window's place in window.json, so that the next start opens it there.</summary>
+    private void RememberMainWindow()
+    {
+        if (_window is not null && WindowFit.Placement(_window) is { } place)
+            _uiState?.SaveMainWindow(place);
+    }
+
     private void OnWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs e)
     {
         if (_quitting)
             return;
         e.Cancel = true;
+        RememberMainWindow();
         sender.Hide();
         // Closing the window applies an edited endpoint, as leaving the
         // setup page does.
@@ -301,6 +309,7 @@ public partial class App : Application
         _instance?.StartQuitting();
         Log.Write("[ui] quitting");
 
+        RememberMainWindow();
         _setupWindow?.Close();
         if (_vm is not null)
             await _vm.Pairing.ApplyPendingAsync();
@@ -350,6 +359,7 @@ public partial class App : Application
         _quitting = true;
         _instance?.StartQuitting();
         Log.Write($"[ui] Windows is {TrayIcon.Describe(why)}; stopping");
+        RememberMainWindow();
         _tray?.Dispose();
         _vm?.Dispose();
         if (_host is { } host)

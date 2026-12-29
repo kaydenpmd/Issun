@@ -15,13 +15,14 @@ public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
 /// straight after Tailscale (the owner, Nov 12, 2026), and its endpoint is a
 /// field: filled from Tailscale when it has an address, editable either way,
 /// and applied by the QR code's reload button or on leaving the page.
-/// The Tailscale buttons act when clicked, Start with Windows applies when
-/// ticked, and the last page watches for the source's first push. So every page
-/// shows the real state of what it set up. Next moves on, except that on the
-/// Tailscale page it first checks Tailscale has an address for this PC with
-/// Funnel on; Skip moves on without that check. The Discord page that came
-/// first went on Nov 16, 2026 (the owner: "remove the first page (discord)
-/// from setup").
+/// The Tailscale buttons act when clicked, a pick for Launch on startup
+/// applies as it's made, and Connect your relay watches for the source's first
+/// push. So every page shows the real state of what it set up, except that a
+/// first run's Yes for startup is written only when Finish or Skip ends setup.
+/// Next moves on, except that on the Tailscale page it first checks Tailscale
+/// has an address for this PC with Funnel on; Skip moves on without that
+/// check. The Discord page that came first went on Nov 16, 2026 (the owner:
+/// "remove the first page (discord) from setup").
 ///
 /// The structure is Microsoft's wizard guidance, read Nov 11, 2026, and saved in
 /// the design-research library (microsoft/windows-setup-wizards): no welcome

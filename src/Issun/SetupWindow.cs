@@ -9,7 +9,9 @@ namespace Issun;
 /// The setup window. Opens by itself on a first run, and from the main
 /// window's Setup row after that. Closing it, by Cancel, Finish, Escape or the
 /// title bar, leaves everything it already applied in place. Every page
-/// applies as it goes, so there is nothing to roll back.
+/// applies what the person does on it as they do it, so there is nothing to
+/// roll back. A first run's own Yes for startup isn't applied before Finish
+/// or Skip.
 /// </summary>
 public sealed class SetupWindow : Window
 {

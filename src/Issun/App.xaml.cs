@@ -193,7 +193,7 @@ public partial class App : Application
         return true;
     }
 
-    /// <param name="firstRun">True for the setup that opens by itself on a first run. That one ticks Start with Windows by itself, and the main window opens when it closes, since setup came first.</param>
+    /// <param name="firstRun">True for the setup that opens by itself on a first run. That one picks Yes for Launch on startup by itself, and the main window opens when it closes, since setup came first.</param>
     private void ShowSetup(bool firstRun)
     {
         if (_quitting || _host is null)

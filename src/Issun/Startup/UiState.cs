@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using Issun.Core;
@@ -62,7 +63,7 @@ public sealed class UiState
         if (place == _data.MainWindow)
             return;
         Save(_data with { MainWindow = place });
-        Log.Write($"[ui] the main window's place is kept for the next start: {place.X},{place.Y}, {place.Width:0}x{place.Height:0} epx inside{(place.Maximized ? ", maximized" : "")}");
+        Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] the main window's place is kept for the next start: {place.X},{place.Y}, {place.Width:0}x{place.Height:0} epx inside{(place.Maximized ? ", maximized" : "")}"));
     }
 
     private void Save(Data data)

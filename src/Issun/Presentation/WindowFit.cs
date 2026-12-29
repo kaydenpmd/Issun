@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Issun.Core;
 using Issun.Platform;
@@ -54,6 +55,9 @@ public static class WindowFit
 
         /// <summary>Where the window last was while it was neither maximized nor minimized.</summary>
         public WindowPlacement? Normal { get; set; }
+
+        /// <summary>Whether the window was maximized the last time it wasn't minimized.</summary>
+        public bool Maximized { get; set; }
     }
 
     private static readonly Dictionary<nint, Fitted> Fittings = [];
@@ -103,9 +107,14 @@ public static class WindowFit
             Log.Write($"[ui] {name} window: couldn't watch its messages, so it has no smallest size and its icons won't follow the scale");
         appWindow.Changed += (sender, e) =>
         {
+            // A minimized window keeps the place and the state it had, because
+            // that's what Windows brings it back to.
+            if (!(e.DidPositionChange || e.DidSizeChange)
+                || sender.Presenter is not OverlappedPresenter { State: not OverlappedPresenterState.Minimized } presenter)
+                return;
+            fitted.Maximized = presenter.State == OverlappedPresenterState.Maximized;
             var now = Native.GetDpiForWindow(hwnd);
-            if ((e.DidPositionChange || e.DidSizeChange) && now != 0
-                && sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+            if (!fitted.Maximized && now != 0)
             {
                 fitted.Normal = new WindowPlacement(
                     sender.Position.X, sender.Position.Y, sender.ClientSize.Width * 96.0 / now, sender.ClientSize.Height * 96.0 / now);
@@ -139,11 +148,12 @@ public static class WindowFit
     /// <summary>
     /// Where a prepared window is, to open it there the next time: the place
     /// it last had while it was neither maximized nor minimized, and whether
-    /// it's maximized now. Null until it has had such a place.
+    /// it's maximized, or minimized from maximized. Null until it has had such
+    /// a place.
     /// </summary>
     public static WindowPlacement? Placement(Window window) =>
         Fittings.TryGetValue(WindowNative.GetWindowHandle(window), out var fitted) && fitted.Normal is { } normal
-            ? normal with { Maximized = window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } }
+            ? normal with { Maximized = fitted.Maximized }
             : null;
 
     /// <summary>Brings a window forward, restoring it if minimized.</summary>
@@ -234,7 +244,7 @@ public static class WindowFit
         var (w, h) = Outside(hwnd, place.Width, place.Height);
         if (DisplayArea.GetFromRect(new RectInt32(place.X, place.Y, w, h), DisplayAreaFallback.None) is not { } display)
         {
-            Log.Write($"[ui] {name} window: the place it was left at, {place.X},{place.Y}, isn't on a display now");
+            Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] {name} window: the place it was left at, {place.X},{place.Y}, isn't on a display now"));
             return false;
         }
         var area = display.WorkArea;
@@ -253,7 +263,7 @@ public static class WindowFit
         appWindow.MoveAndResize(new RectInt32(fit.X, fit.Y, fit.Width, fit.Height));
         if (place.Maximized && appWindow.Presenter is OverlappedPresenter presenter)
             presenter.Maximize();
-        Log.Write($"[ui] {name} window: back where it was left, at {fit.X},{fit.Y}{(place.Maximized ? ", maximized" : "")}");
+        Log.Write(string.Create(CultureInfo.InvariantCulture, $"[ui] {name} window: back where it was left, at {fit.X},{fit.Y}{(place.Maximized ? ", maximized" : "")}"));
         return true;
     }
 

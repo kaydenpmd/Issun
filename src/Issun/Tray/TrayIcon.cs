@@ -134,7 +134,10 @@ public sealed class TrayIcon : IDisposable
         var old = _icon;
         _icon = LoadIcon(size);
         _iconSize = size;
-        var d = Data(NIF_ICON);
+        // A version 4 icon shows its standard tooltip only when the change asks
+        // for it. Without NIF_SHOWTIP here, the icon had no text after a change
+        // of scale until the next song (the lab of Dec 29, 2026).
+        var d = Data(NIF_ICON | NIF_SHOWTIP);
         if (!Shell_NotifyIconW(NIM_MODIFY, ref d))
             Log.Write("[ui] the tray icon couldn't be redrawn at its new size");
         if (old != 0)
@@ -175,7 +178,8 @@ public sealed class TrayIcon : IDisposable
     {
         if (_disposed)
             return;
-        var d = Data(NIF_INFO);
+        // NIF_SHOWTIP, as in FitIcon, or the tooltip is gone after the notification.
+        var d = Data(NIF_INFO | NIF_SHOWTIP);
         d.szInfoTitle = title.Length > 63 ? title[..63] : title;
         d.szInfo = text.Length > 255 ? text[..255] : text;
         d.dwInfoFlags = NIIF_NONE;

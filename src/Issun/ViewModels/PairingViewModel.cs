@@ -37,8 +37,8 @@ public sealed class PairingViewModel : Observable
         CopyEndpointCommand = new AsyncCommand($"{tag}: copy endpoint", async () =>
         {
             if (_endpointText.Trim() is { Length: > 0 } url)
-                EndpointCopied.ShowCopied(await DesktopShell.CopyAsync(url, "endpoint"));
-        }, _ => EndpointCopied.ShowCopied(false), () => _endpointText.Trim().Length > 0);
+                EndpointProblem = Copied(EndpointCopied, await DesktopShell.CopyAsync(url, "endpoint"), EndpointProblem);
+        }, _ => EndpointProblem = Copied(EndpointCopied, false, EndpointProblem), () => _endpointText.Trim().Length > 0);
 
         ReloadQrCommand = new AsyncCommand($"{tag}: reload QR code", async () => { await ApplyEndpointAsync(); },
             ex => EndpointProblem = $"Couldn't regenerate the QR code: {ex.Message}");
@@ -63,12 +63,26 @@ public sealed class PairingViewModel : Observable
 
         CopyKeyCommand = new AsyncCommand($"{tag}: copy key", async () =>
         {
-            KeyCopied.ShowCopied(await DesktopShell.CopyAsync(_host.Settings.Key, "key"));
-        }, _ => KeyCopied.ShowCopied(false));
+            KeyProblem = Copied(KeyCopied, await DesktopShell.CopyAsync(_host.Settings.Key, "key"), KeyProblem);
+        }, _ => KeyProblem = Copied(KeyCopied, false, KeyProblem));
 
         // Show and Hide, the owner's words; the same pair for the key and the code.
         ToggleKeyCommand = new Command(() => KeyShown = !KeyShown);
         ToggleQrCommand = new Command(() => QrShown = !QrShown, () => _qrPixels is not null, this);
+    }
+
+    /// <summary>
+    /// Reports a card's copy, and returns the card's problem after it. A copy
+    /// that failed says so in the card's error line until one works, where
+    /// the cards showed nothing either way (the guidelines check of Dec 27,
+    /// 2026). The owner approved the words for the two cards on Dec 11, 2026.
+    /// </summary>
+    private static string? Copied(Flash flash, bool copied, string? problem)
+    {
+        flash.ShowCopied(copied);
+        if (!copied)
+            return Flash.CouldntCopy;
+        return problem == Flash.CouldntCopy ? null : problem;
     }
 
     public Flash EndpointCopied { get; }

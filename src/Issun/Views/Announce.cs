@@ -65,6 +65,26 @@ public static class Announce
             }
         });
 
+    /// <summary>
+    /// Tells screen readers a few words that the screen shows without words,
+    /// such as "Copied" for a Copy button's check mark. WinUI Gallery's and
+    /// PowerToys' CopyButton announce theirs the same way, as an action that
+    /// completed, of which only the most recent is read.
+    /// </summary>
+    public static void Say(UIElement from, string words)
+    {
+        try
+        {
+            if (Seen(from))
+                FrameworkElementAutomationPeer.CreatePeerForElement(from).RaiseNotificationEvent(
+                    AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, words, "IssunAction");
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[ui] couldn't tell screen readers about a change: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>In a window that's showing, with nothing over it collapsed.</summary>
     private static bool Seen(UIElement line)
     {

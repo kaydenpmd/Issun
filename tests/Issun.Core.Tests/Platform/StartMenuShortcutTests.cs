@@ -15,7 +15,16 @@ public class StartMenuShortcutTests
     }
 
     private static StartMenuShortcut Make(TempFolder dir, string exe, bool release = true) =>
-        new(programsFolder: dir.Path, markerPath: dir.File("marker"), exePath: exe, releaseBuild: release);
+        new(programsFolder: dir.Path, markerPath: dir.File("marker"), exePath: exe, releaseBuild: release, taskbarPinsFolder: dir.File("pins"));
+
+    // A taskbar pin as Windows made it before Issun had an app ID.
+    private static string Pin(TempFolder dir, string name, string target)
+    {
+        Directory.CreateDirectory(dir.File("pins"));
+        var path = dir.File($@"pins\{name}");
+        WriteEntry(path, target, "");
+        return path;
+    }
 
     // An entry as an earlier build or the person left it, description and all.
     private static void WriteEntry(
@@ -126,6 +135,8 @@ public class StartMenuShortcutTests
         var exe = FakeExe(dir, "Issun.exe");
         var shortcut = Make(dir, exe);
         WriteEntry(shortcut.ShortcutPath, exe, "Discord status");
+        // The entry is from before the app ID, so the first run gives it that.
+        shortcut.Ensure();
         var written = File.GetLastWriteTimeUtc(shortcut.ShortcutPath);
 
         using var log = Log.Capture();
@@ -145,6 +156,102 @@ public class StartMenuShortcutTests
         shortcut.Ensure();
 
         Assert.Null(StartMenuShortcut.ReadDescription(shortcut.ShortcutPath));
+    }
+
+    [Fact]
+    public void A_new_entry_has_the_app_id()
+    {
+        using var dir = new TempFolder();
+        var shortcut = Make(dir, FakeExe(dir, "Issun.exe"));
+
+        shortcut.Ensure();
+
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(shortcut.ShortcutPath));
+    }
+
+    [Fact]
+    public void An_entry_from_before_the_app_id_gets_it_and_keeps_the_rest()
+    {
+        using var dir = new TempFolder();
+        var exe = FakeExe(dir, "Issun.exe");
+        var shortcut = Make(dir, exe);
+        var icon = Path.Combine(Environment.SystemDirectory, "shell32.dll") + ",5";
+        WriteEntry(shortcut.ShortcutPath, exe, "My music on Discord", icon, Environment.SystemDirectory);
+        Assert.Null(StartMenuShortcut.ReadAppId(shortcut.ShortcutPath));
+
+        using var log = Log.Capture();
+        shortcut.Ensure();
+
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(shortcut.ShortcutPath));
+        Assert.Equal(exe, StartMenuShortcut.ReadTarget(shortcut.ShortcutPath), ignoreCase: true);
+        Assert.Equal("My music on Discord", StartMenuShortcut.ReadDescription(shortcut.ShortcutPath));
+        Assert.Equal(icon, ReadEntry(shortcut.ShortcutPath, l => (string)l.IconLocation), ignoreCase: true);
+        Assert.Equal(Environment.SystemDirectory, ReadEntry(shortcut.ShortcutPath, l => (string)l.WorkingDirectory), ignoreCase: true);
+        Assert.Equal([$"[startmenu] gave the Start menu entry the app ID {StartMenuShortcut.AppId}"], log.Lines);
+    }
+
+    [Fact]
+    public void A_repointed_entry_and_one_that_lost_its_old_description_have_the_app_id()
+    {
+        using var dir = new TempFolder();
+        var exe = FakeExe(dir, "Issun.exe");
+        var shortcut = Make(dir, exe);
+
+        WriteEntry(shortcut.ShortcutPath, FakeExe(dir, "old-Issun.exe"), "");
+        shortcut.Ensure();
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(shortcut.ShortcutPath));
+
+        WriteEntry(shortcut.ShortcutPath, exe, StartMenuShortcut.OldDescriptions[0]);
+        shortcut.Ensure();
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(shortcut.ShortcutPath));
+        Assert.Null(StartMenuShortcut.ReadDescription(shortcut.ShortcutPath));
+    }
+
+    [Fact]
+    public void A_taskbar_pin_of_this_exe_gets_the_app_id_and_another_apps_pin_is_left_alone()
+    {
+        using var dir = new TempFolder();
+        var exe = FakeExe(dir, "Issun.exe");
+        string own = Pin(dir, "Issun.lnk", exe), other = Pin(dir, "Another app.lnk", FakeExe(dir, "another.exe"));
+        File.WriteAllText(dir.File(@"pins\not a shortcut.lnk"), "");
+        var written = File.GetLastWriteTimeUtc(other);
+
+        using var log = Log.Capture();
+        Make(dir, exe).Ensure();
+
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(own));
+        Assert.Equal(exe, StartMenuShortcut.ReadTarget(own), ignoreCase: true);
+        Assert.Null(StartMenuShortcut.ReadAppId(other));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(other));
+        Assert.Contains($"[startmenu] gave the taskbar pin Issun.lnk the app ID {StartMenuShortcut.AppId}", log.Lines);
+        Assert.DoesNotContain(log.Lines, l => l.Contains("Another app") || l.Contains("not a shortcut"));
+    }
+
+    [Fact]
+    public void A_pin_gets_the_app_id_where_the_person_removed_the_entry()
+    {
+        using var dir = new TempFolder();
+        var exe = FakeExe(dir, "Issun.exe");
+        var shortcut = Make(dir, exe);
+        File.WriteAllText(dir.File("marker"), "");
+        var pin = Pin(dir, "Issun.lnk", exe);
+
+        shortcut.Ensure();
+
+        Assert.False(File.Exists(shortcut.ShortcutPath));
+        Assert.Equal(StartMenuShortcut.AppId, StartMenuShortcut.ReadAppId(pin));
+    }
+
+    [Fact]
+    public void Local_builds_leave_taskbar_pins_alone()
+    {
+        using var dir = new TempFolder();
+        var exe = FakeExe(dir, "Issun.exe");
+        var pin = Pin(dir, "Issun.lnk", exe);
+
+        Make(dir, exe, release: false).Ensure();
+
+        Assert.Null(StartMenuShortcut.ReadAppId(pin));
     }
 
     [Fact]

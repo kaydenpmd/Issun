@@ -66,7 +66,7 @@ public sealed class SelfInstallTests : IDisposable
         }
         var exe = Path.Combine(InstallDir, "Issun.exe");
         var install = new SelfInstall(installDir: InstallDir, exePath: exe, uninstallKeyPath: _keyPath, releaseBuild: true, unpackDir: own);
-        var shortcut = new StartMenuShortcut(programsFolder: _dir.File("Start menu"), markerPath: _dir.File("marker"), exePath: exe, releaseBuild: true);
+        var shortcut = new StartMenuShortcut(programsFolder: _dir.File("Start menu"), markerPath: _dir.File("marker"), exePath: exe, releaseBuild: true, taskbarPinsFolder: _dir.File("pins"));
         using var log = Log.Capture();
 
         install.Uninstall(new NoAutostart(), shortcut);

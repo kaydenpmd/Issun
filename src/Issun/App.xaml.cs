@@ -158,6 +158,17 @@ public partial class App : Application
         Log.Write($"[ui] {IssunInfo.Wire} starting{(_options.Background ? " in the tray" : "")}");
         foreach (var problem in _options.Problems)
             Log.Write($"[ui] ignoring the command line: {problem}");
+        // The ID that the Start menu entry and the taskbar's pins of Issun
+        // have, so Windows shows this copy's window on its pin. It has to be
+        // set before the first window. A local build leaves the entry alone,
+        // so it keeps the ID Windows gives its .exe.
+        if (IssunInfo.IsRelease)
+        {
+            var result = Native.SetCurrentProcessExplicitAppUserModelID(StartMenuShortcut.AppId);
+            Log.Write(result == 0
+                ? $"[ui] app ID {StartMenuShortcut.AppId}"
+                : $"[ui] couldn't set the app ID {StartMenuShortcut.AppId}: 0x{result:X8}");
+        }
         if (!_options.Demo)
             StaleUnpacks.CleanUpInBackground();
 

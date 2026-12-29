@@ -12,7 +12,8 @@ Discord's desktop app, app-1.0.9268, on the owner's PC:
   center (0.64 to 0.68 across its 16 to 256 px frames);
 - the tray icon (`systemtray/win32/tray*.png`) is the logomark alone in white,
   no disc, spanning the frame less 1 px each side, with a soft black halo
-  around it (one pixel at 16 px, two at 20 to 32, three at 40), so it shows on
+  around it (one pixel at 16 px, two at 20 to 32, three at 40 and 48, four at
+  64), so it shows on
   a light taskbar too.
 The design library has the captures and numbers
 (`design-research/discord/windows-icons/`).
@@ -177,13 +178,15 @@ def placed(shapes, px, fit):
 # glyph (rings by 8-neighbour steps from the pixels over half white), measured
 # from its tray*.png at the nearest size it ships (28 from its 29, 36 between
 # its 32 and 40). It doesn't grow with the frame: one soft pixel at 16, two at
-# 20 to 32, three at 40. Under the glyph's own edge pixels it is about 0.95.
+# 20 to 32, three at 40 and 48, four at 64. Under the glyph's own edge pixels
+# it is about 0.95.
 HALO = {16: (0.38,), 20: (0.61, 0.11), 24: (0.66, 0.13), 28: (0.63, 0.13),
-        32: (0.63, 0.11), 36: (0.69, 0.20, 0.03), 40: (0.74, 0.30, 0.06)}
+        32: (0.63, 0.11), 36: (0.69, 0.20, 0.03), 40: (0.74, 0.30, 0.06),
+        48: (0.73, 0.28, 0.05), 64: (0.77, 0.41, 0.14, 0.02)}
 UNDER = 0.95
 # The space each side of the tray glyph's widest edge, left for the halo:
-# Discord's is 1 px at 16 to 24 and 2 at 29 to 40.
-TRAY_MARGIN = {16: 1, 20: 1, 24: 1, 28: 2, 32: 2, 36: 2, 40: 2}
+# Discord's is 1 px at 16 to 24, 2 at 29 to 40, 3 at 48 and 4 at 64.
+TRAY_MARGIN = {16: 1, 20: 1, 24: 1, 28: 2, 32: 2, 36: 2, 40: 2, 48: 3, 64: 4}
 
 def tray_frame(cover):
     """The white glyph over its halo, from the glyph's coverage at its final size."""
@@ -288,9 +291,10 @@ elif "--tray-png" in sys.argv:
     frame(24, "tray").save(out / "tray-24.png")
     frame(40, "tray").save(out / "tray-40.png")
 elif "--tray" in sys.argv:
-    # The small-icon size at every scaling step from 100% to 250%: the tray
-    # asks for SM_CXSMICON at its DPI and loads the nearest frame (TrayIcon.cs).
-    out.write_bytes(ico([(px, frame(px, "tray")) for px in (16, 20, 24, 28, 32, 36, 40)]))
+    # The small-icon size at every scaling step from 100% to 250%, and at 300%
+    # and 400%: the tray asks for SM_CXSMICON at its DPI and loads the nearest
+    # frame (TrayIcon.cs).
+    out.write_bytes(ico([(px, frame(px, "tray")) for px in (16, 20, 24, 28, 32, 36, 40, 48, 64)]))
 else:
     # Every scaling step's size, not only 100%'s: at 150% the taskbar wants 36,
     # and with no 36 frame it drew the 32 one as it was, 4 px smaller each way

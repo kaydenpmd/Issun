@@ -275,7 +275,10 @@ public sealed class IssunHost : IIssunHost
         {
             if (value) _autostart.Enable();
             else _autostart.Disable();
-            Log.Write($"[autostart] {(value ? "Issun will start with Windows" : "Issun will no longer start with Windows")}");
+            // Enable() says why and returns when it can't register this copy,
+            // so this line is written only when Windows has the change.
+            if (StartWithWindows == value)
+                Log.Write($"[autostart] {(value ? "Issun will start with Windows" : "Issun will no longer start with Windows")}");
             RaiseChanged();
         }
     }

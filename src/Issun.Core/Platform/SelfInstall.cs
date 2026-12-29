@@ -34,17 +34,21 @@ public sealed class SelfInstall
 
     private readonly string _uninstallKeyPath;
     private readonly bool _releaseBuild;
+    private readonly string? _unpackDir;
 
     /// <param name="installDir">Where Issun is installed; null means <see cref="DefaultInstallDir"/>.</param>
     /// <param name="exePath">The .exe that is running; null means this process's own.</param>
     /// <param name="uninstallKeyPath">Under HKEY_CURRENT_USER. Tests use a throwaway key.</param>
     /// <param name="releaseBuild">False for local builds, which never install.</param>
+    /// <param name="unpackDir">What the running .exe unpacked, which uninstalling removes; null means this process's own, if it has one.</param>
     public SelfInstall(
         string? installDir = null,
         string? exePath = null,
         string uninstallKeyPath = DefaultUninstallKeyPath,
-        bool? releaseBuild = null)
+        bool? releaseBuild = null,
+        string? unpackDir = null)
     {
+        _unpackDir = unpackDir ?? UnpackFolder(AppContext.BaseDirectory);
         InstallDir = installDir ?? DefaultInstallDir;
         ExePath = exePath ?? Environment.ProcessPath ?? "";
         _uninstallKeyPath = uninstallKeyPath;
@@ -60,6 +64,21 @@ public sealed class SelfInstall
         Environment.GetEnvironmentVariable("ISSUN_HOME") is { Length: > 0 } home
             ? Path.Combine(home, "Programs", "Issun")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Issun");
+
+    /// <summary>
+    /// The folder a single-file Issun.exe unpacked itself into, about 180 MB,
+    /// when <paramref name="baseDirectory"/> is one: %TEMP%\.net\Issun\&lt;hash&gt;.
+    /// Null for a build run from bin\, which unpacks nothing.
+    /// </summary>
+    public static string? UnpackFolder(string baseDirectory)
+    {
+        var own = new DirectoryInfo(baseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        return own.Parent is { } parent
+            && parent.Name.Equals("Issun", StringComparison.OrdinalIgnoreCase)
+            && parent.Parent?.Name.Equals(".net", StringComparison.OrdinalIgnoreCase) == true
+            ? own.FullName
+            : null;
+    }
 
     public string InstallDir { get; }
 
@@ -199,8 +218,9 @@ public sealed class SelfInstall
     /// <summary>
     /// Everything the install added, except the person's settings, key, logs
     /// and history, which stay in %APPDATA% and %LOCALAPPDATA% so a reinstall
-    /// uses them again. The .exe can't delete itself while it
-    /// runs, so a hidden cmd removes the folder once this process has gone.
+    /// uses them again. The .exe can't delete itself, or what it unpacked
+    /// into %TEMP%, while it runs, so a hidden cmd removes both once this
+    /// process has gone.
     /// </summary>
     public void Uninstall(IAutostart autostart, StartMenuShortcut shortcut)
     {
@@ -224,7 +244,11 @@ public sealed class SelfInstall
             // ping waits about two seconds without needing a console, which
             // timeout.exe does; by then this process has exited.
             var dir = InstallDir.TrimEnd('\\');
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{dir}\"")
+            // What this build unpacked goes too, and then the folder around it
+            // if that leaves it empty. Another build's files stay, because a
+            // copy that's still running may be using them.
+            var unpacked = _unpackDir is null ? "" : $" & rmdir /s /q \"{_unpackDir}\" & rmdir \"{Path.GetDirectoryName(_unpackDir)}\"";
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{dir}\"{unpacked}")
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,
@@ -232,6 +256,8 @@ public sealed class SelfInstall
                 WorkingDirectory = Path.GetTempPath(),
             });
             Log.Write($"[install] uninstall: {dir} will be removed once Issun has quit");
+            if (_unpackDir is not null)
+                Log.Write($"[install] uninstall: {_unpackDir}, which this build unpacked, will be removed then too");
         }
         catch (Exception ex)
         {

@@ -60,6 +60,32 @@ public class TrayTextTests
         Assert.EndsWith("a…\nDiscord doesn't recognize this version of Issun", tip);
     }
 
+    // "Shalom!" in Hebrew and "Marhaba" in Arabic.
+    private const string Hebrew = "\u05E9\u05DC\u05D5\u05DD!", Arabic = "\u0645\u0631\u062D\u0628\u0627";
+
+    [Fact]
+    public void A_right_to_left_name_keeps_its_own_order()
+    {
+        Assert.Equal($"Issun\n\u202B{Hebrew}\u202C\u200E · Test Band", Tooltip(new TrackInfo { Title = Hebrew, Artist = "Test Band" }, Connected));
+        Assert.Equal($"Issun\nSong · \u202B{Arabic}\u202C\u200E", Tooltip(new TrackInfo { Title = "Song", Artist = Arabic }, Connected));
+    }
+
+    [Theory]
+    [InlineData("(1) " + Hebrew, true)]
+    [InlineData("Remix " + Hebrew, false)]
+    [InlineData("1234!", false)]
+    public void The_first_letter_decides_the_order(string title, bool marked) =>
+        Assert.Equal(marked, TrayText.InOwnOrder(title).StartsWith('\u202B'));
+
+    [Fact]
+    public void A_right_to_left_name_that_is_cut_is_still_closed()
+    {
+        var tip = Tooltip(new TrackInfo { Title = "Song", Artist = string.Concat(Enumerable.Repeat(Arabic, 40)) }, Disconnected(PresenceWorker.NotRunningDetail));
+
+        Assert.Equal(TrayText.MaxLength, tip.Length);
+        Assert.Contains("…\u202C\u200E\nDiscord isn't running", tip);
+    }
+
     [Fact]
     public void The_cut_never_splits_an_emoji()
     {

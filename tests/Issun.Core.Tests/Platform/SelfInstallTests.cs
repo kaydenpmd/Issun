@@ -32,6 +32,56 @@ public sealed class SelfInstallTests : IDisposable
     private SelfInstall Make(string exe, bool release = true) =>
         new(installDir: InstallDir, exePath: exe, uninstallKeyPath: _keyPath, releaseBuild: release);
 
+    private sealed class NoAutostart : IAutostart
+    {
+        public bool IsEnabled => false;
+        public void Enable() { }
+        public void Disable() { }
+        public void RepairIfMoved() { }
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\someone\AppData\Local\Temp\.net\Issun\abc123\", @"C:\Users\someone\AppData\Local\Temp\.net\Issun\abc123")]
+    [InlineData(@"C:\Users\someone\Repos\Issun\src\Issun\bin\Debug\net10.0-windows10.0.22621.0\win-x64\", null)]
+    [InlineData(@"C:\Users\someone\AppData\Local\Temp\.net\Other\abc123\", null)]
+    public void Only_a_single_file_run_has_an_unpack_folder(string baseDirectory, string? folder) =>
+        Assert.Equal(folder, SelfInstall.UnpackFolder(baseDirectory));
+
+    /// <summary>
+    /// The real hidden command, on folders of this test's own. Another
+    /// build's folder beside this build's stays, and with it the folder
+    /// around both.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Uninstalling_removes_the_install_folder_and_what_this_build_unpacked(bool anotherBuildBesideIt)
+    {
+        var unpackRoot = _dir.File(@"Temp\.net\Issun");
+        string own = Path.Combine(unpackRoot, "abc123"), other = Path.Combine(unpackRoot, "def456");
+        foreach (var folder in anotherBuildBesideIt ? new[] { InstallDir, own, other } : [InstallDir, own])
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "a file"), "");
+        }
+        var exe = Path.Combine(InstallDir, "Issun.exe");
+        var install = new SelfInstall(installDir: InstallDir, exePath: exe, uninstallKeyPath: _keyPath, releaseBuild: true, unpackDir: own);
+        var shortcut = new StartMenuShortcut(programsFolder: _dir.File("Start menu"), markerPath: _dir.File("marker"), exePath: exe, releaseBuild: true);
+        using var log = Log.Capture();
+
+        install.Uninstall(new NoAutostart(), shortcut);
+
+        // The command waits about two seconds for Issun to quit.
+        for (var i = 0; i < 100 && (Directory.Exists(InstallDir) || Directory.Exists(own) || (!anotherBuildBesideIt && Directory.Exists(unpackRoot))); i++)
+            await Task.Delay(100);
+        Assert.False(Directory.Exists(InstallDir));
+        Assert.False(Directory.Exists(own));
+        Assert.Equal(anotherBuildBesideIt, Directory.Exists(other));
+        Assert.Equal(anotherBuildBesideIt, Directory.Exists(unpackRoot));
+        Assert.True(Directory.Exists(_dir.File(@"Temp\.net")));
+        Assert.Contains($"[install] uninstall: {own}, which this build unpacked, will be removed then too", log.Lines);
+    }
+
     [Fact]
     public void A_download_installs_and_the_installed_copy_does_not()
     {

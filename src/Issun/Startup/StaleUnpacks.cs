@@ -1,4 +1,5 @@
 using Issun.Core;
+using Issun.Core.Platform;
 
 namespace Issun.Startup;
 
@@ -25,13 +26,12 @@ public static class StaleUnpacks
     {
         try
         {
-            var own = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-            var parent = own.Parent;
             // Only a single-file run is in ...\.net\Issun\<hash>; a build
             // run from bin\ has nothing to clean up, and must touch nothing.
-            if (parent is null || !parent.Name.Equals("Issun", StringComparison.OrdinalIgnoreCase)
-                || parent.Parent?.Name.Equals(".net", StringComparison.OrdinalIgnoreCase) != true)
+            if (SelfInstall.UnpackFolder(AppContext.BaseDirectory) is not { } unpacked)
                 return;
+            var own = new DirectoryInfo(unpacked);
+            var parent = own.Parent!;
 
             long freed = 0;
             var removed = 0;

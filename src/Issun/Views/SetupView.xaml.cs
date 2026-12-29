@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Issun.Core;
 using Issun.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -52,6 +53,8 @@ public sealed partial class SetupView : UserControl
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(SetupViewModel.TailscaleError) && !string.IsNullOrEmpty(ViewModel.TailscaleError))
+            ShowTailscaleReason();
         if (e.PropertyName != nameof(SetupViewModel.Page) || ViewModel.Page == _shown)
             return;
         // Microsoft's horizontal slide, "to show that sibling pages appear next
@@ -70,4 +73,24 @@ public sealed partial class SetupView : UserControl
         // reader is told the new page's main instruction.
         Announce.Line(slot.Title);
     }
+
+    /// <summary>
+    /// The reason why Next or a button on the Tailscale page didn't go through
+    /// is the page's last line. Where the page scrolls, which it does at a
+    /// large text size or in a short window, the line was behind the row of
+    /// buttons, so Next seemed to do nothing (text size 225%, the guidelines
+    /// check of Dec 27, 2026). Microsoft's guide for error messages asks an
+    /// app to scroll the mistake into view. Only setup does this, so the main
+    /// window's page never moves by itself. Queued, so the bindings that show
+    /// the line have run.
+    /// </summary>
+    private void ShowTailscaleReason() =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            Scroller.UpdateLayout();
+            if (Scroller.ScrollableHeight <= 0)
+                return;
+            Log.Write($"[setup] the page scrolls ({Scroller.ScrollableHeight:0} epx), so the reason on the Tailscale page is brought into view");
+            TailscaleReason.StartBringIntoView();
+        });
 }

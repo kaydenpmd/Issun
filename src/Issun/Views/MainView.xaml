@@ -86,7 +86,10 @@
             <v:ProblemInfoBar Message="{x:Bind ViewModel.TailscaleProblem}" Margin="0,0,0,4"
                               Severity="{x:Bind v:Bind.Severity(ViewModel.TailscaleIsWarning)}">
                 <StackPanel Margin="0,0,16,18">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <!-- A panel that wraps, 8 apart both ways: at text size
+                         225% "Working…" had 39 epx beside Check again and
+                         needed about 105, so it goes under the buttons there. -->
+                    <v:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
                                 Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="TurnOnFunnel"
                                 Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
@@ -94,7 +97,7 @@
                                 AutomationProperties.AutomationId="CheckTailscaleAgain" />
                         <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
-                    </StackPanel>
+                    </v:WrapPanel>
                     <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />
                     <!-- What `tailscale funnel` said. On a tailnet that hasn't
                          allowed Funnel yet this is a link to the page that
@@ -373,10 +376,12 @@
                     <TextBlock Text="Check-in history" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,0" />
                     <TextBlock Text="{x:Bind ViewModel.UptimeSummary}" Style="{StaticResource MonoBlock}" Margin="0,4,0,0" />
 
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                        <Button Content="Refresh history" Command="{x:Bind ViewModel.RefreshUptimeCommand}" Margin="0,0,8,0" />
+                    <!-- At text size 225% the row needs about 427 epx and has
+                         407, so the second button goes under the first. -->
+                    <v:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Margin="0,12,0,0">
+                        <Button Content="Refresh history" Command="{x:Bind ViewModel.RefreshUptimeCommand}" />
                         <Button Content="Open log folder" Command="{x:Bind ViewModel.OpenLogFolderCommand}" />
-                    </StackPanel>
+                    </v:WrapPanel>
                 </StackPanel>
                     </tk:SettingsCard>
                 </tk:SettingsExpander.Items>

@@ -6,55 +6,75 @@ namespace Issun.Views;
 
 /// <summary>
 /// WPF's WrapPanel, horizontal only, which WinUI doesn't have: children left
-/// to right, onto the next line when the next one won't fit. For the
-/// now-playing card's source and Discord captions, which are side by side
-/// until a long one pushes the other down.
+/// to right, and onto the next line when the next one doesn't fit. For a row
+/// of buttons that is wider than its card at a large text size, where a
+/// horizontal StackPanel cut the last button off (text size 225%, the
+/// guidelines check of Dec 27, 2026). Each child gets its line's whole
+/// height, as in a horizontal StackPanel, so a line of text can center itself
+/// beside a button.
 /// </summary>
 public sealed partial class WrapPanel : Panel
 {
+    /// <summary>The gap between two children on a line, as StackPanel's Spacing. Set once, in XAML.</summary>
+    public double HorizontalSpacing { get; set; }
+
+    /// <summary>The gap between two lines. Set once, in XAML.</summary>
+    public double VerticalSpacing { get; set; }
+
     protected override Size MeasureOverride(Size available)
     {
-        double x = 0, y = 0, lineHeight = 0, width = 0;
         foreach (var child in Children)
-        {
             child.Measure(new Size(available.Width, double.PositiveInfinity));
-            var size = child.DesiredSize;
-            if (size.Width == 0 && size.Height == 0)
-                continue;
-            if (x > 0 && x + size.Width > available.Width)
-            {
-                y += lineHeight;
-                x = 0;
-                lineHeight = 0;
-            }
-            x += size.Width;
-            lineHeight = Math.Max(lineHeight, size.Height);
-            width = Math.Max(width, x);
-        }
-        return new Size(width, y + lineHeight);
+        return Lay(available.Width, arrange: false);
     }
 
     protected override Size ArrangeOverride(Size final)
     {
-        double x = 0, y = 0, lineHeight = 0;
+        Lay(final.Width, arrange: true);
+        return final;
+    }
+
+    /// <summary>Breaks the children into lines for a width, places them if asked, and returns the size they take.</summary>
+    private Size Lay(double width, bool arrange)
+    {
+        var line = new List<UIElement>();
+        double x = 0, y = 0, lineHeight = 0, widest = 0, height = 0;
         foreach (var child in Children)
         {
             var size = child.DesiredSize;
+            // A collapsed child takes no room and no gap.
             if (size.Width == 0 && size.Height == 0)
             {
-                child.Arrange(new Rect(0, 0, 0, 0));
+                if (arrange)
+                    child.Arrange(new Rect(0, 0, 0, 0));
                 continue;
             }
-            if (x > 0 && x + size.Width > final.Width)
-            {
-                y += lineHeight;
-                x = 0;
-                lineHeight = 0;
-            }
-            child.Arrange(new Rect(x, y, size.Width, size.Height));
-            x += size.Width;
+            if (line.Count > 0 && x + HorizontalSpacing + size.Width > width)
+                EndLine();
+            x += (line.Count > 0 ? HorizontalSpacing : 0) + size.Width;
+            line.Add(child);
             lineHeight = Math.Max(lineHeight, size.Height);
+            widest = Math.Max(widest, x);
+            height = y + lineHeight;
         }
-        return final;
+        EndLine();
+        return new Size(widest, height);
+
+        void EndLine()
+        {
+            if (arrange)
+            {
+                double left = 0;
+                foreach (var placed in line)
+                {
+                    placed.Arrange(new Rect(left, y, placed.DesiredSize.Width, lineHeight));
+                    left += placed.DesiredSize.Width + HorizontalSpacing;
+                }
+            }
+            line.Clear();
+            y += lineHeight + VerticalSpacing;
+            x = 0;
+            lineHeight = 0;
+        }
     }
 }

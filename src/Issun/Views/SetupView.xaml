@@ -152,7 +152,7 @@
                                 Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferUnattended)}" />
                     </tk:SettingsCard>
 
-                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="2,8,0,0" />
+                    <v:ErrorLine x:Name="TailscaleReason" Text="{x:Bind ViewModel.TailscaleError}" Margin="2,8,0,0" />
                 </StackPanel>
 
                 <!-- ───────────── 3. Start with Windows ───────────── -->

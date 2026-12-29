@@ -170,7 +170,7 @@ public sealed class TrayIcon : IDisposable
             Log.Write("[ui] the tray icon didn't take version 4");
     }
 
-    /// <summary>A notification from the tray icon. Used once, ever, to say that closing the window left Issun running here.</summary>
+    /// <summary>A notification from the tray icon. Used once, ever, to say that closing the window left Issun running. Selecting it opens Issun.</summary>
     public void ShowHint(string title, string text)
     {
         if (_disposed)
@@ -230,6 +230,11 @@ public sealed class TrayIcon : IDisposable
                         ShowMenu(x, y);
                     else if (ev is NIN_SELECT or NIN_KEYSELECT)
                         _open();
+                    else if (ev == NIN_BALLOONUSERCLICK)
+                    {
+                        Log.Write("[ui] the tray notification was selected; opening Issun");
+                        _open();
+                    }
                     return 0;
                 // Microsoft's WM_QUERYENDSESSION page says to answer at once
                 // and leave cleanup for WM_ENDSESSION, because another app or

@@ -17,7 +17,7 @@ internal static class Native
     public const uint WM_SETTINGCHANGE = 0x1A, WM_DISPLAYCHANGE = 0x7E, WM_DPICHANGED = 0x2E0;
     public const uint MONITOR_DEFAULTTOPRIMARY = 1;
     public const int MDT_EFFECTIVE_DPI = 0;
-    public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1;
+    public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1, NIN_BALLOONUSERCLICK = WM_USER + 5;
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
     public const uint NIIF_NONE = 0;

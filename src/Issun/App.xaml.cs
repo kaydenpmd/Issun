@@ -288,7 +288,7 @@ public partial class App : Application
         if (_uiState is { TrayHintShown: false })
         {
             _tray?.ShowHint("Issun is still running",
-                "It keeps passing your music on to Discord from here. Right-click this icon to quit.");
+                "It keeps showing what's playing on Discord. To quit, right-click Issun's icon in the system tray, and then select Quit Issun.");
             _uiState.MarkTrayHintShown();
         }
     }

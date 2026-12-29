@@ -239,7 +239,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Write($"[install] couldn't start {install.InstalledExe}: {ex.Message}");
-            DesktopShell.Message($"Issun is installed, but couldn't be started.\n\n{ex.Message}\n\nOpen it from the Start menu.",
+            DesktopShell.Message($"Issun is installed, but couldn't be started.\n\n{ex.Message}\n\nTo try again, open this file again.",
                 "Issun", DesktopShell.Icon.Error);
         }
     }

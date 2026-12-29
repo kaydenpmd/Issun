@@ -64,11 +64,13 @@ public static class CrashHandlers
             return;
         try
         {
-            var log = Log.FilePath is { } path ? $"\n\nThe details are in {path}." : "";
+            // The log has the error's own text, so the box names the log. Only
+            // a demo, which keeps no log file, shows the text itself.
+            var details = Log.FilePath is { } path ? $"The details are in {path}." : ex?.Message;
             var message = fatal
-                ? $"Issun hit an error it couldn't recover from and has to close.\n\n{ex?.Message}{log}"
-                : $"Issun hit an error it didn't expect. It's still running, but something might not have updated.\n\n{ex?.Message}{log}";
-            DesktopShell.Message(message, "Issun", fatal ? DesktopShell.Icon.Error : DesktopShell.Icon.Warning);
+                ? "Issun ran into a problem and has to close. To start it again, open it from the Start menu."
+                : "Issun ran into a problem, but it's still running. Something might not have updated.";
+            DesktopShell.Message(details is null ? message : $"{message}\n\n{details}", "Issun", DesktopShell.Icon.Error);
         }
         catch (Exception boxError)
         {

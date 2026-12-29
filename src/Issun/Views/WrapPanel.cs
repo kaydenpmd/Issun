@@ -42,8 +42,9 @@ public sealed partial class WrapPanel : Panel
         foreach (var child in Children)
         {
             var size = child.DesiredSize;
-            // A collapsed child takes no room and no gap.
-            if (size.Width == 0 && size.Height == 0)
+            // A child without width, which is a collapsed one or a line of
+            // text that is empty, takes no room and no gap.
+            if (size.Width == 0)
             {
                 if (arrange)
                     child.Arrange(new Rect(0, 0, 0, 0));

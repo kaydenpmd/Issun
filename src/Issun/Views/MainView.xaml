@@ -384,12 +384,7 @@
                     <TextBlock Text="Check-in history" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,0" />
                     <TextBlock Text="{x:Bind ViewModel.UptimeSummary}" Style="{StaticResource MonoBlock}" Margin="0,4,0,0" />
 
-                    <!-- At text size 225% the row needs about 427 epx and has
-                         407, so the second button goes under the first. -->
-                    <v:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Margin="0,12,0,0">
-                        <Button Content="Refresh history" Command="{x:Bind ViewModel.RefreshUptimeCommand}" />
-                        <Button Content="Open log folder" Command="{x:Bind ViewModel.OpenLogFolderCommand}" />
-                    </v:WrapPanel>
+                    <Button Content="Refresh history" Command="{x:Bind ViewModel.RefreshUptimeCommand}" Margin="0,12,0,0" />
                 </StackPanel>
                     </tk:SettingsCard>
                 </tk:SettingsExpander.Items>
@@ -422,15 +417,20 @@
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              AutomationProperties.Name="Log" />
-                    <!-- The words are for a copy that failed. One that worked
-                         has the button's check mark (Views/CopyLabel). -->
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Command="{x:Bind ViewModel.CopyLogCommand}" Margin="0,0,8,0" AutomationProperties.Name="Copy log">
+                    <!-- Open log folder is beside Copy log, where Nuzzle for
+                         Windows has had it since Dec 23, 2026 (b44fb66). It
+                         was under Diagnostics. The row wraps, so that at a
+                         large text size the words go under the buttons. The
+                         words are for a copy that failed. One that worked has
+                         the button's check mark (Views/CopyLabel). -->
+                    <v:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Margin="0,8,0,0">
+                        <Button Command="{x:Bind ViewModel.CopyLogCommand}" AutomationProperties.Name="Copy log">
                             <v:CopyLabel Text="Copy log" Copies="{x:Bind ViewModel.LogCopied.Copies, FallbackValue=0}" />
                         </Button>
+                        <Button Content="Open log folder" Command="{x:Bind ViewModel.OpenLogFolderCommand}" />
                         <TextBlock Text="{x:Bind ViewModel.LogCopied.Text, FallbackValue=''}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                    v:Announce.Changes="Polite" />
-                    </StackPanel>
+                    </v:WrapPanel>
                 </StackPanel>
                     </tk:SettingsCard>
                 </tk:SettingsExpander.Items>

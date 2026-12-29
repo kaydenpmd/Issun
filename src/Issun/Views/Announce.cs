@@ -1,4 +1,5 @@
 using Issun.Core;
+using Issun.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -84,6 +85,18 @@ public static class Announce
             Log.Write($"[ui] couldn't tell screen readers about a change: {ex.GetType().Name}: {ex.Message}");
         }
     }
+
+    /// <summary>
+    /// Reads a progress line out each time its command starts. For a line that
+    /// shows only while the command runs and never changes its words, such as
+    /// "Working…" and "Installing Tailscale…".
+    /// </summary>
+    public static void WhenStarted(AsyncCommand command, TextBlock line) =>
+        command.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AsyncCommand.IsRunning) && command.IsRunning)
+                Line(line);
+        };
 
     /// <summary>In a window that's showing, with nothing over it collapsed.</summary>
     private static bool Seen(UIElement line)

@@ -107,7 +107,7 @@
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{x:Bind v:Bind.Visible(ViewModel.GetTailscaleCommand.IsRunning)}">
                                     <ProgressBar IsIndeterminate="True" />
-                                    <TextBlock Text="Installing Tailscale…" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="InstallingText" Text="Installing Tailscale…" Style="{StaticResource Caption}" Margin="0,6,0,0" />
                                 </StackPanel>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Install" Command="{x:Bind ViewModel.GetTailscaleCommand}"
@@ -130,7 +130,7 @@
                                      Visibility="{x:Bind v:Bind.Hidden(ViewModel.OfferInstall)}">
                         <tk:SettingsCard.Description>
                             <StackPanel>
-                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text, FallbackValue=''}" />
+                                <TextBlock Text="{x:Bind ViewModel.TailscaleStatus.Text, FallbackValue=''}" v:Announce.Changes="Polite" />
                                 <Border Style="{StaticResource OutputBox}"
                                         Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
                                     <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
@@ -146,9 +146,17 @@
                         </StackPanel>
                     </tk:SettingsCard>
 
-                    <tk:SettingsCard Header="Run unattended" Description="{x:Bind ViewModel.UnattendedStatus.Text, FallbackValue=''}" Style="{StaticResource Row}"
+                    <!-- The description is a TextBlock so that a screen reader
+                         is told when it changes. After Turn on, the button
+                         hides and the focus moves on, and this line is what
+                         says that it worked. -->
+                    <tk:SettingsCard Header="Run unattended" Style="{StaticResource Row}"
                                      Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowUnattended)}">
+                        <tk:SettingsCard.Description>
+                            <TextBlock Text="{x:Bind ViewModel.UnattendedStatus.Text, FallbackValue=''}" v:Announce.Changes="Polite" />
+                        </tk:SettingsCard.Description>
                         <Button Content="Turn on" Command="{x:Bind ViewModel.EnableUnattendedCommand}"
+                                AutomationProperties.Name="Turn on Run unattended"
                                 Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferUnattended)}" />
                     </tk:SettingsCard>
 
@@ -240,7 +248,9 @@
                     AutomationProperties.Name="{x:Bind ViewModel.NextLabel}"
                     Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowNext)}" KeyboardAcceleratorPlacementMode="Hidden">
                 <Grid>
-                    <TextBlock Text="{x:Bind ViewModel.NextLabel}"
+                    <!-- Raw, so a screen reader finds the button alone and not
+                         its word a second time. -->
+                    <TextBlock Text="{x:Bind ViewModel.NextLabel}" AutomationProperties.AccessibilityView="Raw"
                                Opacity="{x:Bind v:Bind.Transparent(ViewModel.NextCommand.IsRunning)}" />
                     <ProgressRing IsActive="{x:Bind ViewModel.NextCommand.IsRunning, FallbackValue=False}" Width="16" Height="16" MinWidth="16" MinHeight="16"
                                   Foreground="{ThemeResource AccentButtonForegroundDisabled}"

@@ -54,6 +54,7 @@ public sealed class PairingViewModel : Observable
             KeyShown = true;
             Raise(nameof(KeyText));
             Raise(nameof(KeyDisplay));
+            Raise(nameof(KeyName));
             KeyChanged();
         }, ex =>
         {
@@ -103,6 +104,7 @@ public sealed class PairingViewModel : Observable
             FillEndpoint(s.EndpointUrl);
         Raise(nameof(KeyText));
         Raise(nameof(KeyDisplay));
+        Raise(nameof(KeyName));
         KeyChanged();
         UpdateQr();
         SourceConnected = s.LastCheckinAt > 0 && !s.PhoneSilent;
@@ -310,7 +312,9 @@ public sealed class PairingViewModel : Observable
             if (Set(ref _keyShown, value))
             {
                 Raise(nameof(KeyDisplay));
+                Raise(nameof(KeyName));
                 Raise(nameof(ToggleKeyLabel));
+                Raise(nameof(ToggleKeyName));
                 Log.Write($"[{_tag}] key {(value ? "shown" : "hidden")}");
             }
         }
@@ -328,6 +332,15 @@ public sealed class PairingViewModel : Observable
     /// </summary>
     public string KeyDisplay => _keyShown ? KeyText : new string('●', KeyText.Length);
     public string ToggleKeyLabel => _keyShown ? "Hide" : "Show";
+
+    /// <summary>
+    /// What a screen reader gets for the key's line and for its Show or Hide
+    /// button. While the key is hidden, the line's own text is a circle for
+    /// each character. The button's one word doesn't say what it acts on when
+    /// it's read alone, as in a list of buttons.
+    /// </summary>
+    public string KeyName => _keyShown ? KeyText : "Hidden";
+    public string ToggleKeyName => _keyShown ? "Hide key" : "Show key";
 
     /// <summary>
     /// MetaMask's blurs, the owner's choice of Nov 13, 2026 ("go metamask
@@ -356,6 +369,7 @@ public sealed class PairingViewModel : Observable
             if (!Set(ref _qrShown, value))
                 return;
             Raise(nameof(ToggleQrLabel));
+            Raise(nameof(ToggleQrName));
             Raise(nameof(QrBlurAmount));
         Raise(nameof(QrOpacity));
             Log.Write($"[{_tag}] QR code {(value ? "shown" : "hidden")}");
@@ -367,6 +381,9 @@ public sealed class PairingViewModel : Observable
     public void ShowQrForScreenshot() => QrShown = true;
 
     public string ToggleQrLabel => _qrShown ? "Hide" : "Show";
+
+    /// <summary>The button's name for a screen reader, which says what it shows or hides.</summary>
+    public string ToggleQrName => _qrShown ? "Hide QR code" : "Show QR code";
 
     /// <summary>
     /// How blurred the code is drawn, as a Gaussian standard deviation in DIPs:

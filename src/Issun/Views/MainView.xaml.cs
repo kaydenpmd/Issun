@@ -22,6 +22,7 @@ public sealed partial class MainView : UserControl
         ViewModel = viewModel;
         InitializeComponent();
         PairingHost.Content = new PairingCards(viewModel.Pairing);
+        Announce.WhenStarted(viewModel.EnableFunnelCommand, WorkingText);
         FirstFocus.Give(this, "ui", () => FocusManager.FindFirstFocusableElement(this) as Control);
         viewModel.LogUpdated += OnLogUpdated;
         LogBox.Text = viewModel.LogText;

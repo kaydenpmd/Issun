@@ -95,7 +95,7 @@
                                 Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
                         <Button Content="Check again" Command="{x:Bind ViewModel.RefreshTailscaleCommand}"
                                 AutomationProperties.AutomationId="CheckTailscaleAgain" />
-                        <TextBlock Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                        <TextBlock x:Name="WorkingText" Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                    Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
                     </v:WrapPanel>
                     <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />

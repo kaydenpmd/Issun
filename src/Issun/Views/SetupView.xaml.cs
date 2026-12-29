@@ -26,6 +26,7 @@ public sealed partial class SetupView : UserControl
         _shown = viewModel.Page;
         Pages.Navigate(typeof(SetupStep), StepFor(_shown), new SuppressNavigationTransitionInfo());
         viewModel.PropertyChanged += OnViewModelChanged;
+        Announce.WhenStarted(viewModel.GetTailscaleCommand, InstallingText);
         // Next only checks and moves on, so it's where the keyboard starts.
         // A screen reader is told the first page's main instruction as it is
         // told the later ones.

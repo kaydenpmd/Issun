@@ -257,7 +257,7 @@ if ($Step -in @("all","first")) {
     # too short for it (CheckFits above gives both sizes).
     Say "Waiting... on screen before any scrolling: $(OnPage $w 'Waiting...')"
     $show = $w.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition(
-        (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Show")),
+        (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Show QR code")),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))))
     Expect "a QR code with only the key can be shown" ($show -and $show.Current.IsEnabled)
     # The QR code's blur (MetaMask's: 8 hidden, 4 at 30% while out of date),
@@ -647,7 +647,7 @@ if ($Step -eq "address") {
     ClickId $w "NewKey" | Out-Null; Start-Sleep 2
     $sj = Get-Content "$env:APPDATA\Issun\settings.json" -Raw | ConvertFrom-Json
     Expect "the new-key button makes a new key" ($sj.key -and $sj.key -ne $oldKey)
-    Click $w "Show" | Out-Null; Start-Sleep 1
+    Click $w "Show QR code" | Out-Null; Start-Sleep 1
     Dump $w "endpoint applied"; Shot "endpoint-applied" $w
     SaveLogs "address"
 }
@@ -761,8 +761,7 @@ if ($Step -eq "listing") {
         Start-Sleep 3
         ClickId $s "Skip" | Out-Null; Start-Sleep 3
         Expect "Skip leads to Connect your relay" (OnPage $s "Connect your relay")
-        # The page's first Show is the QR code's, above the key's.
-        Click $s "Show" | Out-Null; Start-Sleep 2
+        Click $s "Show QR code" | Out-Null; Start-Sleep 2
         CheckFits $s "demo setup"
         Dump $s "demo setup"
         Shot "listing\setup-window" $s

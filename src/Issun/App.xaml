@@ -115,11 +115,16 @@
                 <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
 
+            <!-- What a program said: the source's report, the check-in
+                 history and Tailscale Funnel's reply. It can be selected, so
+                 someone who asks for help can copy it. A link in it still
+                 opens, because WinUI's TextBlock puts a link's click above
+                 selection (TextBlock.cpp:3555 and 3753, c29edd64). -->
             <Style x:Key="MonoBlock" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
                 <Setter Property="FontSize" Value="{StaticResource CaptionTextBlockFontSize}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="IsTextSelectionEnabled" Value="False" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
         </ResourceDictionary>

@@ -206,7 +206,9 @@
                             <!-- One line, cut short with an ellipsis, never a second line
                                  (the owner, Nov 14, 2026: "truncate text instead of adding
                                  more lines"; it was two lines at most). The full title is
-                                 the tooltip. The explicit badge is beside the title
+                                 the tooltip, which opens only while the title is cut, as
+                                 PowerToys' does for a path (GeneralPage.xaml:290 at
+                                 bc4e188). The explicit badge is beside the title
                                  rather than in it, so a long title's ellipsis comes before
                                  the badge and the badge stays. The Grid is left-aligned and
                                  sized to what it contains, so the badge follows a short title
@@ -232,12 +234,15 @@
                                  1434/2048 of that. No theme resource gives a cap
                                  height. Preceded by a space, as the Lock Screen
                                  appends " %@"; in the title's color, as there. -->
-                            <Grid HorizontalAlignment="Left" ToolTipService.ToolTip="{x:Bind ViewModel.Title}">
+                            <Grid HorizontalAlignment="Left">
+                                <ToolTipService.ToolTip>
+                                    <ToolTip Content="{x:Bind ViewModel.Title}" IsEnabled="{x:Bind TitleText.IsTextTrimmed}" />
+                                </ToolTipService.ToolTip>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind ViewModel.Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                            <TextBlock x:Name="TitleText" Text="{x:Bind ViewModel.Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                             <RichTextBlock Grid.Column="1" Style="{StaticResource BodyRichTextBlockStyle}" FontWeight="SemiBold"
@@ -256,10 +261,13 @@
                                 </Paragraph>
                             </RichTextBlock>
                             </Grid>
-                            <TextBlock Text="{x:Bind ViewModel.Artist}" Style="{StaticResource CaptionTextBlockStyle}"
+                            <TextBlock x:Name="ArtistText" Text="{x:Bind ViewModel.Artist}" Style="{StaticResource CaptionTextBlockStyle}"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                       ToolTipService.ToolTip="{x:Bind ViewModel.Artist}"
-                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}">
+                                <ToolTipService.ToolTip>
+                                    <ToolTip Content="{x:Bind ViewModel.Artist}" IsEnabled="{x:Bind ArtistText.IsTextTrimmed}" />
+                                </ToolTipService.ToolTip>
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- No track -->

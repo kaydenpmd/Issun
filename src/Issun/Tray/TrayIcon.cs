@@ -281,6 +281,9 @@ public sealed class TrayIcon : IDisposable
         AppendMenuW(menu, MF_STRING, CmdOpen, "Open Issun");
         // Bold marks the item a left-click does, the Windows convention.
         SetMenuDefaultItem(menu, CmdOpen, 0);
+        // A line between the command and the setting with a check mark, as
+        // PowerToys' tray menu has between its groups.
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
         // Read at the moment the menu opens, so the tick is never stale.
         AppendMenuW(menu, MF_STRING | (_vm.StartWithWindows ? MF_CHECKED : 0), CmdStartWithWindows, "Start with Windows");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);

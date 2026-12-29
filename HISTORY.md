@@ -1382,3 +1382,47 @@ The owner chose the check in the session "Everything", from a button whose line 
 **What the lab showed that the code alone didn't.** After a switch to another window and back, setup's Enter pressed Turn on Funnel in place of Next. Asked for a quarter of the screen, 960x516, the window stayed 679 px tall. In a contrast theme, the words on Next and on Turn on Funnel sit in a dark box.
 
 **Two corrections to entries above.** "Working…" beside Turn on Funnel was only ever in the main window. The entry that lists it for the Tailscale card doesn't mean setup's. And the review of Nov 27, 2026, says that the arrow keys don't move between Yes and No on setup's last page. They move the outline and leave the choice.
+
+## Dec 29, 2026: 16 of the 18 changes from Microsoft's guidance are built
+
+On Dec 29, 2026, the owner said yes to every proposal of Dec 27 except 7 and 8: "do everything before tailscale, with "couldn't copy. try again" being kept only if it's an existing pattern". Proposals 7 and 8 are on the Tailscale card and in the Tailscale message, whose words the owner wants to talk through first. One more change had the owner's yes, Open log folder beside Copy log, where Nuzzle for Windows has had it since Dec 23, 2026.
+
+**How it was built.** Two agents worked on branches cut from 70ec012. `gw-tray` has the tray, the windows' size, the words for Discord and the parts nobody sees, and `gw-main` has the pages. A third agent put both on `guidelines-windows`, one commit for each proposal, read the result as someone who had built none of it, and fixed what it found.
+
+**What the proposals didn't say, or what turned out another way**
+
+- **"Couldn't copy. Try again." stays**, because Microsoft's own tools have the pattern. Windows MIDI Services says "Couldn't copy. Try again" for the same case (microsoft/MIDI, AssistantCopyFailed in midi-glass's Resources.resw). The WinApp CLI's dev tools say "Couldn't copy. Select the text and press Ctrl+C.", and WinGet Studio says "Failed to copy YAML to clipboard".
+- **The check mark** has the storyboard and the glyph of the CopyButton that the WinUI Gallery (4b8855b) and PowerToys (bc4e188) share. Their button is an icon and Issun's is a word, so the check mark has the word's size and the button keeps its width. Copy log no longer says "Copied" beside itself.
+- **The smallest size** is the answer to WM_GETMINMAXINFO, worked out for the scale the window has at that moment, as Windows Terminal and Files do. The presenter's PreferredMinimumWidth and PreferredMinimumHeight are pixels set once, so a window made at 150% kept that size at 100%.
+- **Next keeps the focus while it's disabled.** WinUI moves the focus off a control that turns disabled to the next one. That's Cancel here, and Enter would then have closed setup during a check.
+- **The first focus** comes from code, because WinUI gives it only to a window that draws its own title bar (CWindowChrome.cpp at c29edd64).
+- **The app ID** needed more than the shortcut. A process without the ID wouldn't match its entry, and a taskbar pin made before it might get a second button, so the process and the pins of Issun's own .exe get it too, as Chrome does for its pins. The owner's taskbar has no pin of Issun.
+- **A place that hangs over a display's edge** is moved into view, and a place on a display that's gone puts the window in the middle of the screen.
+
+**What the check found and fixed**
+
+- A window that was maximized and then minimized was kept as not maximized, so it opened small the next time.
+- Three log lines wrote a negative coordinate with the minus sign of the PC's language. They use the invariant culture now, as every logged value has to.
+- Three comments still described setup's startup page as it was before.
+
+**How it was checked**
+
+- The build has 0 warnings with the WinUI analyzers, each of the first 20 commits builds by itself, and all 1,285 tests pass. The suite had 1,247 before.
+- All 34 demo pictures, dark and light, were drawn again and compared with those of Dec 27, 2026. Ten are the same pixel for pixel. The others differ where two runs of one build differ, and in four places that belong to a proposal: the gray example in an empty Endpoint box, Next's height while it checks, Open log folder in its new place, and one new log line.
+- A script compared every string in the source with 70ec012. No word on the Tailscale cards or in the Tailscale message changed. The Tailscale page gained one name for screen readers, "Turn on Run unattended".
+- Issun's real windows ran on a desktop of their own that Windows never shows, at 100% with a 1360x720 work area (CLAUDE.md, "Real windows that nobody sees"). Asked for 200x200, the main window stopped at 536x519 px, which is 520x480 inside. A window came back to the place and size it had, maximized ones too, and Restore gave them their earlier place. The Down key picked No, and Tab took the pair as one stop. Next stayed 120x32 and kept the focus while it checked, and Left and Right moved along Back, Skip, Next and Cancel. In the shortest setup window, the reason after Next scrolled into view. On all four pages, the names that a screen reader finds are the ones the proposals give.
+- The tray icon's seven earlier sizes are the same byte for byte, and 48 and 64 px are new.
+
+**Not checked.** Nobody has seen these in a window on a real desktop:
+
+- a display with another scale
+- the first focus, with Page Down and Enter
+- the four contrast themes
+- text size 225%
+- the notification at the first close, a click on it, and the name Windows writes on it now that Issun has an app ID
+- a taskbar pin made before the ID
+- Narrator
+
+The sandbox test has the new names and words and one new check, and hasn't run with them. The Mac's and KDE's new Endpoint error hasn't been built. "Issun can't use port 8787. The log might say why." has no test, because a test can't make a local port fail that way.
+
+**Left.** Proposals 7 and 8. Nuzzle's Windows app has the faults of proposals 6 and 12 on its main branch (0ce5fbe), and its Copy log says "Copied" in words.

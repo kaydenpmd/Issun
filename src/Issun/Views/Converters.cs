@@ -22,6 +22,9 @@ public static class Bind
     /// <summary>Collapsed when true: the inverse of <see cref="Visible"/>.</summary>
     public static Visibility Hidden(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>The Opacity that hides an element and keeps its place in the layout, where <see cref="Hidden"/> gives the place up.</summary>
+    public static double Transparent(bool value) => value ? 0 : 1;
+
     public static bool Not(bool value) => !value;
 
     /// <summary>Visible when the value is a non-empty string or any other non-null object.</summary>

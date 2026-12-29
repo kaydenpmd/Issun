@@ -207,11 +207,13 @@
         <!-- Back, Skip, Next, Cancel:
              right-aligned, in that order. Enter is Next and Escape is Cancel,
              as WPF's IsDefault and IsCancel made them; the accelerators' own
-             tooltips are hidden, since they would add words to the window. -->
+             tooltips are hidden, since they would add words to the window.
+             Left and Right move between the buttons, as in ContentDialog's own
+             row (XYFocusKeyboardNavigation, generic.xaml:8619 at c29edd64). -->
         <!-- In the page's 1000-wide column, so on a wide window the buttons stay
              under the page's right edge rather than at the window's. -->
         <Grid Grid.Row="1" Margin="{ThemeResource ContentDialogPadding}" MaxWidth="1000">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" XYFocusKeyboardNavigation="Enabled">
             <Button Content="Back" Command="{x:Bind ViewModel.BackCommand}" Style="{StaticResource FooterButton}" />
             <!-- Skip, on every page (the owner, Nov 13, 2026): moves on without
                  the page's check; on the last page it ends setup. -->
@@ -223,13 +225,16 @@
                  "replace the "next" text with a spinner"). The button is
                  disabled meanwhile, so the ring takes the disabled accent
                  button's text color. The button keeps its 120 width, so
-                 nothing beside it moves. -->
+                 nothing beside it moves. The word stays in the layout at
+                 Opacity 0, so the button keeps its height too, at every text
+                 size. With the word collapsed it was 29 tall beside Cancel's
+                 32, and 50 at text size 225%. -->
             <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource AccentFooterButton}"
                     AutomationProperties.Name="{x:Bind ViewModel.NextLabel}"
                     Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowNext)}" KeyboardAcceleratorPlacementMode="Hidden">
                 <Grid>
                     <TextBlock Text="{x:Bind ViewModel.NextLabel}"
-                               Visibility="{x:Bind v:Bind.Hidden(ViewModel.NextCommand.IsRunning)}" />
+                               Opacity="{x:Bind v:Bind.Transparent(ViewModel.NextCommand.IsRunning)}" />
                     <ProgressRing IsActive="{x:Bind ViewModel.NextCommand.IsRunning, FallbackValue=False}" Width="16" Height="16" MinWidth="16" MinHeight="16"
                                   Foreground="{ThemeResource AccentButtonForegroundDisabled}"
                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.NextCommand.IsRunning)}" />

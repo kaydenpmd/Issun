@@ -110,7 +110,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
 
         Pairing.Refresh(s);
         RefreshDiagnostics(s);
-        TrayTooltip = TrayText.Tooltip(s, DateTime.Now);
+        TrayTooltip = TrayText.Tooltip(s, DateTime.Now, DiscordProblem);
     }
 
     // ───────────────────────────── Now playing ─────────────────────────────

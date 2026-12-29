@@ -15,12 +15,17 @@
     <Compile Remove="Platform/AutostartTests.cs" />
     <Compile Remove="Platform/SelfInstallTests.cs" />
     <Compile Remove="Platform/StartMenuShortcutTests.cs" />
+    <Compile Remove="Presentation/TrayTextTests.cs" />
     <Compile Remove="Startup/SingleInstanceTests.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <!-- From the window's project, which these tests don't reference. -->
     <Compile Include="..\..\src\Issun\Startup\SingleInstance.cs" Link="Startup\SingleInstance.cs" />
+    <Compile Include="..\..\src\Issun\Presentation\NowPlayingText.cs" Link="Presentation\NowPlayingText.cs" />
+    <Compile Include="..\..\src\Issun\Presentation\StatusText.cs" Link="Presentation\StatusText.cs" />
+    <Compile Include="..\..\src\Issun\Presentation\TimeText.cs" Link="Presentation\TimeText.cs" />
+    <Compile Include="..\..\src\Issun\Presentation\TrayText.cs" Link="Presentation\TrayText.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -22,9 +22,15 @@ public static class StatusText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>Discord's state for the tray, which asks only while Discord isn't connected.</summary>
-    public static string Discord(DiscordStatus d) =>
-        Present(d.Detail) ?? (d.State == DiscordLinkState.Connecting ? "Connecting…" : "Not connected");
+    /// <summary>
+    /// Discord's state for the tray, which asks only while Discord isn't
+    /// connected: the first sentence of <paramref name="problem"/>, the
+    /// InfoBar's words, without its period. Those words stay through a
+    /// reconnect (<see cref="DiscordProblem"/>), so the tooltip's line doesn't
+    /// come and go with each try either.
+    /// </summary>
+    public static string Discord(DiscordStatus d, string? problem) =>
+        FirstSentence(problem) ?? (d.State == DiscordLinkState.Connecting ? "Connecting to Discord…" : "Not connected to Discord");
 
     /// <summary>The receiver's state for the tray, which asks only while the receiver isn't listening.</summary>
     public static string Receiver(ServerStatus s) =>
@@ -117,4 +123,12 @@ public static class StatusText
     private static bool Clean(TailscaleStatus t) => t.FunnelReachesIssun && Present(t.Detail) is null;
 
     private static string? Present(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string? FirstSentence(string? text)
+    {
+        if (Present(text) is not { } sentences)
+            return null;
+        var end = sentences.IndexOf(". ", StringComparison.Ordinal);
+        return end < 0 ? sentences.TrimEnd('.') : sentences[..end];
+    }
 }

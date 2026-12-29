@@ -162,12 +162,32 @@
                     <!-- Yes and No radio buttons under the question (the owner,
                          Nov 12, 2026: "radiobuttons for yes and no for the launch
                          at startup or whatever page would be perfect"), in place
-                         of a checkbox card that repeated the title. The choice
-                         applies as it's picked; Finish ends setup. -->
-                    <RadioButton Content="Yes" GroupName="LaunchOnStartup" IsChecked="{x:Bind ViewModel.LaunchYes, Mode=TwoWay}" Margin="2,0,0,8"
-                                 AutomationProperties.AutomationId="LaunchYes" />
-                    <RadioButton Content="No" GroupName="LaunchOnStartup" IsChecked="{x:Bind ViewModel.LaunchNo, Mode=TwoWay}" Margin="2,0,0,0"
-                                 AutomationProperties.AutomationId="LaunchNo" />
+                         of a checkbox card that repeated the title. A pick
+                         applies as it's made. A first run's Yes, which nobody
+                         picked, is written when Finish or Skip ends setup.
+
+                         WinUI's RadioButtons holds the two, so they are one Tab
+                         stop, an arrow key chooses as it moves, and a screen
+                         reader hears the question and "1 of 2", as in Windows
+                         Settings, Calculator (Settings.xaml:95-107 at e6b8a4e)
+                         and PowerToys' Command Palette (AppearancePage.xaml:398
+                         at bc4e188). As two plain RadioButtons, the Down key
+                         moved the outline to No and left Yes picked. The
+                         control keeps 8 under a header, which isn't here, so
+                         its RadioButtonsTopHeaderMargin is 0 and Yes stays 12
+                         under the question. -->
+                    <RadioButtons SelectedIndex="{x:Bind ViewModel.LaunchIndex, Mode=TwoWay}" Margin="2,0,0,0"
+                                  AutomationProperties.LabeledBy="{x:Bind StartTitle, Mode=OneTime}">
+                        <RadioButtons.Resources>
+                            <Thickness x:Key="RadioButtonsTopHeaderMargin">0</Thickness>
+                        </RadioButtons.Resources>
+                        <RadioButton Content="Yes" AutomationProperties.AutomationId="LaunchYes" />
+                        <RadioButton Content="No" AutomationProperties.AutomationId="LaunchNo" />
+                    </RadioButtons>
+
+                    <!-- Windows didn't take the choice: the main window's words
+                         for the same thing, under what they're about. -->
+                    <v:ErrorLine Text="{x:Bind ViewModel.StartError}" Margin="2,8,0,0" />
                 </StackPanel>
 
                 <!-- ───────────── 2. Source ───────────── -->

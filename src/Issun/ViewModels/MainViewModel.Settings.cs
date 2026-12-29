@@ -114,28 +114,35 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>On a worker thread, because the host reads and writes the registry for it.</summary>
-    private (bool On, string? Problem) ApplyStartWithWindows(bool? asked)
+    private (bool On, string? Problem) ApplyStartWithWindows(bool? asked) =>
+        asked is { } value ? ApplyStartWithWindows(_host, value, "ui") : (_host.StartWithWindows, null);
+
+    /// <summary>
+    /// Turns Start with Windows on or off and reads it back, for this window's
+    /// switch and for setup's last page, so that both say the same when
+    /// Windows doesn't take the change. On a worker thread.
+    /// </summary>
+    /// <param name="tag">The log lines' tag, "ui" or "setup".</param>
+    internal static (bool On, string? Problem) ApplyStartWithWindows(IIssunHost host, bool value, string tag)
     {
-        if (asked is not { } value)
-            return (_host.StartWithWindows, null);
         try
         {
-            _host.StartWithWindows = value;
+            host.StartWithWindows = value;
         }
         catch (Exception ex)
         {
-            Log.Write($"[ui] couldn't turn start with Windows {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
-            return (_host.StartWithWindows, $"Couldn't change this: {ex.Message}");
+            Log.Write($"[{tag}] couldn't turn start with Windows {OnOff(value)}: {ex.GetType().Name}: {ex.Message}");
+            return (host.StartWithWindows, $"Couldn't change this: {ex.Message}");
         }
 
         // Read back rather than trusting the click, so what the switch shows is
         // what Windows will actually do at the next sign-in. A change that
         // didn't take and didn't throw is the kind of failure that
         // otherwise goes unnoticed until the morning Issun isn't running.
-        var on = _host.StartWithWindows;
+        var on = host.StartWithWindows;
         if (on == value)
             return (on, null);
-        Log.Write($"[ui] start with Windows is still {OnOff(on)} after turning it {OnOff(value)}");
+        Log.Write($"[{tag}] start with Windows is still {OnOff(on)} after turning it {OnOff(value)}");
         return (on, $"Windows still has this {OnOff(on)}. The log might say why.");
     }
 }

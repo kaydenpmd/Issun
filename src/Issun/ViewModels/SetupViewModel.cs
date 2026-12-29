@@ -39,7 +39,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     private readonly Coalescer _refresh;
     private bool _disposed;
 
-    /// <param name="firstRun">The setup that opens by itself on a first run, the only one that ticks Start with Windows by itself.</param>
+    /// <param name="firstRun">The setup that opens by itself on a first run, the only one that picks Yes for Launch on startup by itself.</param>
     public SetupViewModel(IIssunHost host, DispatcherQueue dispatcher, SetupPage startPage = SetupPage.Tailscale, bool firstRun = false)
     {
         _host = host;
@@ -68,12 +68,9 @@ public sealed class SetupViewModel : Observable, IDisposable
         {
             Log.Write($"[setup] Skip on the {Describe(_page)} page");
             if (_page == SetupPage.StartWithWindows)
-            {
                 // Past the last page there's nothing to go to, so Skip ends setup
                 // as Finish does, keeping the startup choice as it is.
-                Log.Write("[setup] Skip: setup finished");
-                CloseRequested?.Invoke();
-            }
+                _ = FinishAsync("Skip");
             else
                 Go(_page + 1);
         });
@@ -142,17 +139,21 @@ public sealed class SetupViewModel : Observable, IDisposable
     public bool OnTailscalePage => _page == SetupPage.Tailscale;
     public bool OnStartPage => _page == SetupPage.StartWithWindows;
 
-    /// <summary>The last page's Yes and No radio buttons, both views of <see cref="StartWithWindows"/>.</summary>
-    public bool LaunchYes
+    /// <summary>
+    /// The last page's Yes and No, as the SelectedIndex of WinUI's RadioButtons:
+    /// 0 is Yes and 1 is No. Both are views of <see cref="StartWithWindows"/>.
+    /// The control sets -1 when it has no selection, which isn't a choice.
+    /// </summary>
+    public int LaunchIndex
     {
-        get => StartWithWindows;
-        set { if (value && !StartWithWindows) { Log.Write("[setup] Launch on startup: Yes"); StartWithWindows = true; } }
-    }
-
-    public bool LaunchNo
-    {
-        get => !StartWithWindows;
-        set { if (value && StartWithWindows) { Log.Write("[setup] Launch on startup: No"); StartWithWindows = false; } }
+        get => StartWithWindows ? 0 : 1;
+        set
+        {
+            if (value is not (0 or 1) || (value == 0) == StartWithWindows)
+                return;
+            Log.Write($"[setup] Launch on startup: {(value == 0 ? "Yes" : "No")}");
+            StartWithWindows = value == 0;
+        }
     }
     public bool OnSourcePage => _page == SetupPage.Source;
 
@@ -204,8 +205,7 @@ public sealed class SetupViewModel : Observable, IDisposable
                 Go(SetupPage.Source);
                 break;
             case SetupPage.StartWithWindows:
-                Log.Write("[setup] Finish: setup finished");
-                CloseRequested?.Invoke();
+                await FinishAsync("Finish");
                 break;
             default:
                 Go(_page + 1);
@@ -297,6 +297,19 @@ public sealed class SetupViewModel : Observable, IDisposable
     // ───────────────────────────── Start with Windows ─────────────────────────────
 
     private bool _startWithWindows;
+    // A first run's Yes, which the page shows and nothing has written yet.
+    private bool _startUnwritten;
+    private Task _startChange = Task.CompletedTask;
+    private int _startWrites;
+    private bool _finishing;
+    private string _startError = "";
+
+    /// <summary>Why the choice didn't take, under Yes and No, in the main window's words. Empty while there's nothing to say.</summary>
+    public string StartError
+    {
+        get => _startError;
+        private set => Set(ref _startError, value, nameof(StartError));
+    }
 
     public bool StartWithWindows
     {
@@ -305,12 +318,77 @@ public sealed class SetupViewModel : Observable, IDisposable
         {
             if (!SetStartWithWindows(value))
                 return;
+            _startUnwritten = false;
             Log.Write($"[setup] Start with Windows {(value ? "ticked" : "unticked")}");
-            _ = Task.Run(() =>
+            _startChange = WriteStartWithWindowsAsync(value, _startChange);
+        }
+    }
+
+    /// <summary>
+    /// Writes the choice once the write before it is done, and then shows what
+    /// Windows has, with the reason when that isn't the choice. Setup once
+    /// wrote without reading back. When Windows refused, it showed Yes and
+    /// closed, and the main window then showed Off without a reason (the
+    /// guidelines check of Dec 27, 2026).
+    /// </summary>
+    private async Task WriteStartWithWindowsAsync(bool value, Task before)
+    {
+        var write = ++_startWrites;
+        await before;
+        try
+        {
+            var (on, problem) = await Task.Run(() => MainViewModel.ApplyStartWithWindows(_host, value, "setup"));
+            // A later pick is being written, and its answer is the one to show.
+            if (write != _startWrites)
+                return;
+            StartError = problem ?? "";
+            SetStartWithWindows(on);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[setup] couldn't read Start with Windows: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Ends setup from its last page, for Finish and for Skip. A first run's
+    /// Yes is written here, so Cancel on any page leaves Windows' startup apps
+    /// as they were. Issun once added itself as setup opened, two pages before
+    /// the question (the guidelines check of Dec 27, 2026). When Windows
+    /// doesn't take that Yes, the page says so and shows No, and setup stays
+    /// open for the reason to be read. The next Finish or Skip closes it.
+    /// </summary>
+    private async Task FinishAsync(string button)
+    {
+        if (_finishing)
+            return;
+        _finishing = true;
+        try
+        {
+            if (_startUnwritten)
             {
-                try { _host.StartWithWindows = value; }
-                catch (Exception ex) { Log.Write($"[setup] couldn't change Start with Windows: {ex.Message}"); }
-            });
+                _startUnwritten = false;
+                Log.Write($"[setup] {button}: the first run's Yes is written now");
+                _startChange = WriteStartWithWindowsAsync(true, _startChange);
+                await _startChange;
+                if (StartError.Length > 0)
+                {
+                    Log.Write($"[setup] {button}: setup stays open, because Windows didn't take the choice");
+                    return;
+                }
+            }
+            else
+                await _startChange;
+            Log.Write($"[setup] {button}: setup finished");
+            CloseRequested?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[setup] {button} failed on the Start with Windows page: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            _finishing = false;
         }
     }
 
@@ -325,8 +403,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     {
         if (!Set(ref _startWithWindows, on, nameof(StartWithWindows)))
             return false;
-        Raise(nameof(LaunchYes));
-        Raise(nameof(LaunchNo));
+        Raise(nameof(LaunchIndex));
         return true;
     }
 
@@ -341,10 +418,11 @@ public sealed class SetupViewModel : Observable, IDisposable
             // true for the whole first session, so Set up again later in it
             // turned the entry back on after the person had picked No (code
             // review, Nov 27, 2026). Set up again shows what Windows has.
-            if (!on && firstRun)
-                StartWithWindows = true;
-            else
-                SetStartWithWindows(on);
+            // The page shows that Yes, and FinishAsync writes it.
+            _startUnwritten = !on && firstRun;
+            if (_startUnwritten)
+                Log.Write("[setup] first run: Yes is picked for Launch on startup, and is written when Finish or Skip ends setup");
+            SetStartWithWindows(on || _startUnwritten);
         }
         catch (Exception ex)
         {

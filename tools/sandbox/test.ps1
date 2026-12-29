@@ -331,6 +331,7 @@ if ($Step -in @("all","first")) {
     Shot "setup-page-2-radios" $w
     Expect "Skip on the last page" (SkipShown)
     Expect "Yes is picked on a first run" (Picked "LaunchYes")
+    Expect "a first run's Yes isn't written before Finish or Skip" (-not (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
     Pick "LaunchNo"; Start-Sleep 2
     Expect "No removes Issun from startup" (-not (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Issun)
     Pick "LaunchYes"; Start-Sleep 2

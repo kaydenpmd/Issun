@@ -50,14 +50,15 @@ public static class TrayText
     /// <summary>The song's line within <paramref name="room"/> characters. The artist is cut first, and then the title.</summary>
     private static string Song(string title, string artist, int room)
     {
-        var line = InOwnOrder(title) + Separator + InOwnOrder(artist);
+        var first = InOwnOrder(title) + Separator;
+        var line = first + InOwnOrder(artist);
         if (line.Length <= room)
             return line;
         // A name's marks go around what's left of it, so a cut name is still
         // closed, and they count toward the room.
-        var forArtist = room - InOwnOrder(title).Length - Separator.Length - MarksAround(artist);
+        var forArtist = room - first.Length - MarksAround(artist);
         return forArtist >= 2
-            ? InOwnOrder(title) + Separator + InOwnOrder(Cut(artist, forArtist))
+            ? first + InOwnOrder(Cut(artist, forArtist))
             : InOwnOrder(Cut(title, room - MarksAround(title)));
     }
 

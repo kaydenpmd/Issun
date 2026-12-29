@@ -52,7 +52,7 @@ public sealed class PresenceWorker : IPresenceWorker
 
     // Discord is there and doesn't answer, as while it starts, or it turns the
     // connection down. The reason is in the log's "[rpc] Discord not
-    // reachable" line and not in the window, since Dec 29, 2026.
+    // reachable" line, not in the window.
     internal const string NotRespondingDetail = "Discord isn't responding. Issun will keep trying by itself.";
 
     internal const string RefusedDetail = "Discord refused the connection. Issun will keep trying by itself.";

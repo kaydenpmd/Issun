@@ -4,10 +4,11 @@ namespace Issun.Core.Tests.Presentation;
 
 public class WindowPlacementTests
 {
-    // The main window's smallest inside, with the frame Windows 11 gave it in the lab at each scale.
+    // The main window's smallest inside, with the frame Windows 11 gives a
+    // normal window's style at 100% and at 150% (AdjustWindowRectExForDpi).
     [Theory]
     [InlineData(96u, 16, 39, 536, 519)]
-    [InlineData(144u, 24, 58, 804, 778)]
+    [InlineData(144u, 22, 56, 802, 776)]
     public void The_outside_is_the_inside_at_the_scale_with_the_frame(uint dpi, int frameWidth, int frameHeight, int width, int height) =>
         Assert.Equal((width, height), WindowPlacement.Outside(520, 480, dpi, frameWidth, frameHeight));
 

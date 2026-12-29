@@ -241,11 +241,13 @@ public static class WindowFit
         var first = WindowPlacement.Into(place.X, place.Y, w, h, area.X, area.Y, area.Width, area.Height);
         appWindow.Move(new PointInt32(first.X, first.Y));
 
-        (w, h) = Outside(hwnd, place.Width, place.Height);
+        var dpi = Native.GetDpiForWindow(hwnd);
+        var frame = Frame(hwnd, dpi);
+        (w, h) = WindowPlacement.Outside(place.Width, place.Height, dpi, frame.Width, frame.Height);
         // Windows' frame has an unseen border at the left, right and bottom,
         // half the frame's width each, which hangs over the screen's edge
         // when a window touches it. A window left there goes back there.
-        var border = Frame(hwnd, Native.GetDpiForWindow(hwnd)).Width / 2;
+        var border = frame.Width / 2;
         var fit = WindowPlacement.Into(
             place.X, place.Y, w, h, area.X - border, area.Y, area.Width + 2 * border, area.Height + border);
         appWindow.MoveAndResize(new RectInt32(fit.X, fit.Y, fit.Width, fit.Height));
@@ -264,7 +266,7 @@ public static class WindowFit
             return Native.DefSubclassProc(hwnd, msg, wParam, lParam);
         }
         var result = Native.DefSubclassProc(hwnd, msg, wParam, lParam);
-        if (!Fittings.TryGetValue(hwnd, out var fitted))
+        if (msg is not (Native.WM_GETMINMAXINFO or Native.WM_DPICHANGED) || !Fittings.TryGetValue(hwnd, out var fitted))
             return result;
         if (msg == Native.WM_GETMINMAXINFO)
         {
@@ -281,7 +283,7 @@ public static class WindowFit
             Marshal.WriteInt32(lParam, 24, w);
             Marshal.WriteInt32(lParam, 28, h);
         }
-        else if (msg == Native.WM_DPICHANGED)
+        else
         {
             SetIcons(hwnd, fitted.Name);
         }

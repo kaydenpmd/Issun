@@ -13,8 +13,7 @@ Discord's desktop app, app-1.0.9268, on the owner's PC:
 - the tray icon (`systemtray/win32/tray*.png`) is the logomark alone in white,
   no disc, spanning the frame less 1 px each side, with a soft black halo
   around it (one pixel at 16 px, two at 20 to 32, three at 40 and 48, four at
-  64), so it shows on
-  a light taskbar too.
+  64), so it shows on a light taskbar too.
 The design library has the captures and numbers
 (`design-research/discord/windows-icons/`).
 

@@ -40,22 +40,13 @@ CARD_STYLE = """
 """
 # libadwaita's --border-color is the text color at 15%.
 STROKE_ALPHA = 0.15
+# --screenshot's picture has this many pixels for each point, as a screen at 200% has.
+PICTURE_SCALE = 2
 QR_SIZE = 200
 # The QR code's two colors, black on white, or white on black in the dark style, as
 # Windows draws it (the owner, Nov 12, 2026).
 BLACK = Gdk.RGBA(red=0, green=0, blue=0, alpha=1)
 WHITE = Gdk.RGBA(red=1, green=1, blue=1, alpha=1)
-
-
-def _rounded(x, y, width, height, radius):
-    rect = Graphene.Rect().init(x, y, width, height)
-    # GskRoundedRect has no GType, so init_from_rect() returns the struct it was called
-    # on, which PyGObject frees with the temporary Gsk.RoundedRect(). Using that return
-    # value read freed memory: no cover, and parts of the page blank, in CI runs
-    # 51226636477 to 51245179990.
-    rounded = Gsk.RoundedRect()
-    rounded.init_from_rect(rect, radius)
-    return rect, rounded
 
 
 def _alpha(color, alpha):
@@ -78,17 +69,19 @@ def _shrunk(texture, width, height):
 
 
 class Cover(Gtk.Widget):
-    """A cover in a square, with a hairline in GNOME's border color round its edge. One
-    that isn't square shows whole, in the middle of the square, with the hairline at its
-    own edges, where GNOME Shell squeezes it into the square. With no cover, a plain
-    square in the same place, with no hairline, because it isn't a picture (global
-    CLAUDE.md, the exception for pictures).
+    """A cover in a square, with a hairline in GNOME's border color over its outermost
+    pixels, one pixel of the screen wide. One that isn't square shows whole, in the middle
+    of the square, with the hairline at its own edges, where GNOME Shell squeezes it into
+    the square. With no cover, a plain square in the same place, with no hairline, because
+    it isn't a picture (global CLAUDE.md, the exception for pictures).
 
     The cover is shrunk to the screen's own pixels and drawn one to one, so it's as
     sharp at 150% as at 200%. GNOME Shell shrinks it to a whole scale, 200% for a screen
     at 150%, and the graphics card shrinks that again."""
 
     __gtype_name__ = "IssunCover"
+    # The pixels for each point in --screenshot's picture, which aren't the screen's.
+    picture_scale = None
 
     def __init__(self):
         super().__init__(accessible_role=Gtk.AccessibleRole.IMG)
@@ -110,22 +103,36 @@ class Cover(Gtk.Widget):
         # Every edge on a whole pixel, wherever the scale and the scrolling put the cover.
         snapshot.set_snap(Gsk.RECT_SNAP_ROUND)
         if self._texture is None:
-            rect, rounded = _rounded(0, 0, COVER_SIZE, COVER_SIZE, EMPTY_RADIUS)
+            square = Graphene.Rect().init(0, 0, COVER_SIZE, COVER_SIZE)
+            # GskRoundedRect has no GType, so init_from_rect() returns the struct it was
+            # called on, which PyGObject frees with the temporary Gsk.RoundedRect(). Using
+            # that return value read freed memory: no cover, and parts of the page blank, in
+            # CI runs 51226636477 to 51245179990.
+            rounded = Gsk.RoundedRect()
+            rounded.init_from_rect(square, EMPTY_RADIUS)
             snapshot.push_rounded_clip(rounded)
-            snapshot.append_color(_alpha(color, EMPTY_ALPHA), rect)
+            snapshot.append_color(_alpha(color, EMPTY_ALPHA), square)
             snapshot.pop()
             return
-        scale = self.get_native().get_surface().get_scale()
+        scale = self.picture_scale or self.get_native().get_surface().get_scale()
         side = round(COVER_SIZE * scale)
         longer = max(self._texture.get_width(), self._texture.get_height())
         # The Shell's rounding, which adds a half and cuts the rest off.
         width, height = (max(1, int(n * side / longer + 0.5)) for n in (self._texture.get_width(), self._texture.get_height()))
         if self._drawn is None or (self._drawn.get_width(), self._drawn.get_height()) != (width, height):
             self._drawn = _shrunk(self._texture, width, height)
-        rect, outline = _rounded((side - width) // 2 / scale, (side - height) // 2 / scale, width / scale, height / scale, 0)
-        snapshot.append_texture(self._drawn, rect)
+        left, top = (side - width) // 2, (side - height) // 2
+
+        def pixels(x, y, across, down):
+            return Graphene.Rect().init((left + x) / scale, (top + y) / scale, across / scale, down / scale)
+
+        snapshot.append_texture(self._drawn, pixels(0, 0, width, height))
+        # The hairline is four rectangles, because append_border() doesn't put a border on
+        # whole pixels (gtksnapshot.c, GTK 4.24.2).
         stroke = _alpha(color, STROKE_ALPHA)
-        snapshot.append_border(outline, [1, 1, 1, 1], [stroke, stroke, stroke, stroke])
+        for edge in (pixels(0, 0, width, 1), pixels(0, height - 1, width, 1),
+                     pixels(0, 1, 1, height - 2), pixels(width - 1, 1, 1, height - 2)):
+            snapshot.append_color(stroke, edge)
 
 
 class NowPlayingCard(Gtk.Box):
@@ -243,8 +250,8 @@ def text_label(text, links=True):
     return label
 
 
-def render_png(window, path, scale=2):
-    """Renders the window's last frame to a PNG at scale times its size, for --screenshot.
+def render_png(window, path):
+    """Renders the window's last frame to a PNG at PICTURE_SCALE, for --screenshot.
     Returns the picture's size. The frame is drawn at its own size, which can be larger
     than the window's. Drawn at get_width() by get_height(), 590 by 810, it was squeezed,
     and the QR code's modules came out 5.93 pixels high at 2x, not 6 (CI run
@@ -252,10 +259,10 @@ def render_png(window, path, scale=2):
     image = Gtk.WidgetPaintable.new(window).get_current_image()
     width, height = image.get_intrinsic_width(), image.get_intrinsic_height()
     snapshot = Gtk.Snapshot.new()
-    snapshot.scale(scale, scale)
+    snapshot.scale(PICTURE_SCALE, PICTURE_SCALE)
     image.snapshot(snapshot, width, height)
     node = snapshot.to_node()
     renderer = window.get_renderer()
-    texture = renderer.render_texture(node, Graphene.Rect().init(0, 0, width * scale, height * scale))
+    texture = renderer.render_texture(node, Graphene.Rect().init(0, 0, width * PICTURE_SCALE, height * PICTURE_SCALE))
     texture.save_to_png(path)
     return texture.get_width(), texture.get_height()

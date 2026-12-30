@@ -13,6 +13,9 @@ import org.kde.kirigamiaddons.formcard as FormCard
 FormCard.FormCard {
     id: card
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: issun.trackTitle ? `Now Playing, ${issun.trackTitle}, ${issun.trackArtist}` : "No media playing"
+
     Item {
         id: popup
 
@@ -79,16 +82,6 @@ FormCard.FormCard {
                 leftMargin: Kirigami.Units.gridUnit
                 verticalCenter: parent.verticalCenter
             }
-            // The size it has in the popup that opens from the system tray, 193 px: the left
-            // half, less the margin and half the gap (:284 to :293), of a popup 24 grid units
-            // wide (applets/systemtray/qml/ExpandedRepresentation.qml:21) with 4 px more at
-            // each side.
-            width: Kirigami.Units.gridUnit * 10.5 + Kirigami.Units.smallSpacing
-            height: width
-            // The popup's cover is loaded for the whole height of the content, 319 px with
-            // Plasma's grid unit of 18, and has more detail for it than one loaded for its
-            // own size.
-            loadHeight: Kirigami.Units.gridUnit * 319 / 18
         }
 
         // The details column (:320 to :387).

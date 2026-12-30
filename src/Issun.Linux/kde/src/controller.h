@@ -29,8 +29,6 @@ struct Options {
     QString theme;
     bool expanded = false;
     std::optional<int> setupPage;
-    // Which of Plasma's two forms the window copies for what's playing: popup or row.
-    QString nowPlaying;
 
     // What the receiver is started with: the demo and its state. A picture is always
     // of the demo, whose receiver binds no port, opens no Discord socket and writes
@@ -59,7 +57,6 @@ class Controller : public QObject
     Q_PROPERTY(bool tailscaleMissing READ tailscaleMissing NOTIFY changed)
     Q_PROPERTY(bool funnelBusy READ funnelBusy NOTIFY changed)
     Q_PROPERTY(bool showQrCode READ showQrCode CONSTANT)
-    Q_PROPERTY(QString nowPlaying READ nowPlaying CONSTANT)
 
 public:
     Controller(const Options &options, QObject *parent = nullptr);
@@ -82,7 +79,6 @@ public:
     bool tailscaleMissing() const;
     bool funnelBusy() const { return m_funnelBusy; }
     bool showQrCode() const { return m_options.expanded; }
-    QString nowPlaying() const { return m_options.nowPlaying; }
 
     void start(QQuickWindow *window);
     // A second start of Issun, which KDBusService passes on: shows the window,

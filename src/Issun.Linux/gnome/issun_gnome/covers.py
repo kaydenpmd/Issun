@@ -1,4 +1,4 @@
-"""Cover art for the Now Playing row, fetched off the main thread and kept, as
+"""Cover art for the Now Playing card, fetched off the main thread and kept, as
 Windows' CoverLoader.cs does. The address is the one Discord was given: Apple's, from
 the catalog lookup, or Issun's own <endpoint base>/art/<hash>.jpg for a cover the
 source uploaded. The window reads Issun's own from 127.0.0.1, because the public

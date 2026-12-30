@@ -26,14 +26,7 @@ FormCard.FormCardPage {
         title: "Now Playing"
     }
 
-    // Plasma has two forms of what's playing, and --now-playing picks one, so the owner
-    // can compare them (Dec 30, 2026). The other one's file goes once they've chosen.
-    Loader {
-        Layout.fillWidth: true
-        source: issun.nowPlaying === "row" ? "NowPlayingRow.qml" : "NowPlayingPopup.qml"
-        Accessible.role: Accessible.Grouping
-        Accessible.name: issun.trackTitle ? `Now Playing, ${issun.trackTitle}, ${issun.trackArtist}` : "No media playing"
-    }
+    NowPlayingCard {}
 
     FormCard.FormHeader {
         title: "Connect Your Relay"

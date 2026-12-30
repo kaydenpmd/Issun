@@ -50,8 +50,7 @@ qt_add_qml_module(issun-kde
         qml/MainPage.qml
         qml/ProblemMessages.qml
         qml/Cover.qml
-        qml/NowPlayingPopup.qml
-        qml/NowPlayingRow.qml
+        qml/NowPlayingCard.qml
         qml/CopyButton.qml
         qml/SourceCard.qml
         qml/DiagnosticsPage.qml

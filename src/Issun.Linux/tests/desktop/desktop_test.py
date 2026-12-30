@@ -9,10 +9,11 @@ It drives the window through the accessibility bus:
    setup's second step with the Port row, as the main page has it, and the main page
    with the QR code open, which says nothing about Tailscale's Funnel being off. On
    GNOME, the main menu with Keyboard Shortcuts in it, and the dialog that Ctrl+?
-   opens, and Tab reaches what's playing. On KDE, the passive notification after Copy Endpoint to Clipboard. Then the
-   window's own --screenshot. Each GNOME picture's cover is checked for a picture of its
-   own.
-2. A wide cover and a tall one show whole, in the middle of a square one's place.
+   opens, and Tab reaches what's playing. On KDE, the passive notification after Copy
+   Endpoint to Clipboard. Then the window's own --screenshot. Each GNOME picture's cover
+   is checked for a picture of its own.
+2. A square cover is as large as in the desktop's own media player. A wide one and a tall
+   one show whole, in the middle of its place. Each one's hairline is a pixel wide.
 3. Setup opens on the first run and closes after Finish. Once the person turns Start at
    login off, Set Up Again leaves it off, in the same session.
 4. A fake source pushes a song, and the window and a fake Discord get it.
@@ -56,8 +57,8 @@ APP_HOME = Path.home() / ".var" / "app" / APP
 SONGS = APP_HOME / "demo-songs"
 DEMO_SONGS = f"ISSUN_DEMO_SONGS={SONGS}"
 # The covers the test draws: each shape with its size in pixels. A band of its own color
-# crosses each of a cover's two ends, a fifth of its length, which a crop to a square
-# would cut away. It's wider than the round corners, so it reaches the cover's edges.
+# crosses each of a cover's two ends, an eighth of its length, which a crop to a square
+# would cut away.
 COVERS = {"square": (360, 360), "wide": (640, 360), "tall": (360, 640)}
 BANDS = ((255, 0, 255), (0, 255, 0))
 # Setup's title, which shows while setup is open.
@@ -311,7 +312,7 @@ def check_cover(results, path, cover, frame, what):
     (x, y, width, height), points = cover
     left, top, pixels = frame
     scale = pixels / points
-    # 4 points in from each edge leaves out the hairline and the rounded corners.
+    # 4 points in from each edge leaves out the hairline.
     box = tuple(round(v) for v in (left + (x + 4) * scale, top + (y + 4) * scale,
                                    left + (x + width - 4) * scale, top + (y + height - 4) * scale))
     value = spread(path, box)
@@ -322,7 +323,7 @@ def draw_cover(path, size):
     """A gray cover with one of BANDS across each of its ends."""
     width, height = size
     image = Image.new("RGB", size, (128, 128, 128))
-    across, down = (width // 5, height) if width >= height else (width, height // 5)
+    across, down = (width // 8, height) if width >= height else (width, height // 8)
     image.paste(BANDS[0], (0, 0, across, down))
     image.paste(BANDS[1], (width - across, height - down, width, height))
     # The demo's covers are JPEGs, and without subsampling each band is one even color.
@@ -330,17 +331,36 @@ def draw_cover(path, size):
 
 
 def cover_box(path):
-    """Where one of draw_cover()'s covers is in a picture, as its left, top, right and bottom
-    in pixels, or None when it doesn't show both its ends."""
+    """Where one of draw_cover()'s covers is in a picture, inside its hairline, as its left,
+    top, right and bottom in pixels, or None when it doesn't show both its ends."""
     with Image.open(path) as picture:
         image = picture.convert("RGB")
     ends = []
     for color in BANDS:
         red, green, blue = ImageChops.difference(image, Image.new("RGB", image.size, color)).split()
         furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-        # The darkened copy of the cover behind KDE's popup has bands too, about 50 away.
+        # The hairline over a band is 30 away or more, and so are the bands of the darkened
+        # copy of the cover on KDE.
         ends.append(furthest.point(lambda v: 255 if v < 24 else 0).getbbox())
     return (*ends[0][:2], *ends[1][2:]) if all(ends) else None
+
+
+def hairline(path, box):
+    """How many pixels wide the hairline is at the left, top, right and bottom of the cover
+    that cover_box() found at BOX: the pixels of one color, going out from the cover. It
+    looks near the corners, where each edge has one of the two bands."""
+    with Image.open(path) as picture:
+        image = picture.convert("RGB")
+    left, top, right, bottom = box
+
+    def width(x, y, across, down):
+        color, count = image.getpixel((x, y)), 1
+        while count < 9 and image.getpixel((x + across * count, y + down * count)) == color:
+            count += 1
+        return count
+
+    return [width(left - 1, top + 2, -1, 0), width(left + 2, top - 1, 0, -1),
+            width(right, bottom - 3, 1, 0), width(right - 3, bottom, 0, 1)]
 
 
 def check_picture(results, path, scheme, what, page=False):
@@ -355,10 +375,10 @@ def check_picture(results, path, scheme, what, page=False):
 
 
 class Gnome:
-    # The window's forms for what's playing, by a name for their pictures, with the options
-    # that pick each.
-    forms = {"": ()}
     name = "gnome"
+    # The side of a square cover in --screenshot's picture, 2 pixels a point: GNOME Shell's
+    # is 48 points.
+    cover_side = 96
 
     def __init__(self, out):
         self.out = out
@@ -608,7 +628,8 @@ class Gnome:
 
 class Kde:
     name = "kde"
-    forms = {"": (), "-row": ("--now-playing", "row")}
+    # At 4 pixels a point: the cover in the popup of Plasma's Media Player is 193 points.
+    cover_side = 772
 
     def __init__(self, out):
         self.out = out
@@ -926,13 +947,13 @@ def finish_setup(results, opened, closed):
     results.need(wait_text(SETUP, 20, present=False), closed)
 
 
-def render(desktop, results, out, scheme, name, songs, *options):
+def render(desktop, results, out, scheme, name, songs):
     """The window's own picture, with nothing round it, which GTK draws on GNOME at 2 pixels
-    a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs, and OPTIONS
-    go to Issun. Returns its copy in OUT, or None when --screenshot failed."""
+    a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs. Returns its
+    copy in OUT, or None when --screenshot failed."""
     path = APP_HOME / "pictures" / f"{name}-{scheme}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    app = App(out, name, "--screenshot", str(path), "--expanded", *options, env=[f"ISSUN_DEMO_SONGS={songs}"])
+    app = App(out, name, "--screenshot", str(path), "--expanded", env=[f"ISSUN_DEMO_SONGS={songs}"])
     code = app.wait(90)
     if code is None:
         app.kill()
@@ -992,31 +1013,32 @@ def pictures(desktop, results, out, scheme):
 
 
 def covers(desktop, results, out, scheme):
-    """A cover that isn't square shows whole, in the middle of a square one's place, in each
-    form the window has for what's playing."""
+    """A square cover is as large as in the desktop's own media player, and one that isn't
+    square shows whole, in the middle of its place. Each has a hairline of one pixel."""
     clear_state()
-    folders = {}
+    places = {}
     for shape, size in COVERS.items():
-        songs = folders[shape] = APP_HOME / f"{shape}-cover"
+        songs = APP_HOME / f"{shape}-cover"
         (songs / "covers").mkdir(parents=True)
         draw_cover(songs / "covers" / "cover.jpg", size)
         (songs / "songs.json").write_text(json.dumps([{"title": f"A {shape} cover", "artist": "The desktop test", "cover": "cover.jpg"}]))
-    for form, options in desktop.forms.items():
-        places = {}
-        for shape, songs in folders.items():
-            path = render(desktop, results, out, scheme, f"{shape}-cover{form}", songs, *options)
-            places[shape] = path and cover_box(path)
-        results.need(places["square"], f"a square cover shows{form}", str(places["square"]))
-        left, top, right, bottom = places.pop("square")
-        side = right - left
-        results.check(side == bottom - top, f"and is square{form}", f"{side} by {bottom - top} pixels")
-        for shape, place in places.items():
-            width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
-            x, y = left + (side - width) / 2, top + (side - height) / 2
-            expected = (x, y, x + width, y + height)
-            # 4 pixels, for the hairline, which hides an edge, and for whole points.
-            results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 4,
-                          f"a {shape} cover shows whole, in the middle{form}", f"{place}, and {expected} expected")
+        path = render(desktop, results, out, scheme, f"{shape}-cover", songs)
+        place = places[shape] = path and cover_box(path)
+        lines = place and hairline(path, place)
+        results.check(lines == [1, 1, 1, 1], f"a {shape} cover's hairline is one pixel wide", f"{lines} at its left, top, right and bottom")
+    results.need(places["square"], "a square cover shows", str(places["square"]))
+    left, top, right, bottom = places.pop("square")
+    side = right - left
+    # The hairline is over the cover's outermost pixels, one at each side.
+    results.check(side == bottom - top == desktop.cover_side - 2, "and is as large as in the desktop's own player",
+                  f"{side + 2} by {bottom - top + 2} pixels, and {desktop.cover_side} expected")
+    for shape, place in places.items():
+        width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
+        x, y = left + (side - width) / 2, top + (side - height) / 2
+        expected = (x, y, x + width, y + height)
+        # 2 pixels, for the hairline and for whole pixels.
+        results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 2,
+                      f"a {shape} cover shows whole, in the middle", f"{place}, and {expected} expected")
 
 
 def behavior(desktop, results, out, scheme):

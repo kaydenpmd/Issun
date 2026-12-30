@@ -13,9 +13,6 @@
 //   --theme light|dark    the Breeze color scheme to draw in
 //   --expanded            open the QR code before a screenshot
 //   --setup-page N        open setup at step N (0 to 2) before a screenshot
-//   --now-playing popup|row
-//                         show what's playing as Plasma's Media Player popup does, which
-//                         is the default, or as its lock screen's row does
 
 #include "controller.h"
 
@@ -119,7 +116,6 @@ int main(int argc, char *argv[])
         {QStringLiteral("theme"), QStringLiteral("The color scheme to draw in: light or dark."), QStringLiteral("THEME")},
         {QStringLiteral("expanded"), QStringLiteral("Open the QR code before a screenshot.")},
         {QStringLiteral("setup-page"), QStringLiteral("Open setup at this step before a screenshot."), QStringLiteral("N")},
-        {QStringLiteral("now-playing"), QStringLiteral("How to show what’s playing: popup or row."), QStringLiteral("FORM"), QStringLiteral("popup")},
     });
     parser.process(app);
 
@@ -135,11 +131,6 @@ int main(int argc, char *argv[])
     options.theme = parser.value(QStringLiteral("theme"));
     if (!options.theme.isEmpty() && options.theme != u"light" && options.theme != u"dark") {
         fail(QStringLiteral("--theme takes light or dark"));
-        ok = false;
-    }
-    options.nowPlaying = parser.value(QStringLiteral("now-playing"));
-    if (options.nowPlaying != u"popup" && options.nowPlaying != u"row") {
-        fail(QStringLiteral("--now-playing takes popup or row"));
         ok = false;
     }
     if (!ok)

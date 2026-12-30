@@ -37,7 +37,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from . import portal, prefs, text  # noqa: E402
 from .receiver import Receiver, in_flatpak  # noqa: E402
 from .welcome import Setup  # noqa: E402
-from .widgets import render_png  # noqa: E402
+from .widgets import PICTURE_SCALE, render_png  # noqa: E402
 from .window import Window  # noqa: E402
 
 APP_ID = "io.github.kaydenpmd.Issun"
@@ -280,6 +280,7 @@ class Application(Adw.Application):
         """Waits for the demo's first snapshot and for a cover being fetched, then for
         the window to draw, then draws it to the file and quits."""
         options = self.options
+        self.window.playing.cover.picture_scale = PICTURE_SCALE
         if options.expanded:
             self.window.source.code_row.set_expanded(True)
         waited = 0

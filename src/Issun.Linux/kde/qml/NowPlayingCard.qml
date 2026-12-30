@@ -99,49 +99,41 @@ FormCard.FormCard {
                 Layout.fillHeight: true
             }
 
-            Kirigami.Heading {
+            Line {
                 level: 1
                 color: popup.textColor
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                fontSizeMode: Text.VerticalFit
-                elide: Text.ElideRight
                 // The widget's own words when nothing plays.
                 text: issun.trackTitle || "No media playing"
-                Layout.fillWidth: true
                 Layout.maximumHeight: Kirigami.Units.gridUnit * 5
             }
 
-            Kirigami.Heading {
+            Line {
                 level: 2
-                visible: text.length > 0
                 color: popup.textColor
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                fontSizeMode: Text.VerticalFit
-                elide: Text.ElideRight
                 text: issun.trackArtist
-                Layout.fillWidth: true
-                Layout.maximumHeight: Kirigami.Units.gridUnit * 2
             }
 
-            Kirigami.Heading {
+            Line {
                 level: 3
                 opacity: 0.75
-                visible: text.length > 0
                 color: popup.textColor
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                fontSizeMode: Text.VerticalFit
-                elide: Text.ElideRight
                 text: issun.trackAlbum
-                Layout.fillWidth: true
-                Layout.maximumHeight: Kirigami.Units.gridUnit * 2
             }
 
             Item {
                 Layout.fillHeight: true
             }
         }
+    }
+
+    // One of the column's lines. It wraps, and shrinks to its height when it's long.
+    component Line: Kirigami.Heading {
+        visible: text.length > 0
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        fontSizeMode: Text.VerticalFit
+        elide: Text.ElideRight
+        Layout.fillWidth: true
+        Layout.maximumHeight: Kirigami.Units.gridUnit * 2
     }
 }

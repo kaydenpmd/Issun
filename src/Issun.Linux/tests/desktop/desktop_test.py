@@ -16,7 +16,8 @@ It drives the window through the accessibility bus:
    one show whole, in the middle of its place. Each one's hairline is a pixel wide.
 3. Setup opens on the first run and closes after Finish. Once the person turns Start at
    login off, Set Up Again leaves it off, in the same session.
-4. A fake source pushes a song, and the window and a fake Discord get it.
+4. A fake source pushes a song, and the window and a fake Discord get it. KDE's window
+   shows its album too.
 5. With Discord gone, the window says so, and the message goes when Discord is back.
    The window says nothing about Tailscale, which doesn't run.
 6. Closing the window leaves the receiver running. The source goes quiet, and the
@@ -376,9 +377,9 @@ def check_picture(results, path, scheme, what, page=False):
 
 class Gnome:
     name = "gnome"
-    # The side of a square cover in --screenshot's picture, 2 pixels a point: GNOME Shell's
-    # is 48 points.
-    cover_side = 96
+    # GNOME Shell's own card: the side of a square cover, 48 points, in --screenshot's
+    # picture at 2 pixels a point, and whether there's an album.
+    cover_side, album = 96, False
 
     def __init__(self, out):
         self.out = out
@@ -628,8 +629,8 @@ class Gnome:
 
 class Kde:
     name = "kde"
-    # At 4 pixels a point: the cover in the popup of Plasma's Media Player is 193 points.
-    cover_side = 772
+    # The popup of Plasma's Media Player: its cover is 193 points, at 4 pixels a point.
+    cover_side, album = 772, True
 
     def __init__(self, out):
         self.out = out
@@ -1067,6 +1068,7 @@ def behavior(desktop, results, out, scheme):
         status = push(port, key)
         results.need(status == 204, "a pushed song is accepted", f"HTTP {status}")
         results.check(wait_text("Chart", 20), "the window shows the song")
+        results.check(bool(atspi.named(window_app(), SONG["album"])) == desktop.album, "and its album, if the desktop's own player shows one")
         sent = wait_until(lambda: [a for a in discord.activities if "Chart" in json.dumps(a)], 20)
         results.check(bool(sent), "Discord gets the song")
         time.sleep(2)

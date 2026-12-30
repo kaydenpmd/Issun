@@ -9,7 +9,7 @@ It drives the window through the accessibility bus:
    setup's second step with the Port row, as the main page has it, and the main page
    with the QR code open, which says nothing about Tailscale's Funnel being off. On
    GNOME, the main menu with Keyboard Shortcuts in it, and the dialog that Ctrl+?
-   opens. On KDE, the passive notification after Copy Endpoint to Clipboard. Then the
+   opens, and Tab reaches what's playing. On KDE, the passive notification after Copy Endpoint to Clipboard. Then the
    window's own --screenshot. Each GNOME picture's cover is checked for a picture of its
    own.
 2. A wide cover and a tall one show whole, in the middle of a square one's place.
@@ -385,7 +385,7 @@ class Gnome:
     # a keyboard.
     KEYBOARD = f"(globalThis.issunKeyboard ??= {SEAT}.create_virtual_device(1))"
     # X11's key values, which Clutter takes.
-    ESCAPE, CONTROL, QUESTION = 0xFF1B, 0xFFE3, 0x3F
+    ESCAPE, CONTROL, QUESTION, TAB = 0xFF1B, 0xFFE3, 0x3F, 0xFF09
 
     # Issun's windows, in GNOME Shell's JavaScript.
     WINDOWS = f"global.display.list_all_windows().filter(w => w.get_wm_class() === {APP!r})"
@@ -501,6 +501,22 @@ class Gnome:
             self.picture(path)
             check_picture(results, path, scheme, "the keyboard shortcuts", page=True)
             dump(self.out, "shortcuts")
+            self.keys(self.ESCAPE)
+            time.sleep(1)
+        song = self.tab_to_song()
+        results.check(bool(song), "Tab reaches what's playing, for a screen reader", repr(song))
+
+    def tab_to_song(self):
+        """Presses Tab until the card for what's playing has the focus, and returns the name
+        that a screen reader reads there. The card is the parent of its cover."""
+        covers = atspi.named(window_app(), "Cover", role="image")
+        card = covers[0].get_parent() if covers else None
+        for _ in range(30 if card else 0):
+            self.keys(self.TAB)
+            time.sleep(0.3)
+            if "focused" in atspi.states_of(card):
+                return atspi.safe(card.get_name, "")
+        return None
 
     def close_window(self):
         say(f"closed: {self.js(f'(() => {{ const ws = {self.WINDOWS}; ws.forEach(w => w.delete(global.get_current_time())); return ws.map(w => w.get_title()); }})()')}")

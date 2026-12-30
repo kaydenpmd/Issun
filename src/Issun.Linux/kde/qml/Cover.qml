@@ -11,6 +11,8 @@ Item {
     id: cover
 
     property url source
+    // The height, in points, that Qt loads the picture for.
+    property real loadHeight: height
     // A cover that fails, or isn't whole after 15 seconds, is asked for again after a
     // minute, as on Windows and GNOME. Only the test sets other times.
     property int timeLimit: 15000
@@ -58,13 +60,13 @@ Item {
         visible: !cover.ready
     }
 
-    // Qt shrinks the picture for the size asked for as it loads it, as it does for Plasma's
-    // Media Player (plasma-workspace v6.8.4, applets/mediacontroller/AlbumArtStackView.qml:55).
-    // Plasma's fillMode, PreserveAspectFit (:165), has Qt load a picture that covers the
-    // item, which the graphics card then shrinks again to fit. It also places the picture at
-    // a point that's cut down to a whole number (qquickimage.cpp, updatePaintNode()), where
-    // the hairline of one that isn't square missed its edge by up to a point. Here the item
-    // has the picture's own shape, so the picture is loaded at the size it's drawn at.
+    // Scaled as Plasma scales a cover, in its Media Player (plasma-workspace v6.8.4,
+    // applets/mediacontroller/AlbumArtStackView.qml:55, :165) and on its lock screen
+    // (plasma-desktop v6.8.4, desktoppackage/contents/lockscreen/MediaControls.qml:37, :39):
+    // Qt loads the picture at the height asked for, and the graphics card draws that at the
+    // item's size. PreserveAspectFit places a picture at a point that's cut down to a whole
+    // number (qquickimage.cpp, updatePaintNode()), where the hairline of one that isn't
+    // square missed its edge by up to a point. So the item has the picture's own shape.
     Image {
         id: image
 
@@ -75,7 +77,8 @@ Item {
         width: cover.whole(implicitWidth * fit)
         height: cover.whole(implicitHeight * fit)
         source: String(cover.source) === cover.failed ? "" : cover.source
-        sourceSize: Qt.size(cover.width * Screen.devicePixelRatio, cover.height * Screen.devicePixelRatio)
+        sourceSize.height: cover.loadHeight * Screen.devicePixelRatio
+        fillMode: Image.PreserveAspectFit
         asynchronous: true
         onSourceChanged: limit.restart()
         onStatusChanged: {

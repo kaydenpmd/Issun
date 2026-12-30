@@ -134,12 +134,14 @@ class NowPlayingCard(Gtk.Box):
     ellipsis when it's long (js/ui/messageList.js, Message and MediaMessage). The Shell
     starts the text at the cover's top. Its header with the player's name and its
     buttons are left out, because Issun can't control what plays, and the card keeps the
-    padding it has at its other three sides at its top."""
+    padding it has at its other three sides at its top. It takes the keyboard's focus, as
+    the Shell's does and as the rows under it do, and a screen reader then reads the song."""
 
     __gtype_name__ = "IssunNowPlayingCard"
 
     def __init__(self):
-        super().__init__(spacing=CARD_GAP, css_classes=["card", "now-playing-card"])
+        super().__init__(spacing=CARD_GAP, css_classes=["card", "now-playing-card"],
+                         accessible_role=Gtk.AccessibleRole.GROUP, focusable=True)
         provider = Gtk.CssProvider()
         provider.load_from_string(CARD_STYLE)
         Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -154,9 +156,14 @@ class NowPlayingCard(Gtk.Box):
         lines.append(self._artist)
         self.append(lines)
 
+    def do_focus(self, _direction):
+        # GtkBox offers the focus only to its children (gtkbox.c:257), and none here takes it.
+        return not self.is_focus() and self.grab_focus()
+
     def set_song(self, title, artist=""):
         self._title.set_text(title)
         self._artist.set_text(artist)
+        self.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION], [title, artist])
 
 
 class QrCode(Gtk.Widget):

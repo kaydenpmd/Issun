@@ -85,6 +85,10 @@ FormCard.FormCard {
             // each side.
             width: Kirigami.Units.gridUnit * 10.5 + Kirigami.Units.smallSpacing
             height: width
+            // The popup's cover is loaded for the whole height of the content, 319 px with
+            // Plasma's grid unit of 18, and has more detail for it than one loaded for its
+            // own size.
+            loadHeight: Kirigami.Units.gridUnit * 319 / 18
         }
 
         // The details column (:320 to :387).

@@ -11,11 +11,38 @@ Item {
     id: cover
 
     property url source
+    // A cover that fails, or isn't whole after 15 seconds, is asked for again after a
+    // minute, as on Windows and GNOME. Only the test sets other times.
+    property int timeLimit: 15000
+    property int retryAfter: 60000
+    // The cover that failed, for that minute.
+    property string failed
+
+    function fail(reason) {
+        issun.log(`[ui] couldn't load the cover from ${String(cover.source).split("?")[0].slice(0, 80)}${reason}`);
+        cover.failed = String(cover.source);
+        retry.restart();
+    }
 
     implicitWidth: Kirigami.Units.iconSizes.large
     implicitHeight: Kirigami.Units.iconSizes.large
     Accessible.role: Accessible.Graphic
     Accessible.name: "Cover"
+
+    Timer {
+        id: limit
+        interval: cover.timeLimit
+        onTriggered: {
+            if (image.status === Image.Loading)
+                cover.fail(`: it isn't whole after ${cover.timeLimit / 1000} s`);
+        }
+    }
+
+    Timer {
+        id: retry
+        interval: cover.retryAfter
+        onTriggered: cover.failed = ""
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -33,7 +60,7 @@ Item {
         anchors.centerIn: parent
         width: Math.round(cover.width * Math.min(shape, 1))
         height: Math.round(cover.height / Math.max(shape, 1))
-        source: cover.source
+        source: String(cover.source) === cover.failed ? "" : cover.source
         visible: status === Image.Ready
         asynchronous: true
         // Trims what the rounding above leaves over, less than a point.
@@ -45,11 +72,12 @@ Item {
         border.width: 1
         // Kirigami.Separator's own color.
         border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
+        onSourceChanged: limit.restart()
         onStatusChanged: {
             if (status === Image.Ready)
                 issun.log(`[ui] loaded the cover, ${image.sourceSize.width} by ${image.sourceSize.height} px`);
             else if (status === Image.Error)
-                issun.log(`[ui] couldn't load the cover from ${String(cover.source).split("?")[0].slice(0, 80)}`);
+                cover.fail("");
         }
     }
 }

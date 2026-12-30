@@ -86,4 +86,8 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_receiver PRIVATE ISSUN_FAKE_RECEIVER="${CMAKE_CURRENT_SOURCE_DIR}/../gnome/tests/fake_receiver.py")
     ecm_add_test(tests/tst_qrcode.cpp src/qrcode.cpp TEST_NAME tst_qrcode LINK_LIBRARIES Qt6::Quick Qt6::Test PkgConfig::QRENCODE)
     target_include_directories(tst_qrcode PRIVATE src)
+    # Of the window's QML, Cover.qml needs only Kirigami, so the test loads the file.
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Network)
+    ecm_add_test(tests/tst_cover.cpp TEST_NAME tst_cover LINK_LIBRARIES Qt6::Quick Qt6::Network Qt6::Test)
+    target_compile_definitions(tst_cover PRIVATE ISSUN_COVER_QML="${CMAKE_CURRENT_SOURCE_DIR}/qml/Cover.qml")
 endif()

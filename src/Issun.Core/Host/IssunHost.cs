@@ -151,6 +151,7 @@ public sealed class IssunHost : IIssunHost
                 PhoneSilent = last > 0 && now - last > Timing.GapThreshold,
                 PhoneVersion = _diag.PhoneVersion,
                 SourceName = _diag.SourceName,
+                SourceDevice = _diag.SourceDevice,
                 DiagSummary = _diag.Latest is null ? "" : _diag.Summary().Full,
                 Discord = _worker.Status,
                 Server = _server.Status,

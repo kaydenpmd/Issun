@@ -108,6 +108,7 @@ public sealed class PairingViewModel : Observable
         KeyChanged();
         UpdateQr();
         SourceConnected = s.LastCheckinAt > 0 && !s.PhoneSilent;
+        ConnectedTo = NowPlayingText.ConnectedTo(s.SourceName, s.SourceDevice);
     }
 
     /// <summary>
@@ -117,6 +118,10 @@ public sealed class PairingViewModel : Observable
     /// </summary>
     public bool SourceConnected { get => _sourceConnected; private set => Set(ref _sourceConnected, value); }
     private bool _sourceConnected;
+
+    /// <summary>Who is connected, for the Status card's button; null when the source says nothing about itself.</summary>
+    public string? ConnectedTo { get => _connectedTo; private set => Set(ref _connectedTo, value); }
+    private string? _connectedTo;
 
     /// <summary>The port Issun listens on, as the settings file has it. Only the file changes it, so the card reads it once.</summary>
     public string PortText => _host.Settings.Port.ToString(CultureInfo.InvariantCulture);

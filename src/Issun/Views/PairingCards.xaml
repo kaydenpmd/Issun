@@ -36,9 +36,23 @@
                     <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
                                   MinWidth="16" MinHeight="16" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
-                           Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}" />
+                <!-- The button says who is connected, as the info buttons on
+                     PowerToys' settings cards show their details in a flyout
+                     (PowerDisplayPage.xaml, VCP capabilities). -->
+                <StackPanel Orientation="Horizontal" Spacing="4"
+                            Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}">
+                    <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <Button x:Name="ConnectedInfo" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="More info"
+                            Visibility="{x:Bind v:Bind.Present(ViewModel.ConnectedTo), FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE946;" FontSize="16" />
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <TextBlock Text="{x:Bind ViewModel.ConnectedTo}" TextWrapping="Wrap" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
             </Grid>
         </tk:SettingsCard>
 

@@ -22,4 +22,14 @@ public static class NowPlayingText
         string.IsNullOrWhiteSpace(phoneVersion) || phoneVersion == "unknown" ? null
         : string.IsNullOrWhiteSpace(sourceName) ? $"Source: {phoneVersion}"
         : $"Source: {sourceName} {phoneVersion}";
+
+    /// <summary>
+    /// "Connected to Ammy on iPhone", or as much of that as the source says
+    /// about itself; null when it says nothing.
+    /// </summary>
+    public static string? ConnectedTo(string? sourceName, string? device)
+    {
+        var name = string.Join(" on ", new[] { sourceName, device }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        return name.Length == 0 ? null : $"Connected to {name}";
+    }
 }

@@ -117,6 +117,7 @@ public static class ReceiverEvents
         w.WriteBoolean("phoneSilent", s.PhoneSilent);
         w.WriteString("phoneVersion", s.PhoneVersion);
         w.WriteString("sourceName", s.SourceName);
+        w.WriteString("sourceDevice", s.SourceDevice);
         w.WriteString("diagSummary", s.DiagSummary);
 
         w.WriteStartObject("discord");

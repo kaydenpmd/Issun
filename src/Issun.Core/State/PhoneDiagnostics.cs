@@ -139,6 +139,28 @@ public sealed partial class PhoneDiagnostics : IPhoneDiagnostics
             _name = text;
     }
 
+    // The device the source runs on (device_name), which Ammy sends since Dec
+    // 30, 2026. Null until a source sends one.
+    private string? _device;
+
+    public string? SourceDevice
+    {
+        get { lock (_gate) return _device; }
+    }
+
+    /// <summary>
+    /// The device's name from <c>device_name</c>: a non-empty JSON string,
+    /// clipped to 64 code points. A push without one keeps the last. It's
+    /// never logged, because people put their own names in it.
+    /// </summary>
+    internal void RecordDevice(JsonNode? value)
+    {
+        if (Text(value, 64) is not { } text)
+            return;
+        lock (_gate)
+            _device = text;
+    }
+
     /// <summary>
     /// The source's commit from <c>app_commit</c>: a non-empty JSON string,
     /// clipped to 16 code points, which <see cref="PhoneVersionAndCommit"/>

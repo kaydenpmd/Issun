@@ -4,6 +4,7 @@
 <component type="desktop-application">
   <id>io.github.kaydenpmd.Issun</id>
   <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
   <name>Issun</name>
   <summary>Show what’s playing on Discord</summary>
   <developer id="io.github.kaydenpmd">

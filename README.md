@@ -38,3 +38,7 @@ Issun gets its updates from its own Flatpak repository, as your other Flatpak ap
 ## Connect a source
 
 Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and on Linux and its settings on the Mac show them too.
+
+## License
+
+Copyright (C) 2026 kaydenpmd. Issun is licensed under [GPL-3.0](LICENSE).

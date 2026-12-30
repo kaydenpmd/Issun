@@ -91,7 +91,8 @@ int main(int argc, char *argv[])
                      QStringLiteral("Issun"),
                      version.isEmpty() ? QStringLiteral("local") : version,
                      QStringLiteral("Show what’s playing on Discord"),
-                     KAboutLicense::Unknown);
+                     KAboutLicense::GPL_V3,
+                     QStringLiteral("© 2026 kaydenpmd"));
     // The D-Bus name KDBusService takes is the reversed domain and the component's
     // name, and in the Flatpak it has to be the app's ID.
     about.setOrganizationDomain(QByteArrayLiteral("kaydenpmd.github.io"));

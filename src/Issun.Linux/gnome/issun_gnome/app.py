@@ -32,7 +32,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
-from gi.repository import Adw, Gio, GLib  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import portal, prefs, text  # noqa: E402
 from .receiver import Receiver, in_flatpak  # noqa: E402
@@ -204,7 +204,8 @@ class Application(Adw.Application):
     def _about(self, _action, _parameter):
         self.receiver.log("[ui] menu: About Issun")
         shown = version() or (self.receiver.hello or {}).get("version") or "unknown"
-        Adw.AboutDialog(application_name="Issun", application_icon=APP_ID, version=shown).present(self.window)
+        Adw.AboutDialog(application_name="Issun", application_icon=APP_ID, version=shown, copyright="© 2026 kaydenpmd",
+                        license_type=Gtk.License.GPL_3_0_ONLY).present(self.window)
 
     def _shortcuts(self, _action, _parameter):
         """GNOME's keyboard shortcuts dialog, with the shortcuts the window has. The items

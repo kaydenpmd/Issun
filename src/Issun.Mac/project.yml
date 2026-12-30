@@ -39,6 +39,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.issun
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Issun
+        # The line under the version in About Issun.
+        INFOPLIST_KEY_NSHumanReadableCopyright: Copyright © 2026 kaydenpmd
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         # A menu bar extra and no Dock icon.
         INFOPLIST_KEY_LSUIElement: YES

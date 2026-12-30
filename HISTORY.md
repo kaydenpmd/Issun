@@ -1464,3 +1464,15 @@ The log lines about those messages went too, such as `[ui] Tailscale InfoBar: ..
 **Not checked.** The Mac's and KDE's code hasn't been compiled, and GitHub does that. The Mac's UI test, the desktop tests and the sandbox test haven't run with their changes. Nobody has seen GNOME's toasts on setup.
 
 The site's pictures show the demo with everything on in Tailscale, where no message showed, so they stay.
+
+## Dec 29, 2026: GPL-3.0, and the copyright line in About
+
+The owner chose a license for all their public repositories at about 6:22 PM that day: "i want gpl-3.0 i think for everything. use kaydenpmd, and then my government name where necessary". Issun got `LICENSE`, which is GPL-3.0's own text word for word, a License section at the end of the README, and `<project_license>` in the Flatpak's metainfo, which GNOME Software and Discover show. Every commit is the owner's or Claude's, so nobody else had to agree. QRCoder and the Community Toolkit are under MIT, and the libraries in the Flatpak are under the LGPL, which both go with GPL-3.0.
+
+**About Issun.** The Mac's had no copyright line, because the name in it was the owner's to choose. It says "Copyright © 2026 kaydenpmd" now. GNOME's and KDE's say "© 2026 kaydenpmd" and name the license. The words follow other apps, read that day:
+
+- GNOME's Text Editor has "© 2020-2025 Christian Hergert, et al.", Settings "© 1998" with GNOME's name, and Music "© The GNOME Music Developers". Text Editor and Music name their license beside it.
+- KDE's Kasts has "© 2020–2026 KDE Community", KDE Connect "© 2015–2025 KDE Connect Team", Elisa "© 2015–2026, Elisa contributors" and Dolphin "© 2006–2026 The Dolphin Developers". All four name their license.
+- On the Mac, Transmission has "Copyright © 2005–2026 The Transmission Project". Rectangle, NetNewsWire and Stats add "All rights reserved.", which would contradict GPL-3.0, and Transmission leaves it out.
+
+Nobody has seen the three About windows with their new lines yet. GitHub builds them.

@@ -47,7 +47,7 @@
                             Visibility="{x:Bind v:Bind.Present(ViewModel.ConnectedTo), FallbackValue=Collapsed}">
                         <FontIcon Glyph="&#xE946;" FontSize="16" />
                         <Button.Flyout>
-                            <Flyout Placement="BottomEdgeAlignedRight">
+                            <Flyout Placement="BottomEdgeAlignedRight" Opened="OnConnectedInfoOpened">
                                 <TextBlock Text="{x:Bind ViewModel.ConnectedTo}" TextWrapping="Wrap" />
                             </Flyout>
                         </Button.Flyout>

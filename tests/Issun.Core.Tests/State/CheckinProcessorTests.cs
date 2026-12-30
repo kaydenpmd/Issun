@@ -478,6 +478,29 @@ public class CheckinProcessorTests : IDisposable
     }
 
     [Fact]
+    public void The_devices_name_is_kept_and_never_logged()
+    {
+        using var capture = Log.Capture();
+        // A second push after a silence, so the uptime log has a line too.
+        foreach (var seq in new[] { 1, 2 })
+        {
+            _checkins.Accept(NowPlayingPush.Parse(new JsonObject
+            {
+                ["playing"] = false,
+                ["seq"] = seq,
+                ["app_name"] = "Ammy",
+                ["app_version"] = "1.0 (80)",
+                ["device_name"] = "Kitchen iPad",
+            }));
+            _clock.Advance(300);
+        }
+
+        Assert.Equal("Kitchen iPad", _diag.SourceDevice);
+        Assert.Single(GapLines());
+        Assert.DoesNotContain(capture.Lines.Concat(UptimeLines()), l => l.Contains("Kitchen", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_dropped_push_still_ends_a_silence()
     {
         using var capture = Log.Capture();

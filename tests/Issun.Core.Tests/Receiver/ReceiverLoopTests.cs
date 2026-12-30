@@ -42,6 +42,7 @@ public class ReceiverLoopTests
             LastCheckinAt = 1_800_000_000.5,
             PhoneVersion = "1.0 (296)",
             SourceName = "Ammy",
+            SourceDevice = "iPhone",
             Discord = new DiscordStatus(DiscordLinkState.Connected, "demo-user", null),
             Server = new ServerStatus(true, 8787, null),
             Tailscale = new TailscaleStatus(true, true, "issun-mac.example-tailnet.ts.net", true, true, null),
@@ -56,6 +57,7 @@ public class ReceiverLoopTests
         Assert.True(s.GetProperty("explicit").GetBoolean());
         Assert.Equal(1_800_000_000.5, s.GetProperty("lastCheckinAt").GetDouble());
         Assert.Equal("Ammy", s.GetProperty("sourceName").GetString());
+        Assert.Equal("iPhone", s.GetProperty("sourceDevice").GetString());
         Assert.Equal("connected", s.GetProperty("discord").GetProperty("state").GetString());
         Assert.True(s.GetProperty("server").GetProperty("listening").GetBoolean());
         Assert.False(s.GetProperty("server").GetProperty("portUnavailable").GetBoolean());

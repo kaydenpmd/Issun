@@ -64,6 +64,8 @@ public sealed partial class PairingCards : UserControl
 
     public PairingViewModel ViewModel { get; }
 
+    private void OnConnectedInfoOpened(object? sender, object e) => Log.Write($"[ui] More info opened beside Connected");
+
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)

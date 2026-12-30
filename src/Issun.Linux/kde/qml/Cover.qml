@@ -21,6 +21,11 @@ Item {
     readonly property alias picture: image
     readonly property bool ready: image.status === Image.Ready
 
+    // A length in points that's a whole number of the screen's pixels.
+    function whole(length) {
+        return Math.round(length * Screen.devicePixelRatio) / Screen.devicePixelRatio;
+    }
+
     function fail(reason) {
         issun.log(`[ui] couldn't load the cover from ${String(cover.source).split("?")[0].slice(0, 80)}${reason}`);
         cover.failed = String(cover.source);
@@ -53,16 +58,24 @@ Item {
         visible: !cover.ready
     }
 
-    // Loaded and scaled as Plasma's Media Player does it (plasma-workspace v6.8.4,
-    // applets/mediacontroller/AlbumArtStackView.qml:55 and :165): Qt shrinks the picture
-    // to the square's own pixels, whole, before it's drawn.
+    // Qt shrinks the picture for the size asked for as it loads it, as it does for Plasma's
+    // Media Player (plasma-workspace v6.8.4, applets/mediacontroller/AlbumArtStackView.qml:55).
+    // Plasma's fillMode, PreserveAspectFit (:165), has Qt load a picture that covers the
+    // item, which the graphics card then shrinks again to fit. It also places the picture at
+    // a point that's cut down to a whole number (qquickimage.cpp, updatePaintNode()), where
+    // the hairline of one that isn't square missed its edge by up to a point. Here the item
+    // has the picture's own shape, so the picture is loaded at the size it's drawn at.
     Image {
         id: image
 
-        anchors.fill: parent
+        readonly property real fit: implicitWidth && Math.min(cover.width / implicitWidth, cover.height / implicitHeight)
+
+        x: cover.whole((cover.width - width) / 2)
+        y: cover.whole((cover.height - height) / 2)
+        width: cover.whole(implicitWidth * fit)
+        height: cover.whole(implicitHeight * fit)
         source: String(cover.source) === cover.failed ? "" : cover.source
         sourceSize: Qt.size(cover.width * Screen.devicePixelRatio, cover.height * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectFit
         asynchronous: true
         onSourceChanged: limit.restart()
         onStatusChanged: {
@@ -77,9 +90,7 @@ Item {
 
     // The hairline, at the picture's own edges.
     Rectangle {
-        anchors.centerIn: parent
-        width: image.paintedWidth
-        height: image.paintedHeight
+        anchors.fill: image
         visible: cover.ready
         color: "transparent"
         // Kirigami.Separator's own color.

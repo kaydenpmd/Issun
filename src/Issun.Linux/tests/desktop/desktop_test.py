@@ -338,7 +338,8 @@ def cover_box(path):
     for color in BANDS:
         red, green, blue = ImageChops.difference(image, Image.new("RGB", image.size, color)).split()
         furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-        ends.append(furthest.point(lambda v: 255 if v < 48 else 0).getbbox())
+        # The darkened copy of the cover behind KDE's popup has bands too, about 50 away.
+        ends.append(furthest.point(lambda v: 255 if v < 24 else 0).getbbox())
     return (*ends[0][:2], *ends[1][2:]) if all(ends) else None
 
 

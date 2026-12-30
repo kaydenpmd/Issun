@@ -32,14 +32,12 @@ FormCard.FormCard {
             anchors.fill: parent
 
             ShaderEffectSource {
-                readonly property size picture: Qt.size(cover.picture.paintedWidth, cover.picture.paintedHeight)
-                readonly property real factor: cover.ready ? Math.max(copy.width / picture.width, copy.height / picture.height) : 1
+                readonly property real factor: cover.ready ? Math.max(copy.width / cover.picture.width, copy.height / cover.picture.height) : 1
 
                 anchors.centerIn: parent
-                width: Math.round(picture.width * factor)
-                height: Math.round(picture.height * factor)
+                width: Math.round(cover.picture.width * factor)
+                height: Math.round(cover.picture.height * factor)
                 sourceItem: cover.picture
-                sourceRect: Qt.rect((cover.width - picture.width) / 2, (cover.height - picture.height) / 2, picture.width, picture.height)
                 layer.enabled: true
                 layer.effect: HueSaturation {
                     cached: true

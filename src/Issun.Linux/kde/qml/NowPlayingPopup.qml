@@ -32,12 +32,14 @@ FormCard.FormCard {
             anchors.fill: parent
 
             ShaderEffectSource {
-                readonly property real factor: Math.max(copy.width / cover.picture.width, copy.height / cover.picture.height)
+                readonly property size picture: Qt.size(cover.picture.paintedWidth, cover.picture.paintedHeight)
+                readonly property real factor: cover.ready ? Math.max(copy.width / picture.width, copy.height / picture.height) : 1
 
                 anchors.centerIn: parent
-                width: Math.round(cover.picture.width * factor)
-                height: Math.round(cover.picture.height * factor)
+                width: Math.round(picture.width * factor)
+                height: Math.round(picture.height * factor)
                 sourceItem: cover.picture
+                sourceRect: Qt.rect((cover.width - picture.width) / 2, (cover.height - picture.height) / 2, picture.width, picture.height)
                 layer.enabled: true
                 layer.effect: HueSaturation {
                     cached: true
@@ -79,9 +81,11 @@ FormCard.FormCard {
                 leftMargin: Kirigami.Units.gridUnit
                 verticalCenter: parent.verticalCenter
             }
-            // The left half of the popup, less the margin and half the gap (:284 to :293), at
-            // the 20 grid units the popup is wide by default (:28).
-            width: Kirigami.Units.gridUnit * 8.5
+            // The size it has in the popup that opens from the system tray, 193 px: the left
+            // half, less the margin and half the gap (:284 to :293), of a popup 24 grid units
+            // wide (applets/systemtray/qml/ExpandedRepresentation.qml:21) with 4 px more at
+            // each side.
+            width: Kirigami.Units.gridUnit * 10.5 + Kirigami.Units.smallSpacing
             height: width
         }
 

@@ -56,8 +56,8 @@ APP_HOME = Path.home() / ".var" / "app" / APP
 SONGS = APP_HOME / "demo-songs"
 DEMO_SONGS = f"ISSUN_DEMO_SONGS={SONGS}"
 # The covers the test draws: each shape with its size in pixels. A band of its own color
-# crosses each of a cover's two ends, an eighth of its length, which a crop to a square
-# would cut away.
+# crosses each of a cover's two ends, a fifth of its length, which a crop to a square
+# would cut away. It's wider than the round corners, so it reaches the cover's edges.
 COVERS = {"square": (360, 360), "wide": (640, 360), "tall": (360, 640)}
 BANDS = ((255, 0, 255), (0, 255, 0))
 # Setup's title, which shows while setup is open.
@@ -322,7 +322,7 @@ def draw_cover(path, size):
     """A gray cover with one of BANDS across each of its ends."""
     width, height = size
     image = Image.new("RGB", size, (128, 128, 128))
-    across, down = (width // 8, height) if width >= height else (width, height // 8)
+    across, down = (width // 5, height) if width >= height else (width, height // 5)
     image.paste(BANDS[0], (0, 0, across, down))
     image.paste(BANDS[1], (width - across, height - down, width, height))
     # The demo's covers are JPEGs, and without subsampling each band is one even color.

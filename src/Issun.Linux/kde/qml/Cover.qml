@@ -53,32 +53,36 @@ Item {
         visible: !cover.ready
     }
 
-    Kirigami.ShadowedImage {
+    // Loaded and scaled as Plasma's Media Player does it (plasma-workspace v6.8.4,
+    // applets/mediacontroller/AlbumArtStackView.qml:71 and :218): Qt shrinks the picture
+    // to the square's own pixels, whole, before it's drawn.
+    Image {
         id: image
 
-        // The picture's width over its height.
-        readonly property real shape: cover.ready ? sourceSize.width / sourceSize.height : 1
-
-        anchors.centerIn: parent
-        width: Math.round(cover.width * Math.min(shape, 1))
-        height: Math.round(cover.height / Math.max(shape, 1))
+        anchors.fill: parent
         source: String(cover.source) === cover.failed ? "" : cover.source
-        visible: cover.ready
+        sourceSize: Qt.size(cover.width * Screen.devicePixelRatio, cover.height * Screen.devicePixelRatio)
+        fillMode: Image.PreserveAspectFit
         asynchronous: true
-        // Trims what the rounding above leaves over, less than a point.
-        fillMode: Image.PreserveAspectCrop
-        // With no height asked for, -1, sourceSize reads back the loaded picture's own
-        // (qquickimagebase.cpp, Qt 6.11). Setting sourceSize.width alone asks for 0.
-        sourceSize: Qt.size(cover.width * Screen.devicePixelRatio, -1)
-        border.width: 1
-        // Kirigami.Separator's own color.
-        border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
         onSourceChanged: limit.restart()
         onStatusChanged: {
+            // With a size asked for, sourceSize only repeats it. The implicit size is the
+            // loaded picture's own.
             if (status === Image.Ready)
-                issun.log(`[ui] loaded the cover, ${image.sourceSize.width} by ${image.sourceSize.height} px`);
+                issun.log(`[ui] loaded the cover, ${implicitWidth} by ${implicitHeight} px`);
             else if (status === Image.Error)
                 cover.fail("");
         }
+    }
+
+    // The hairline, at the picture's own edges.
+    Rectangle {
+        anchors.centerIn: parent
+        width: image.paintedWidth
+        height: image.paintedHeight
+        visible: cover.ready
+        color: "transparent"
+        // Kirigami.Separator's own color.
+        border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
     }
 }

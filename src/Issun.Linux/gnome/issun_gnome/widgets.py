@@ -6,22 +6,28 @@ and the PNG that --screenshot writes.
 import html
 import re
 
-from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkPixbuf, Graphene, Gsk, Gtk, Pango
 
 from . import qr
 
 # The card for what's playing in GNOME Shell 51.2's menu under the clock, which this
 # window's card copies. The Shell's theme isn't libadwaita's, so its numbers are here,
-# each with its line in data/theme/gnome-shell-sass/widgets/_message-list.scss.
-# The cover (:171) and its corners (:262).
-COVER_SIZE = 48
-COVER_RADIUS = 8
-# The gap between the cover and the text (:163, :167), and between the lines (:189).
+# each with its line in data/theme/gnome-shell-sass/widgets/_message-list.scss, and each
+# was measured on the Shell itself.
+COVER_SIZE = 48  # :171
+# The square that stands for a missing cover: its corners (:262) and its fill, 7% of the
+# text's color (:176). A cover has square corners in the Shell, which rounds only what's
+# behind it.
+EMPTY_RADIUS = 8
+EMPTY_ALPHA = 0.07
+# The gap between the cover and the text (:163, :167).
 CARD_GAP = 12
-CARD_LINES_GAP = 4
+# The gap between the lines. The Shell's is 4 (:190) between lines 19 px high, and GTK's
+# lines are 18 px.
+CARD_LINES_GAP = 5
 # The card's padding is its own 6 px (:82) and its box's (:161). Its corners are the ones
 # it has inside that menu (:39). In the dark style, its color is the menu's lightened
-# twice (_colors.scss:34, _message-list.scss:86). The border and the shadow, which show
+# twice (_colors.scss:29, _message-list.scss:86). The border and the shadow, which show
 # only in the light style, are every card's (_common.scss:144, :146).
 CARD_STYLE = """
 .now-playing-card {
@@ -41,7 +47,6 @@ CARD_STYLE = """
 """
 # libadwaita's --border-color is the text color at 15%.
 STROKE_ALPHA = 0.15
-PLACEHOLDER_ALPHA = 0.08
 QR_SIZE = 200
 # The QR code's two colors, black on white, or white on black in the dark style, as
 # Windows draws it (the owner, Nov 12, 2026).
@@ -66,47 +71,68 @@ def _alpha(color, alpha):
     return shade
 
 
+def _shrunk(texture, width, height):
+    """TEXTURE at width by height pixels, as GNOME Shell shrinks a cover: GdkPixbuf's
+    bilinear scaling, where each pixel is the average of the ones it stands for
+    (src/st/st-icon-theme.c, 51.2, and gdk-pixbuf/pixops/pixops.c)."""
+    downloader = Gdk.TextureDownloader.new(texture)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8A8)
+    pixels, stride = downloader.download_bytes()
+    whole = GdkPixbuf.Pixbuf.new_from_bytes(pixels, GdkPixbuf.Colorspace.RGB, True, 8,
+                                            texture.get_width(), texture.get_height(), stride)
+    small = whole.scale_simple(width, height, GdkPixbuf.InterpType.BILINEAR)
+    return Gdk.MemoryTexture.new(width, height, Gdk.MemoryFormat.R8G8B8A8, small.read_pixel_bytes(), small.get_rowstride())
+
+
 class Cover(Gtk.Widget):
     """A cover in a square, with a hairline in GNOME's border color round its edge. One
-    that isn't square shows whole, in the middle of the square, with its corners and
-    hairline at its own edges, as GNOME Music draws one (coverpaintable.py, be3c566).
-    With no cover, a plain square in the same place, with no hairline, because it isn't
-    a picture (global CLAUDE.md, the exception for pictures)."""
+    that isn't square shows whole, in the middle of the square, with the hairline at its
+    own edges, where GNOME Shell squeezes it into the square. With no cover, a plain
+    square in the same place, with no hairline, because it isn't a picture (global
+    CLAUDE.md, the exception for pictures).
+
+    The cover is shrunk to the screen's own pixels and drawn one to one, so it's as
+    sharp at 150% as at 200%. GNOME Shell shrinks it to a whole scale, 200% for a screen
+    at 150%, and the graphics card shrinks that again."""
 
     __gtype_name__ = "IssunCover"
 
     def __init__(self):
         super().__init__(accessible_role=Gtk.AccessibleRole.IMG)
-        self._texture = None
+        self._texture = self._drawn = None
         self.set_size_request(COVER_SIZE, COVER_SIZE)
-        self.set_valign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.START)
+
+    def do_realize(self):
+        Gtk.Widget.do_realize(self)
+        # GTK draws a widget again by itself when its scale changes by a whole number.
+        self.get_native().get_surface().connect("notify::scale", lambda *_: self.queue_draw())
 
     def set_texture(self, texture):
-        self._texture = texture
+        self._texture, self._drawn = texture, None
         self.queue_draw()
 
     def do_snapshot(self, snapshot):
-        width, height = self.get_width(), self.get_height()
         color = self.get_color()
+        # Every edge on a whole pixel, wherever the scale and the scrolling put the cover.
+        snapshot.set_snap(Gsk.RECT_SNAP_ROUND)
         if self._texture is None:
-            rect, rounded = _rounded(0, 0, width, height, COVER_RADIUS)
+            rect, rounded = _rounded(0, 0, COVER_SIZE, COVER_SIZE, EMPTY_RADIUS)
             snapshot.push_rounded_clip(rounded)
-            snapshot.append_color(_alpha(color, PLACEHOLDER_ALPHA), rect)
+            snapshot.append_color(_alpha(color, EMPTY_ALPHA), rect)
             snapshot.pop()
             return
-        # At whole points, so the hairline stays sharp.
-        scale = min(width / self._texture.get_width(), height / self._texture.get_height())
-        shown_width = round(self._texture.get_width() * scale)
-        shown_height = round(self._texture.get_height() * scale)
-        rect, rounded = _rounded((width - shown_width) // 2, (height - shown_height) // 2,
-                                 shown_width, shown_height, COVER_RADIUS)
-        # A plain texture node, as Gtk.Picture draws one, which GTK mipmaps itself when
-        # it's shrunk to less than half.
-        snapshot.push_rounded_clip(rounded)
-        snapshot.append_texture(self._texture, rect)
-        snapshot.pop()
+        scale = self.get_native().get_surface().get_scale()
+        side = round(COVER_SIZE * scale)
+        longer = max(self._texture.get_width(), self._texture.get_height())
+        # The Shell's rounding, which adds a half and cuts the rest off.
+        width, height = (max(1, int(n * side / longer + 0.5)) for n in (self._texture.get_width(), self._texture.get_height()))
+        if self._drawn is None or (self._drawn.get_width(), self._drawn.get_height()) != (width, height):
+            self._drawn = _shrunk(self._texture, width, height)
+        rect, outline = _rounded((side - width) // 2 / scale, (side - height) // 2 / scale, width / scale, height / scale, 0)
+        snapshot.append_texture(self._drawn, rect)
         stroke = _alpha(color, STROKE_ALPHA)
-        snapshot.append_border(rounded, [1, 1, 1, 1], [stroke, stroke, stroke, stroke])
+        snapshot.append_border(outline, [1, 1, 1, 1], [stroke, stroke, stroke, stroke])
 
 
 class NowPlayingCard(Gtk.Box):

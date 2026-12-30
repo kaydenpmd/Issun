@@ -91,6 +91,11 @@ QString Controller::trackArtist() const
     return m_receiver->snapshot().value(u"track").toObject().value(u"artist").toString();
 }
 
+QString Controller::trackAlbum() const
+{
+    return m_receiver->snapshot().value(u"track").toObject().value(u"album").toString();
+}
+
 QUrl Controller::coverUrl() const
 {
     const QJsonObject snapshot = m_receiver->snapshot();

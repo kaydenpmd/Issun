@@ -1,6 +1,6 @@
-"""The GNOME window's own widgets: the cover with its hairline, the QR code drawn with
-square modules, the text with links that dialogs show, and the PNG that --screenshot
-writes.
+"""The GNOME window's own widgets: the card for what's playing, the cover with its
+hairline, the QR code drawn with square modules, the text with links that dialogs show,
+and the PNG that --screenshot writes.
 """
 
 import html
@@ -10,11 +10,35 @@ from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk, Pango
 
 from . import qr
 
-# The cover's size in the Now Playing row, and its corners. libadwaita has no picture
-# in a row, so these follow GNOME Settings' rows, whose 32 px icons sit in 54 px rows;
-# a 48 px cover keeps the row's 12 px padding above and below it.
+# The card for what's playing in GNOME Shell 51.2's menu under the clock, which this
+# window's card copies. The Shell's theme isn't libadwaita's, so its numbers are here,
+# each with its line in data/theme/gnome-shell-sass/widgets/_message-list.scss.
+# The cover (:171) and its corners (:262).
 COVER_SIZE = 48
-COVER_RADIUS = 6
+COVER_RADIUS = 8
+# The gap between the cover and the text (:163, :167), and between the lines (:189).
+CARD_GAP = 12
+CARD_LINES_GAP = 4
+# The card's padding is its own 6 px (:82) and its box's (:161). Its corners are the ones
+# it has inside that menu (:39). In the dark style, its color is the menu's lightened
+# twice (_colors.scss:34, _message-list.scss:86). The border and the shadow, which show
+# only in the light style, are every card's (_common.scss:144, :146).
+CARD_STYLE = """
+.now-playing-card {
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  border-radius: 18px;
+  background-color: #ffffff;
+  color: #222226;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+}
+.now-playing-card.dark {
+  border-color: transparent;
+  background-color: #54545a;
+  color: #ffffff;
+  box-shadow: none;
+}
+"""
 # libadwaita's --border-color is the text color at 15%.
 STROKE_ALPHA = 0.15
 PLACEHOLDER_ALPHA = 0.08
@@ -83,6 +107,48 @@ class Cover(Gtk.Widget):
         snapshot.pop()
         stroke = _alpha(color, STROKE_ALPHA)
         snapshot.append_border(rounded, [1, 1, 1, 1], [stroke, stroke, stroke, stroke])
+
+
+class NowPlayingCard(Gtk.Box):
+    """What's playing, as the media card in GNOME Shell's menu under the clock shows it: the
+    cover, and the title in bold over the artist, each on one line that ends in an
+    ellipsis when it's long (js/ui/messageList.js, Message and MediaMessage). The Shell
+    starts the text at the cover's top. Its header with the player's name and its
+    buttons are left out, because Issun can't control what plays, and the card keeps the
+    padding it has at its other three sides at its top."""
+
+    __gtype_name__ = "IssunNowPlayingCard"
+
+    def __init__(self):
+        super().__init__(spacing=CARD_GAP)
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CARD_STYLE)
+        Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.add_css_class("now-playing-card")
+        style = Adw.StyleManager.get_default()
+        style.connect("notify::dark", self._follow_style)
+        self._follow_style(style)
+
+        self.cover = Cover()
+        self.cover.update_property([Gtk.AccessibleProperty.LABEL], ["Cover"])
+        self.append(self.cover)
+        self._title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self._title.add_css_class("heading")
+        self._artist = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=CARD_LINES_GAP, valign=Gtk.Align.START, hexpand=True)
+        lines.append(self._title)
+        lines.append(self._artist)
+        self.append(lines)
+
+    def _follow_style(self, style, *_):
+        if style.get_dark():
+            self.add_css_class("dark")
+        else:
+            self.remove_css_class("dark")
+
+    def set_song(self, title, artist=""):
+        self._title.set_text(title)
+        self._artist.set_text(artist)
 
 
 class QrCode(Gtk.Widget):

@@ -26,19 +26,13 @@ FormCard.FormCardPage {
         title: "Now Playing"
     }
 
-    FormCard.FormCard {
-        FormCard.FormTextDelegate {
-            // The Plasma Media Player widget's own words when nothing plays.
-            text: issun.trackTitle || "No media playing"
-            description: issun.trackArtist
-            descriptionItem.maximumLineCount: 1
-            descriptionItem.elide: Text.ElideRight
-            leading: Cover {
-                source: issun.coverUrl
-            }
-            leadingPadding: Kirigami.Units.largeSpacing
-            Accessible.name: issun.trackTitle ? `Now Playing, ${issun.trackTitle}, ${issun.trackArtist}` : "No media playing"
-        }
+    // Plasma has two forms of what's playing, and --now-playing picks one, so the owner
+    // can compare them (Dec 30, 2026). The other one's file goes once they've chosen.
+    Loader {
+        Layout.fillWidth: true
+        source: issun.nowPlaying === "row" ? "NowPlayingRow.qml" : "NowPlayingPopup.qml"
+        Accessible.role: Accessible.Grouping
+        Accessible.name: issun.trackTitle ? `Now Playing, ${issun.trackTitle}, ${issun.trackArtist}` : "No media playing"
     }
 
     FormCard.FormHeader {

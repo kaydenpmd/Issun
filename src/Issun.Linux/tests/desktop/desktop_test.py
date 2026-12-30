@@ -354,6 +354,9 @@ def check_picture(results, path, scheme, what, page=False):
 
 
 class Gnome:
+    # The window's forms for what's playing, by a name for their pictures, with the options
+    # that pick each.
+    forms = {"": ()}
     name = "gnome"
 
     def __init__(self, out):
@@ -588,6 +591,7 @@ class Gnome:
 
 class Kde:
     name = "kde"
+    forms = {"": (), "-row": ("--now-playing", "row")}
 
     def __init__(self, out):
         self.out = out
@@ -905,13 +909,13 @@ def finish_setup(results, opened, closed):
     results.need(wait_text(SETUP, 20, present=False), closed)
 
 
-def render(desktop, results, out, scheme, name, songs):
+def render(desktop, results, out, scheme, name, songs, *options):
     """The window's own picture, with nothing round it, which GTK draws on GNOME at 2 pixels
-    a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs. Returns its
-    copy in OUT, or None when --screenshot failed."""
+    a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs, and OPTIONS
+    go to Issun. Returns its copy in OUT, or None when --screenshot failed."""
     path = APP_HOME / "pictures" / f"{name}-{scheme}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    app = App(out, name, "--screenshot", str(path), "--expanded", env=[f"ISSUN_DEMO_SONGS={songs}"])
+    app = App(out, name, "--screenshot", str(path), "--expanded", *options, env=[f"ISSUN_DEMO_SONGS={songs}"])
     code = app.wait(90)
     if code is None:
         app.kill()
@@ -971,27 +975,31 @@ def pictures(desktop, results, out, scheme):
 
 
 def covers(desktop, results, out, scheme):
-    """A cover that isn't square shows whole, in the middle of a square one's place."""
+    """A cover that isn't square shows whole, in the middle of a square one's place, in each
+    form the window has for what's playing."""
     clear_state()
-    places = {}
+    folders = {}
     for shape, size in COVERS.items():
-        songs = APP_HOME / f"{shape}-cover"
+        songs = folders[shape] = APP_HOME / f"{shape}-cover"
         (songs / "covers").mkdir(parents=True)
         draw_cover(songs / "covers" / "cover.jpg", size)
         (songs / "songs.json").write_text(json.dumps([{"title": f"A {shape} cover", "artist": "The desktop test", "cover": "cover.jpg"}]))
-        path = render(desktop, results, out, scheme, f"{shape}-cover", songs)
-        places[shape] = path and cover_box(path)
-    results.need(places["square"], "a square cover shows", str(places["square"]))
-    left, top, right, bottom = places.pop("square")
-    side = right - left
-    results.check(side == bottom - top, "and is square", f"{side} by {bottom - top} pixels")
-    for shape, place in places.items():
-        width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
-        x, y = left + (side - width) / 2, top + (side - height) / 2
-        expected = (x, y, x + width, y + height)
-        # 4 pixels, for the hairline, which hides an edge, and for whole points.
-        results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 4,
-                      f"a {shape} cover shows whole, in the middle", f"{place}, and {expected} expected")
+    for form, options in desktop.forms.items():
+        places = {}
+        for shape, songs in folders.items():
+            path = render(desktop, results, out, scheme, f"{shape}-cover{form}", songs, *options)
+            places[shape] = path and cover_box(path)
+        results.need(places["square"], f"a square cover shows{form}", str(places["square"]))
+        left, top, right, bottom = places.pop("square")
+        side = right - left
+        results.check(side == bottom - top, f"and is square{form}", f"{side} by {bottom - top} pixels")
+        for shape, place in places.items():
+            width, height = (side * n / max(COVERS[shape]) for n in COVERS[shape])
+            x, y = left + (side - width) / 2, top + (side - height) / 2
+            expected = (x, y, x + width, y + height)
+            # 4 pixels, for the hairline, which hides an edge, and for whole points.
+            results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 4,
+                          f"a {shape} cover shows whole, in the middle{form}", f"{place}, and {expected} expected")
 
 
 def behavior(desktop, results, out, scheme):

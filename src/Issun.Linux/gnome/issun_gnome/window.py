@@ -12,7 +12,7 @@ that sends it songs.
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import covers, text
-from .widgets import Cover, QrCode, text_label
+from .widgets import NowPlayingCard, QrCode, text_label
 
 
 def copy_button(on_click):
@@ -296,11 +296,8 @@ class Window(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
 
         playing = Adw.PreferencesGroup(title="Now Playing")
-        self.cover = Cover()
-        self.cover.update_property([Gtk.AccessibleProperty.LABEL], ["Cover"])
-        self.track = Adw.ActionRow(title="Not Playing", use_markup=False, title_lines=1, subtitle_lines=1)
-        self.track.add_prefix(self.cover)
-        playing.add(self.track)
+        self.playing = NowPlayingCard()
+        playing.add(self.playing)
         page.add(playing)
 
         source = Adw.PreferencesGroup(title="Connect Your Relay")
@@ -335,19 +332,17 @@ class Window(Adw.ApplicationWindow):
     def _show_track(self, snapshot):
         track = (snapshot or {}).get("track")
         if track:
-            self.track.set_title(track.get("title") or "")
-            self.track.set_subtitle(track.get("artist") or "")
+            self.playing.set_song(track.get("title") or "", track.get("artist") or "")
             port = (snapshot.get("server") or {}).get("port")
             url = covers.for_window(snapshot.get("artworkUrl"), snapshot.get("endpointUrl"), port)
         else:
-            self.track.set_title("Not Playing")
-            self.track.set_subtitle("")
+            self.playing.set_song("Not Playing")
             url = None
         if url == self._shown_url:
             return
         self._shown_url = url
-        self.cover.set_texture(None)
-        self.covers.get(url, lambda texture: self.cover.set_texture(texture) if url == self._shown_url else None)
+        self.playing.cover.set_texture(None)
+        self.covers.get(url, lambda texture: self.playing.cover.set_texture(texture) if url == self._shown_url else None)
 
     def _show_problems(self):
         problems = self.receiver.problems

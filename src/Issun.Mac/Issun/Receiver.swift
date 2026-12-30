@@ -154,22 +154,16 @@ final class Receiver {
         send(["op": "log", "line": line.full, "shared": line.shared])
     }
 
-    /// Changes a setting the receiver keeps, and returns whether it did. `name` is what
-    /// the log calls it.
-    @discardableResult
-    func change(_ setting: String, _ name: String, to on: Bool) async -> Bool {
-        log("[ui] settings: \(name, privacy: .public) \(on ? "on" : "off", privacy: .public)")
-        let reply = await request("settings", [setting: on])
-        if !reply.ok {
-            log("[ui] settings: \(name, privacy: .public) wasn't changed: \(reply.error ?? "no reason given")")
-        }
-        return reply.ok
-    }
-
     /// Shares Issun's log with the developer, or stops, and returns what to tell the
     /// person when that couldn't be saved.
     func shareLog(_ share: Bool) async -> String? {
-        await change("shareLog", "log sharing", to: share) ? nil : "This setting couldn’t be saved. Try again."
+        log("[ui] settings: log sharing \(share ? "on" : "off", privacy: .public)")
+        let reply = await request("settings", ["shareLog": share])
+        guard !reply.ok else {
+            return nil
+        }
+        log("[ui] settings: log sharing wasn't changed: \(reply.error ?? "no reason given")")
+        return "This setting couldn’t be saved. Try again."
     }
 
     /// Sends a command and waits for the receiver's reply. A receiver that stops

@@ -312,17 +312,6 @@ class Window(Adw.ApplicationWindow):
                                    active=self.app.prefs["startAtLogin"])
         self.login.connect("notify::active", self._login_changed)
         settings.add(self.login)
-        self.public = Adw.SwitchRow(
-            title="_Public Now Playing", use_underline=True,
-            subtitle="Lets a web page read what you’re playing from this computer’s address without the key")
-        self.public.connect("notify::active", self._public_changed)
-        settings.add(self.public)
-        # Windows' second line, which shows all the time and is marked as a warning while
-        # the switch is on. Files marks a warning under a row as a caption in the warning
-        # color, below the rows of the same group (Nautilus 46ddf26's compress dialog).
-        self.public_note = Gtk.Label(label="Anyone who has the address can then see what you’re listening to",
-                                     xalign=0, wrap=True, margin_top=6, css_classes=["caption", "dimmed"])
-        settings.add(self.public_note)
         page.add(settings)
 
         more = Adw.PreferencesGroup()
@@ -339,10 +328,6 @@ class Window(Adw.ApplicationWindow):
         snapshot = self.receiver.snapshot
         if kind in ("snapshot", "settings", "state"):
             self.source.update()
-        if kind == "settings":
-            self._updating = True
-            self.public.set_active(bool((self.receiver.settings or {}).get("publicRead")))
-            self._updating = False
         if kind in ("snapshot", "state"):
             self._show_track(snapshot)
             self._show_problems()
@@ -400,20 +385,3 @@ class Window(Adw.ApplicationWindow):
         if self._updating:
             return
         self.app.set_start_at_login(row.get_active())
-
-    def _public_changed(self, row, _param):
-        wanted = row.get_active()
-        self.public_note.set_css_classes(["caption", "warning" if wanted else "dimmed"])
-        if self._updating:
-            return
-        self.receiver.log(f"[ui] settings: Public Now Playing {'on' if wanted else 'off'}")
-
-        def done(reply):
-            if not reply.get("ok"):
-                self.receiver.log(f"[ui] couldn't change Public Now Playing: {reply.get('error')}")
-                self._updating = True
-                row.set_active(not wanted)
-                self._updating = False
-                self.toast("Couldn’t change Public Now Playing")
-
-        self.receiver.request("settings", {"publicRead": wanted}, done)

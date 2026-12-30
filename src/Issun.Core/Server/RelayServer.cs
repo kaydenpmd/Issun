@@ -22,7 +22,7 @@ namespace Issun.Core.Server;
 /// Routes, as relay.py had them:
 /// <code>
 /// POST /now-playing   the phone writing            key
-/// GET  /now-playing   anything else reading        key, unless PublicRead
+/// GET  /now-playing   anything else reading        key
 /// GET  /health        exactly "ok"                 open. Shortcuts test for that string
 /// GET  /version       IssunInfo.Wire               open
 /// GET  /diag          the phone's last self-report key
@@ -305,7 +305,7 @@ public sealed class RelayServer : IRelayServer
         // matter, and "/" itself becomes "" and matches nothing. Comparisons
         // are ordinal, as Python's == was, so "/Health" is a 404. Unlike
         // self.path, Request.Path has no query string, so "/now-playing?t=1",
-        // a web page's cache-buster, is still /now-playing.
+        // a reader's cache-buster, is still /now-playing.
         var path = (request.Path.Value ?? "").TrimEnd('/');
 
         context.Response.Headers[RelayHeader] = IssunInfo.Wire;
@@ -450,14 +450,13 @@ public sealed class RelayServer : IRelayServer
                 return;
 
             case "/now-playing":
-                // Reads what the phone last pushed. This is what lets anything
-                // that isn't Discord consume the feed: a web page, an overlay,
-                // a bot. PublicRead drops the key and adds CORS; a key can't be
-                // the answer for a public page, which would have to embed it.
-                var publicRead = _config.Settings.PublicRead;
-                if (!publicRead && !await RefuseUnlessAuthorisedAsync(context, "GET /now-playing"))
+                // Reads what the phone last pushed, for anything that has the
+                // key and isn't Discord, such as an overlay or a bot. A setting
+                // let anybody read it without the key until Dec 30, 2026, when
+                // the owner had it removed.
+                if (!await RefuseUnlessAuthorisedAsync(context, "GET /now-playing"))
                     return;
-                await ReplyJsonAsync(context, NowPlayingProjection.Json(_phone, _artwork, _clock.Now), cors: publicRead);
+                await ReplyJsonAsync(context, NowPlayingProjection.Json(_phone, _artwork, _clock.Now));
                 return;
 
             case "/status":
@@ -553,16 +552,9 @@ public sealed class RelayServer : IRelayServer
         WriteAsync(context, status, "text/plain", body);
 
     /// <summary>relay.py's _reply_json, always 200 in practice.</summary>
-    private static Task ReplyJsonAsync(HttpContext context, string json, bool cors)
+    private static Task ReplyJsonAsync(HttpContext context, string json)
     {
-        var headers = context.Response.Headers;
-        if (cors)
-        {
-            // Without this a browser on any other origin cannot read the body,
-            // which is the entire point of PublicRead.
-            headers.AccessControlAllowOrigin = "*";
-        }
-        headers.CacheControl = "no-store";
+        context.Response.Headers.CacheControl = "no-store";
         return WriteAsync(context, 200, "application/json", json);
     }
 

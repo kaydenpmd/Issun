@@ -49,7 +49,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
         LogCopied = new Flash(dispatcher);
 
         InitPairing();
-        InitSettings();
         InitDiagnostics();
 
         _host.Changed += OnHostChanged;

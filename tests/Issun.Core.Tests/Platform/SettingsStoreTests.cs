@@ -49,7 +49,6 @@ public class SettingsStoreTests : IDisposable
             Port = 9123,
             StatusLine = "details",
             ShowAlbum = true,
-            PublicRead = true,
             ArtMinScore = 0.5,
             ShareLogAs = "0123456789abcdef",
         };
@@ -199,7 +198,6 @@ public class SettingsStoreTests : IDisposable
         Port = 9005,
         StatusLine = "details",
         ShowAlbum = true,
-        PublicRead = true,
         ArtMinScore = 0.5,
         ShareLogAs = "0123456789abcdef",
     };
@@ -213,7 +211,6 @@ public class SettingsStoreTests : IDisposable
             ["port"] = "9005",
             ["statusLine"] = "\"details\"",
             ["showAlbum"] = "true",
-            ["publicRead"] = "true",
             ["artMinScore"] = "0.5",
             ["shareLogAs"] = "\"0123456789abcdef\"",
         };
@@ -233,7 +230,6 @@ public class SettingsStoreTests : IDisposable
     [InlineData("statusLine", "[\"details\"]")]
     [InlineData("showAlbum", "\"yes\"")]
     [InlineData("showAlbum", "1")]
-    [InlineData("publicRead", "\"true\"")]
     [InlineData("artMinScore", "\"high\"")]
     [InlineData("artMinScore", "false")]
     [InlineData("shareLogAs", "true")]
@@ -252,7 +248,6 @@ public class SettingsStoreTests : IDisposable
             "port" => Paired with { Port = defaults.Port },
             "statusLine" => Paired with { StatusLine = defaults.StatusLine },
             "showAlbum" => Paired with { ShowAlbum = defaults.ShowAlbum },
-            "publicRead" => Paired with { PublicRead = defaults.PublicRead },
             "artMinScore" => Paired with { ArtMinScore = defaults.ArtMinScore },
             "shareLogAs" => Paired with { ShareLogAs = defaults.ShareLogAs },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
@@ -308,7 +303,7 @@ public class SettingsStoreTests : IDisposable
     public void A_null_is_the_default_for_every_setting_without_a_warning()
     {
         File.WriteAllText(SettingsPath, $$"""
-            { "key": "{{PairedKey}}", "port": null, "statusLine": null, "showAlbum": null, "publicRead": null, "artMinScore": null, "shareLogAs": null }
+            { "key": "{{PairedKey}}", "port": null, "statusLine": null, "showAlbum": null, "artMinScore": null, "shareLogAs": null }
             """);
         using var log = Log.Capture();
 
@@ -352,14 +347,14 @@ public class SettingsStoreTests : IDisposable
     [Fact]
     public void A_type_slip_in_a_file_with_no_key_keeps_the_rest_and_adds_a_key()
     {
-        File.WriteAllText(SettingsPath, """{ "port": "not a number", "publicRead": true }""");
+        File.WriteAllText(SettingsPath, """{ "port": "not a number", "showAlbum": true }""");
         using var log = Log.Capture();
 
         var store = new SettingsStore(SettingsPath);
 
         Assert.True(store.CreatedOnThisRun);
         Assert.Matches("^[A-Za-z0-9]{32}$", store.Current.Key);
-        Assert.Equal(new Settings { Key = store.Current.Key, PublicRead = true }, store.Current);
+        Assert.Equal(new Settings { Key = store.Current.Key, ShowAlbum = true }, store.Current);
         Assert.Equal(store.Current, new SettingsStore(SettingsPath).Current);
         Assert.Empty(Directory.GetFiles(_dir.Path, "settings.json.bad-*"));
 
@@ -422,9 +417,9 @@ public class SettingsStoreTests : IDisposable
 
     // A lone surrogate is legal JSON syntax and can't be decoded to text.
     [Theory]
-    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "statusLine": "\uD800", "publicRead": true }""")]
-    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "\uD800": 1, "publicRead": true }""")]
-    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "other": "\uD800", "publicRead": true }""")]
+    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "statusLine": "\uD800", "showAlbum": true }""")]
+    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "\uD800": 1, "showAlbum": true }""")]
+    [InlineData("""{ "key": "abcdefghijklmnopqrstuvwxyz012345", "other": "\uD800", "showAlbum": true }""")]
     public void Text_that_cannot_be_decoded_costs_no_more_than_its_own_field(string contents)
     {
         File.WriteAllText(SettingsPath, contents);
@@ -432,19 +427,19 @@ public class SettingsStoreTests : IDisposable
         var store = new SettingsStore(SettingsPath);
 
         Assert.False(store.CreatedOnThisRun);
-        Assert.Equal(new Settings { Key = PairedKey, PublicRead = true }, store.Current);
+        Assert.Equal(new Settings { Key = PairedKey, ShowAlbum = true }, store.Current);
     }
 
     [Fact]
     public void A_key_that_cannot_be_decoded_is_replaced_keeping_the_rest()
     {
-        File.WriteAllText(SettingsPath, """{ "key": "abc\uD800", "publicRead": true }""");
+        File.WriteAllText(SettingsPath, """{ "key": "abc\uD800", "showAlbum": true }""");
         using var log = Log.Capture();
 
         var store = new SettingsStore(SettingsPath);
 
         Assert.True(store.CreatedOnThisRun);
-        Assert.Equal(new Settings { Key = store.Current.Key, PublicRead = true }, store.Current);
+        Assert.Equal(new Settings { Key = store.Current.Key, ShowAlbum = true }, store.Current);
         Assert.Single(Directory.GetFiles(_dir.Path, "settings.json.bad-*"));
         var warning = Assert.Single(log.Lines, l => l.StartsWith("[config] WARNING", StringComparison.Ordinal));
         Assert.Contains("can't be used (it is text that can't be decoded)", warning);
@@ -475,15 +470,17 @@ public class SettingsStoreTests : IDisposable
         // like any unknown field.
     }
 
-    [Fact]
-    public void A_saved_application_id_is_dropped_from_the_file_on_the_next_save()
+    [Theory]
+    [InlineData("discordClientId", "\"123456789012345678\"")]
+    [InlineData("publicRead", "true")]
+    public void A_removed_setting_is_dropped_from_the_file_on_the_next_save(string field, string json)
     {
-        File.WriteAllText(SettingsPath, """{ "discordClientId": "123456789012345678", "key": "k" }""");
+        File.WriteAllText(SettingsPath, $$"""{ "{{field}}": {{json}}, "key": "k" }""");
 
         var store = new SettingsStore(SettingsPath);
         store.Save(store.Current with { Port = 9002 });
 
-        Assert.DoesNotContain("discordClientId", File.ReadAllText(SettingsPath), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(field, File.ReadAllText(SettingsPath), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

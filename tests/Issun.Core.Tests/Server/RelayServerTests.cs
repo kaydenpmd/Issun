@@ -387,7 +387,7 @@ public class RelayServerTests
     // ────────────────────────────── GET /now-playing ────────────────────────────
 
     [Fact]
-    public async Task Now_playing_needs_the_key_unless_public_read()
+    public async Task Now_playing_needs_the_key()
     {
         await using var h = await ServerHarness.StartAsync();
         await AssertReply(await h.GetAsync("/now-playing"), HttpStatusCode.Unauthorized, "unauthorized");
@@ -397,25 +397,6 @@ public class RelayServerTests
         await AssertReply(keyed, HttpStatusCode.OK, """{"playing": false, "stale": true, "updated_ago": null}""", "application/json");
         Assert.Equal("no-store", keyed.Headers.CacheControl?.ToString());
         Assert.False(keyed.Headers.Contains("Access-Control-Allow-Origin"));
-    }
-
-    [Fact]
-    public async Task Public_read_drops_the_key_and_adds_cors()
-    {
-        await using var h = await ServerHarness.StartAsync();
-        h.Config.Settings = h.Config.Settings with { PublicRead = true };
-
-        foreach (var key in new[] { null, "wrong", Key })
-        {
-            var response = await h.GetAsync("/now-playing", key);
-            await AssertReply(response, HttpStatusCode.OK, """{"playing": false, "stale": true, "updated_ago": null}""", "application/json");
-            Assert.Equal("*", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
-            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        }
-
-        // Only this route opens up.
-        await AssertReply(await h.GetAsync("/status"), HttpStatusCode.Unauthorized, "unauthorized");
-        await AssertReply(await h.GetAsync("/diag"), HttpStatusCode.Unauthorized, "unauthorized");
     }
 
     [Fact]

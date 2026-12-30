@@ -125,7 +125,7 @@ public interface IArtworkResolver
 
     /// <summary>
     /// Cover URL from a store-ID lookup that has already run; null otherwise.
-    /// Never performs a lookup. GET /now-playing uses this, and a public GET must
+    /// Never performs a lookup. GET /now-playing uses this, and a GET must
     /// not be a way to make this machine issue outbound traffic.
     /// </summary>
     string? CachedArtwork(string storeId);

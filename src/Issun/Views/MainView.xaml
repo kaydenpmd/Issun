@@ -263,49 +263,18 @@
                 </tk:SettingsCard.ActionIcon>
             </tk:SettingsCard>
 
-            <!-- Toggle switches that apply as they change, as Microsoft asks of a
+            <!-- A toggle switch that applies as it changes, as Microsoft asks of a
                  setting that's on or off ("Guidelines for app settings" and
                  "Toggle switches", Microsoft Learn), and as PowerToys' and
                  Nuzzle's do (design library, microsoft/windows11-settings-cards).
-                 They were check boxes that waited for Apply until Dec 26, 2026
+                 It was a check box that waited for Apply until Dec 26, 2026
                  (HISTORY.md). When a change doesn't take, the switch goes back
                  and an error says why, inside the card under the setting's
                  name, as Windows Terminal puts the line that says why its
                  "Launch at login" can't change
                  (TerminalSettingsEditor/Launch.xaml, microsoft/terminal
-                 9fd41b2, Oct 16, 2026). -->
-            <tk:SettingsCard Header="Public now playing" Style="{StaticResource Row}">
-                <tk:SettingsCard.Description>
-                    <StackPanel>
-                        <TextBlock Text="Lets a web page read what you're playing from this PC's address without the key." Style="{StaticResource Caption}" />
-                        <!-- While it's on, InfoBar's warning icon beside this line,
-                             as Windows marks a warning: "an in-place warning icon
-                             and explanatory text" (Microsoft's Win32 guide, Warning
-                             messages, ms.date 2020-10-20). The line keeps the
-                             description's style; it turned the caution color and
-                             semibold (the look audit's M9, Nov 27, 2026). 14 after
-                             the icon, as an error line has. -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid VerticalAlignment="Top" Margin="0,0,14,0"
-                                  Visibility="{x:Bind v:Bind.Visible(ViewModel.PublicRead)}">
-                                <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarIconBackgroundGlyph}"
-                                           Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}" />
-                                <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarWarningIconGlyph}"
-                                           Foreground="{ThemeResource InfoBarWarningSeverityIconForeground}" />
-                            </Grid>
-                            <TextBlock Grid.Column="1" Text="Anyone who has the address can then see what you're listening to." Style="{StaticResource Caption}" />
-                        </Grid>
-                        <v:ErrorLine Text="{x:Bind ViewModel.PublicReadError}" Margin="0,8,0,0" />
-                    </StackPanel>
-                </tk:SettingsCard.Description>
-                <ToggleSwitch IsOn="{x:Bind ViewModel.PublicRead, Mode=TwoWay}" AutomationProperties.Name="Public now playing" />
-            </tk:SettingsCard>
-
-            <!-- No description (the owner, Nov 12, 2026), only an error. -->
+                 9fd41b2, Oct 16, 2026). The card has no description (the
+                 owner, Nov 12, 2026), only the error. -->
             <tk:SettingsCard Header="Start with Windows" Style="{StaticResource Row}">
                 <tk:SettingsCard.Description>
                     <v:ErrorLine Text="{x:Bind ViewModel.StartWithWindowsError}" Margin="0,8,0,0" />

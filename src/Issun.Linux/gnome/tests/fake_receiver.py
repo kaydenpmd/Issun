@@ -44,7 +44,7 @@ def main(mode):
         sys.exit(1)
     if mode == "sandbox":
         sys.exit(75)
-    send({"event": "settings", "key": KEY, "port": 48123, "publicRead": False})
+    send({"event": "settings", "key": KEY, "port": 48123})
     send(snapshot())
     if mode == "linger":
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
@@ -56,7 +56,7 @@ def main(mode):
         elif op == "quit":
             break
         elif op == "newKey":
-            send({"event": "settings", "key": KEY[::-1], "port": 48123, "publicRead": False})
+            send({"event": "settings", "key": KEY[::-1], "port": 48123})
             send({"event": "reply", "id": command["id"], "ok": True})
         elif op == "uptimeSummary":
             send({"event": "reply", "id": command["id"], "ok": True, "text": "no check-ins"})

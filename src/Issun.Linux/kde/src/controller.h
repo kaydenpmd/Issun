@@ -48,7 +48,6 @@ class Controller : public QObject
     Q_PROPERTY(QString ownEndpoint READ ownEndpoint NOTIFY changed)
     Q_PROPERTY(QString key READ key NOTIFY changed)
     Q_PROPERTY(int port READ port NOTIFY changed)
-    Q_PROPERTY(bool publicRead READ publicRead NOTIFY changed)
     Q_PROPERTY(bool startAtLogin READ startAtLogin NOTIFY changed)
     Q_PROPERTY(bool trayIcon READ trayIcon NOTIFY changed)
     Q_PROPERTY(QString diagSummary READ diagSummary NOTIFY changed)
@@ -70,7 +69,6 @@ public:
     QString ownEndpoint() const;
     QString key() const;
     int port() const;
-    bool publicRead() const;
     bool startAtLogin() const { return m_startAtLogin; }
     bool trayIcon() const { return m_trayIcon; }
     QString diagSummary() const;
@@ -90,7 +88,6 @@ public:
     Q_INVOKABLE void newKey();
     Q_INVOKABLE void turnOnFunnel();
     Q_INVOKABLE void checkTailscale();
-    Q_INVOKABLE void setPublicRead(bool on);
     Q_INVOKABLE void setStartAtLogin(bool on);
     Q_INVOKABLE void setTrayIcon(bool on);
     Q_INVOKABLE void openLog(bool folder);
@@ -133,8 +130,6 @@ private:
     std::optional<IssunText::Problem> m_receiverProblem;
     QString m_funnelFailure;
     QVariantList m_problems;
-    // The switch's new position while the receiver hasn't answered yet.
-    std::optional<bool> m_publicReadWanted;
     bool m_startAtLogin = false;
     bool m_trayIcon = false;
     bool m_funnelBusy = false;

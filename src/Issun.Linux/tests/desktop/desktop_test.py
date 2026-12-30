@@ -17,8 +17,7 @@ It drives the window through the accessibility bus:
    login off, Set Up Again leaves it off, in the same session.
 4. A fake source pushes a song, and the window and a fake Discord get it.
 5. With Discord gone, the window says so, and the message goes when Discord is back.
-   Then a picture of the window with Public now playing turned on, which marks its
-   second line as a warning. The window says nothing about Tailscale, which doesn't run.
+   The window says nothing about Tailscale, which doesn't run.
 6. Closing the window leaves the receiver running. The source goes quiet, and the
    status line says since when. On GNOME, Shell lists Issun under Background Apps with
    that line, in a picture of the menu, and Issun quits from there. On KDE, there's no
@@ -551,7 +550,6 @@ class Gnome:
         say(f"clicked {name!r} at {at}, the row at {[x, y, width, height]} in a window of {frame}; the pointer from {moved} to {under}")
 
     LOGIN = "Start at Login"
-    PUBLIC = "Public Now Playing"
 
     def setup_again(self):
         """Runs the main menu's Set Up Again…, through the action GApplication has on the
@@ -703,11 +701,10 @@ class Kde:
 
     # The Settings card's rows in the page's order, and the Diagnostics row under that card.
     # The KDE window is as tall as KDE Connect's, and its page scrolls. In the site's picture
-    # of Dec 23, 2026, the window's bottom edge cut through Public now playing's second line.
+    # of Dec 23, 2026, the window's bottom edge cut through a row's second line.
     LOGIN = "Start at login"
-    PUBLIC = "Public now playing"
     TRAY = "Show icon in system tray"
-    LISTING_ROWS = ((LOGIN, "check box"), (PUBLIC, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
+    LISTING_ROWS = ((LOGIN, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
 
     def fit_listing(self, results):
         """For the site's picture alone, makes the window as tall as the lowest row end that
@@ -1042,14 +1039,6 @@ def behavior(desktop, results, out, scheme):
         results.check(status == 204, "the new receiver accepts a song", f"HTTP {status}")
         results.check(bool(wait_until(lambda: discord.activities, 20)), "Discord gets the song again")
         # That was the last push. What follows runs while the source goes quiet.
-
-        desktop.open_row(desktop.PUBLIC)
-        results.check(wait_until(lambda: json.loads(settings.read_text()).get("publicRead") is True, 15),
-                      "Public now playing turns on")
-        time.sleep(1)
-        path = out / f"{desktop.name}-public-{scheme}.png"
-        desktop.picture(path)
-        check_picture(results, path, scheme, "the window with Public now playing on", page=True)
 
         check_no_tailscale(results, "which doesn't run here")
         lines = desktop.before_close(results)

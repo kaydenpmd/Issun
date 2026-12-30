@@ -26,7 +26,6 @@ public class ReceiverLoopTests
         var settings = await app.NextAsync("settings");
         Assert.Equal(host.Settings.Key, settings.GetProperty("key").GetString());
         Assert.Equal(8787, settings.GetProperty("port").GetInt32());
-        Assert.False(settings.GetProperty("publicRead").GetBoolean());
 
         await app.NextAsync("snapshot");
         Assert.Equal(new[] { "hello", "settings", "snapshot" }, app.Seen);
@@ -147,21 +146,21 @@ public class ReceiverLoopTests
     }
 
     [Fact]
-    public async Task Settings_change_public_read_then_the_app_hears_it_before_the_reply()
+    public async Task A_setting_changes_then_the_app_hears_it_before_the_reply()
     {
         var host = new FakeHost();
         await using var app = new FakeApp(host);
         await app.NextAsync("settings");
 
         // A port in the command changes nothing: only the settings file changes it.
-        app.Send("""{"op":"settings","id":1,"port":9000,"publicRead":true}""");
+        app.Send("""{"op":"settings","id":1,"port":9000,"shareLog":true}""");
 
         var settings = await app.NextAsync("settings");
         Assert.Equal(8787, settings.GetProperty("port").GetInt32());
-        Assert.True(settings.GetProperty("publicRead").GetBoolean());
+        Assert.True(settings.GetProperty("shareLog").GetBoolean());
         Assert.True((await app.ReplyAsync(1)).GetProperty("ok").GetBoolean());
         Assert.Equal(8787, host.Settings.Port);
-        Assert.True(host.Settings.PublicRead);
+        Assert.True(host.Settings.SharesLog());
     }
 
     [Fact]
@@ -179,8 +178,8 @@ public class ReceiverLoopTests
         Assert.False((await app.NextAsync("settings")).GetProperty("shareLog").GetBoolean());
         Assert.Equal("", host.Settings.ShareLogAs);
 
-        // Another setting's change leaves the answer as it is.
-        app.Send("""{"op":"settings","id":3,"publicRead":true}""");
+        // A command without an answer leaves the one there is.
+        app.Send("""{"op":"settings","id":3}""");
         Assert.False((await app.NextAsync("settings")).GetProperty("shareLog").GetBoolean());
     }
 
@@ -217,13 +216,13 @@ public class ReceiverLoopTests
         await using var app = new FakeApp(host);
 
         host.Refusal = "Couldn't save the settings.";
-        app.Send("""{"op":"settings","id":2,"publicRead":true}""");
+        app.Send("""{"op":"settings","id":2,"shareLog":true}""");
 
         var reply = await app.ReplyAsync(2);
         Assert.False(reply.GetProperty("ok").GetBoolean());
         // On Linux the receiver curls the apostrophe, as GNOME's and KDE's rules ask.
         Assert.Equal(ReceiverEvents.Prose("Couldn't save the settings."), reply.GetProperty("error").GetString());
-        Assert.False(host.Settings.PublicRead);
+        Assert.Null(host.Settings.SharesLog());
     }
 
     [Fact]
@@ -360,18 +359,18 @@ public class ReceiverLoopTests
     [Fact]
     public void Fields_of_the_wrong_kind_are_left_out()
     {
-        var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","publicRead":"yes","line":3}""");
+        var command = ReceiverCommand.Parse("""{"op":"settings","id":"1","shareLog":"yes","line":3}""");
 
-        Assert.Equal(new ReceiverCommand("settings", null, null, null, null, null), command);
+        Assert.Equal(new ReceiverCommand("settings", null, null, null, null), command);
     }
 
     [Fact]
     public void Numbers_that_dont_fit_are_left_out()
     {
-        Assert.Equal(new ReceiverCommand("settings", null, null, null, null, null),
+        Assert.Equal(new ReceiverCommand("settings", null, null, null, null),
             ReceiverCommand.Parse("""{"op":"settings","id":1.5}"""));
-        Assert.Equal(new ReceiverCommand("settings", 2, null, null, false, null),
-            ReceiverCommand.Parse("""{"op":"settings","id":2,"publicRead":false}"""));
+        Assert.Equal(new ReceiverCommand("settings", 2, null, null, false),
+            ReceiverCommand.Parse("""{"op":"settings","id":2,"shareLog":false}"""));
     }
 
     /// <summary>The app's side: what it sends the receiver and what it hears back.</summary>

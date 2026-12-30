@@ -11,7 +11,9 @@ public sealed record Settings
     // relay.py's DISCORD_CLIENT_ID was a setting until Nov 14, 2026. The
     // application ID is built in since (Discord.DiscordApplication.Listening), with no
     // field anywhere to change it, and a settings.json that still has
-    // discordClientId is read as if it didn't.
+    // discordClientId is read as if it didn't. So is one with publicRead, relay.py's
+    // PUBLIC_READ, which let anybody read GET /now-playing without the key until
+    // the owner had it removed on Dec 30, 2026.
 
     /// <summary>
     /// RELAY_KEY: must match Ammy's Key field. Generated on first run. An empty
@@ -32,9 +34,6 @@ public sealed record Settings
 
     /// <summary>SHOW_ALBUM. Off by default, because Discord renders large_text as both a tooltip and a visible third line.</summary>
     public bool ShowAlbum { get; init; }
-
-    /// <summary>PUBLIC_READ: serve GET /now-playing with no key and with CORS. Publishes what you are listening to.</summary>
-    public bool PublicRead { get; init; }
 
     /// <summary>ART_MIN_SCORE: fuzzy-match floor. Deliberately low; 0 always takes the best match.</summary>
     public double ArtMinScore { get; init; } = 0.35;

@@ -1575,3 +1575,19 @@ The log sharing of Dec 23, 2026, on the branch `log-sharing` (2b912f4), was neve
 **GitHub's build.** Run 52711473085 built 52a1d36 for every system and released nothing. All 1,348 tests passed on Windows, and all 1,258 on Linux, for x64 and arm64, and on a Mac. The Mac app's five UI tests passed in dark and in light mode. One goes through setup to App Analytics and presses Return there, which doesn't answer. "Don’t Share" then closes setup, and the check box in General is off. "Share with Kayden" in Set Up Again… turns it on. The Mac's UI tests run on the demo, which has no outbox.
 
 **Not tested.** Narrator, a contrast theme, and the Mac's error line, which no picture shows. The sandbox test's new checks haven't run either, because Windows Sandbox opens a window on the owner's desktop. No log of this version has gone to logs.kaydenpmd.net.
+
+## Dec 30, 2026: Public now playing is gone
+
+The owner, at about 2:52 AM: "remove the public now playing option and feature from issun entirely".
+
+**What it was.** relay.py had `PUBLIC_READ`, and Issun had it as the setting `publicRead`, off by default, with a switch named Public now playing on Windows, the Mac, GNOME and KDE. While it was on, `GET /now-playing` answered anybody who had the address, without the key. The answer had `Access-Control-Allow-Origin: *`, so a web page on any site could read it.
+
+**What went.** The switch and its texts on all four, the setting, its field between the receiver and the windows, the reading without the key and the header for web pages. The desktop tests of GNOME and KDE no longer turn it on or take a picture of it.
+
+`GET /now-playing` with the key stays, because it was there before the option. Nothing of the owner's reads it, and Ammy only sends to that path.
+
+**Who used it.** None of the owner's apps or websites, and it was off in the settings of the owner's own Issun, where only that one value was read.
+
+**An older settings file.** A `settings.json` with `publicRead` is read as if it didn't have it, and the next save leaves it out, as with `discordClientId`. A test covers both. The tests that used the option as an example of a setting use Show album or the answer about the log in its place.
+
+**Checked.** It builds without a warning and all 1,360 tests pass on Windows, one fewer than before, because the test of reading without the key went. The Mac's Swift and its UI tests pass the check against the Mac's SDK in Ubuntu. The Windows window was drawn before and after in dark mode. The card's title, its two lines and its switch are gone, and every other text is the same apart from the demo's song, which it picks at random.

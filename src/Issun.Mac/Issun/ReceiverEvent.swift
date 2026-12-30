@@ -41,7 +41,6 @@ struct Hello: Decodable {
 struct ReceiverSettings: Decodable, Equatable {
     let key: String
     let port: Int
-    let publicRead: Bool
     /// Whether Issun shares its log with the developer. Nil until somebody has changed the switch.
     let shareLog: Bool?
 }

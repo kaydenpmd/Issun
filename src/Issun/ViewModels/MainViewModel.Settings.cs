@@ -2,50 +2,14 @@ using Issun.Core;
 
 namespace Issun.ViewModels;
 
-// The Settings section: two switches that apply as they change, since Dec 26,
-// 2026, as Nuzzle's do and as Issun's own do on the Mac, GNOME and KDE. They
-// were check boxes that waited for Apply before that (HISTORY.md). A change
-// that doesn't take puts its switch back, and a line in its card says why.
+// The Settings section's switch, Start with Windows. It applies as it changes,
+// since Dec 26, 2026, as Nuzzle's switches do and as Issun's own do on the Mac,
+// GNOME and KDE. It was a check box that waited for Apply before that
+// (HISTORY.md). A change that doesn't take puts the switch back, and a line in
+// its card says why.
 public sealed partial class MainViewModel
 {
-    private void InitSettings() => _publicRead = _host.Settings.PublicRead;
-
     private static string OnOff(bool value) => value ? "on" : "off";
-
-    public bool PublicRead
-    {
-        get => _publicRead;
-        set
-        {
-            if (!Set(ref _publicRead, value))
-                return;
-            Log.Write($"[ui] settings: Public now playing {OnOff(value):public}");
-            _ = ApplyPublicReadAsync(value);
-        }
-    }
-    private bool _publicRead;
-
-    public string? PublicReadError { get => _publicReadError; private set => Set(ref _publicReadError, value); }
-    private string? _publicReadError;
-
-    private async Task ApplyPublicReadAsync(bool value)
-    {
-        PublicReadError = null;
-        try
-        {
-            // Laid over the host's settings as they are now, so a change made
-            // elsewhere, such as a new key, is kept.
-            await _host.UpdateSettingsAsync(_host.Settings with { PublicRead = value });
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"[ui] couldn't turn Public now playing {OnOff(value):public}: {ex:type}");
-            PublicReadError = $"Couldn't save: {ex.Message}";
-            Set(ref _publicRead, _host.Settings.PublicRead, nameof(PublicRead));
-        }
-    }
-
-    // ─────────────────────────── Start with Windows ───────────────────────────
 
     /// <summary>The window's switch and the tray menu's tick: what Windows had when it was last read, or what was just asked of it.</summary>
     public bool StartWithWindows

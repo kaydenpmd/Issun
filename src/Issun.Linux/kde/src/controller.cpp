@@ -125,11 +125,6 @@ int Controller::port() const
     return m_receiver->settings().value(u"port").toInt();
 }
 
-bool Controller::publicRead() const
-{
-    return m_publicReadWanted.value_or(m_receiver->settings().value(u"publicRead").toBool());
-}
-
 QString Controller::diagSummary() const
 {
     return m_receiver->snapshot().value(u"diagSummary").toString().trimmed();
@@ -198,8 +193,6 @@ void Controller::receiverChanged(const QString &kind)
 {
     updateProblems();
     m_portal->setStatus(statusLine());
-    if (kind == u"settings")
-        m_publicReadWanted.reset();
     if (kind == u"hello" && m_receiver->hello().value(u"firstRun").toBool() && !m_setupShown && m_options.screenshot.isEmpty()) {
         m_setupShown = true;
         log(QStringLiteral("[setup] the first run, so setup opens"));
@@ -370,22 +363,6 @@ void Controller::checkTailscale()
         const QString error = reply.value(u"error").toString();
         log(QStringLiteral("[ui] couldn't check Tailscale: %1").arg(error));
         Q_EMIT passiveMessage(QStringLiteral("Issun couldn’t check Tailscale. %1").arg(error).trimmed());
-    });
-}
-
-void Controller::setPublicRead(bool on)
-{
-    log(QStringLiteral("[ui] settings: Public now playing %1").arg(onOff(on)));
-    m_publicReadWanted = on;
-    Q_EMIT changed();
-    m_receiver->request(QStringLiteral("settings"), {{QStringLiteral("publicRead"), on}}, [this](const QJsonObject &reply) {
-        if (reply.value(u"ok").toBool())
-            return;
-        const QString error = reply.value(u"error").toString();
-        log(QStringLiteral("[ui] couldn't change public read: %1").arg(error));
-        m_publicReadWanted.reset();
-        Q_EMIT changed();
-        Q_EMIT passiveMessage(QStringLiteral("Issun couldn’t change this setting. %1").arg(error).trimmed());
     });
 }
 

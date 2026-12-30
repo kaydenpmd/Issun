@@ -9,7 +9,7 @@ namespace Issun.Core.Server;
 /// default arguments: ", " and ": " separators, keys in insertion order,
 /// non-ASCII escaped as \uXXXX (ensure_ascii), floats as <c>repr()</c>.
 ///
-/// GET /now-playing is read by web pages and overlays that were written against
+/// GET /now-playing is read by overlays and bots that were written against
 /// relay.py. Matching its output byte for byte means nothing downstream can
 /// notice the switch, and it lets the tests compare against what relay.py
 /// produced rather than against a description of it.

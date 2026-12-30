@@ -62,20 +62,6 @@ FormCard.FormCardPage {
 
         FormCard.FormDelegateSeparator {}
 
-        // Windows' second line shows all the time, with a warning icon while the switch
-        // is on. The icon and its color are the ones Kirigami Addons gives a form
-        // field's warning (FormInlineMessage.qml at 3adffef).
-        FormCard.FormSwitchDelegate {
-            text: "Public now playing"
-            description: "Lets a web page read what you’re playing from this computer’s address without the key.\nAnyone who has the address can then see what you’re listening to."
-            icon.name: issun.publicRead ? "emblem-warning" : ""
-            icon.color: Kirigami.Theme.neutralTextColor
-            checked: issun.publicRead
-            onCheckedChanged: if (checked !== issun.publicRead) issun.setPublicRead(checked)
-        }
-
-        FormCard.FormDelegateSeparator {}
-
         // Kasts' own words for its tray icon. KDE's guidelines make a tray icon
         // opt-in, and shown only while something's wrong and the window is closed.
         FormCard.FormSwitchDelegate {

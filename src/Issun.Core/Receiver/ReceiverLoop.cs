@@ -170,8 +170,6 @@ public sealed class ReceiverLoop
     private async Task ChangeSettingsAsync(ReceiverCommand command)
     {
         var updated = _host.Settings;
-        if (command.PublicRead is { } publicRead)
-            updated = updated with { PublicRead = publicRead };
         if (command.ShareLog is { } share)
             updated = updated.WithLogShared(share);
         // A host that refuses throws, and Start logs it and answers with its reason.

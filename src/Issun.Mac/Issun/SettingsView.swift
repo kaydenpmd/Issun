@@ -102,21 +102,6 @@ struct GeneralPane: View {
             }
             GroupSeparator()
             settingsRow {
-                Toggle(isOn: publicRead) {
-                    // Windows' second line, which Windows marks with a warning icon
-                    // while the switch is on. The design library has no macOS settings
-                    // row with a warning mark, so the line is a note alone.
-                    VStack(alignment: .leading) {
-                        Text("Public now playing")
-                        Text("Lets a web page read what you’re playing from this Mac’s address without the key.")
-                            .noteStyle()
-                        Text("Anyone who has the address can then see what you’re listening to.")
-                            .noteStyle()
-                    }
-                }
-            }
-            GroupSeparator()
-            settingsRow {
                 // The owner's words on Windows in Apple's capitals, which the owner
                 // asked for on Dec 16, 2026, with an ellipsis because it opens
                 // Issun's setup window (HIG, Buttons).
@@ -138,14 +123,6 @@ struct GeneralPane: View {
 
     private var openAtLogin: Binding<Bool> {
         Binding { loginItem.isOn } set: { loginProblem = loginItem.change(to: $0, receiver: receiver) }
-    }
-
-    private var publicRead: Binding<Bool> {
-        Binding {
-            receiver.settings?.publicRead ?? false
-        } set: { on in
-            Task { await receiver.change("publicRead", "public now playing", to: on) }
-        }
     }
 }
 
@@ -550,9 +527,8 @@ private func settingsRow(_ label: LocalizedStringKey, @ViewBuilder controls: () 
 /// makes an empty cell from an unsized Color.clear, but the grid shares the pane's
 /// width equally among the columns that contain a flexible view, and that left the
 /// controls half the pane (run 49790565842). The row lines up its cells' tops,
-/// because on the first text baseline, the Public now playing box sat 33 points
-/// under the separator, where Calendar's checkbox sits 18 under its own (run
-/// 49786833696).
+/// because on the first text baseline, a checkbox sat 33 points under the separator,
+/// where Calendar's sits 18 under its own (run 49786833696).
 @MainActor
 private func settingsRow(@ViewBuilder controls: () -> some View) -> some View {
     GridRow(alignment: .top) {

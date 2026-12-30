@@ -357,6 +357,28 @@ final class IssunUITests: LabTestCase {
         XCTAssertGreaterThan(field.frame.height, before.height, "the field in \(name) doesn't wrap a longer address")
     }
 
+    /// The button beside Connected, whose popover says which app is connected and on
+    /// which device. The names are the demo's.
+    private func checkConnected(_ window: XCUIElement) {
+        let info = window.buttons["More Info"].firstMatch
+        guard appears(info, timeout: 5) else {
+            XCTFail("no More Info beside Connected")
+            return
+        }
+        info.click()
+        let popover = window.popovers.firstMatch
+        guard appears(popover, timeout: 5) else {
+            XCTFail("More Info opened no popover")
+            return
+        }
+        // A popover fades in, as a menu does.
+        usleep(500_000)
+        XCTAssertNotNil(frame(ofText: "Connected to Ammy on iPhone", in: popover), "the popover doesn't say who is connected")
+        save(XCUIScreen.main.screenshot(), "settings-source-connected-screen")
+        window.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(popover.waitForNonExistence(timeout: 5), "Escape left the popover open")
+    }
+
     /// The menu, then each pane of the settings window, then About Issun.
     func testMenuAndSettings() {
         let screen = NSScreen.main
@@ -388,6 +410,7 @@ final class IssunUITests: LabTestCase {
                 log("no Show button in Source")
             }
             checkSource(window)
+            checkConnected(window)
         }
         // The pane people saw last opens next time, so the next run starts on General.
         _ = choosePane(window, "General")

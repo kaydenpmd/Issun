@@ -832,8 +832,13 @@ class Kde:
         return focused
 
     def source_picture(self, path):
-        # The text is a window of its own.
+        # The text is a window of its own, so this is the whole screen, cut down to what
+        # isn't black: the window with the text over it. No wallpaper is behind them.
         self.screen(path)
+        if path.exists():
+            with Image.open(path) as picture:
+                image = picture.convert("RGB")
+            image.crop(image.getbbox()).save(path)
 
     def close_source(self):
         self.key(self.SPACE)

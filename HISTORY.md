@@ -1661,3 +1661,15 @@ The owner asked, at about 4:42 AM: "make both issun and ammy start reporting the
 **The install.** The release's own .exe has been on the owner's PC since 5:36:00 AM, put there by the steps of `tools/install-local.ps1`. Issun was down for 4.5 s. A request with the key got the PC's name in `X-Relay-Device-Name`, and it's the name in Windows' settings. A request without the key, and `/version`, got no such header. The name isn't in the log.
 
 **Not tried.** A real Linux PC, and an update there from an earlier version, which may ask about the new permission.
+
+## Dec 30, 2026: who is connected
+
+The owner asked, at about 4:14 PM: "also i want to make the description line for "status" in both ammy and issun more descriptive, just for in general and in preparation for connecting to multiple devices. but i want to avoid too much text. i'm thinking put the info in some kind of popup or tooltip situation when you tap "connected," at least on ios. otherwise i think "Connected to Issun on KaydensPC" would be too much for the main screen".
+
+**What other apps do.** An info button at the end of a row that opens the details is on PowerToys' settings cards (997649d1a9), in GNOME Settings (`cc-list-row-info-button.blp`, 2f15246936), in KDE's System Settings (Kirigami's `ContextualHelpButton`, 0630023370) and in System Settings on the Mac, beside a connected device in Bluetooth. Each window has its own desktop's. The design library's `cross-platform/connection-details/` has the apps with their versions.
+
+**What it says.** `PhoneDiagnostics` keeps `device_name` as it keeps `app_name`, clipped to 64 code points, and the receiver's JSON has it as `sourceDevice`. The sentence is "Connected to Ammy on iPhone", and a source that sends one of the two names gets the shorter one. The demo's source is "Ammy" on "iPhone" now, in place of "Demo Player".
+
+**A fault found while building it.** WinUI gives a flyout with only words in it no focus (`DefaultFlyoutPresenterStyle` has `IsTabStop` off), so Narrator would have said nothing. `Announce.Line` sends the words when the flyout opens, and GNOME's window announces its popover's the same way.
+
+**The tests.** Issun.Core's tests check that a push's name gets into the JSON and into no log line. linux.yml's desktop test opens the button on GNOME and KDE, in light and dark, and photographs it. The Mac's UI test opens the popover, reads it and closes it with Escape.

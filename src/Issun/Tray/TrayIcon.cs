@@ -289,7 +289,8 @@ public sealed class TrayIcon : IDisposable
         // PowerToys' tray menu has between its groups.
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         // Read at the moment the menu opens, so the tick is never stale.
-        AppendMenuW(menu, MF_STRING | (_vm.StartWithWindows ? MF_CHECKED : 0), CmdStartWithWindows, "Start with Windows");
+        var startsWithWindows = _vm.ReadStartWithWindows();
+        AppendMenuW(menu, MF_STRING | (startsWithWindows ? MF_CHECKED : 0), CmdStartWithWindows, "Start with Windows");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, CmdQuit, "Quit Issun");
         // Without this the menu stays open when you click elsewhere (KB135788).
@@ -303,7 +304,7 @@ public sealed class TrayIcon : IDisposable
                 _open();
                 break;
             case CmdStartWithWindows:
-                _vm.ChangeStartWithWindows(!_vm.StartWithWindows, "tray menu");
+                _vm.ChangeStartWithWindows(!startsWithWindows, "tray menu");
                 break;
             case CmdQuit:
                 Log.Write("[ui] tray menu: Quit Issun");

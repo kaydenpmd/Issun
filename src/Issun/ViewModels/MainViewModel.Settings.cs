@@ -79,6 +79,19 @@ public sealed partial class MainViewModel
     /// </summary>
     public void RefreshStartWithWindows() => _ = SettleStartWithWindowsAsync();
 
+    /// <summary>
+    /// Reads it for the tray menu as the menu opens, because Windows Settings
+    /// and Task Manager can change it too. The window's switch follows. It's
+    /// two quick registry reads, so the UI thread does them. While a change is
+    /// on its way to Windows, what was asked counts.
+    /// </summary>
+    public bool ReadStartWithWindows()
+    {
+        if (!_settlingStartWithWindows)
+            Set(ref _startWithWindows, _host.StartWithWindows, nameof(StartWithWindows));
+        return _startWithWindows;
+    }
+
     private bool? _startWithWindowsAsked;
     private bool _settlingStartWithWindows;
 

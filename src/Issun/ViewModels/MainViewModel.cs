@@ -17,7 +17,8 @@ namespace Issun.ViewModels;
 /// schedule a refresh on the dispatcher, coalesced to at most four a second, and
 /// the refresh reads the host's immutable snapshot there. Nothing the host
 /// might block on is called on the UI thread. File reads, the registry and the
-/// host's async operations all go through Task.Run or are awaited.
+/// host's async operations all go through Task.Run or are awaited. The tray
+/// menu alone reads the registry there, as it opens (ReadStartWithWindows).
 ///
 /// This class is split by section. This file is the InfoBars at the top, the
 /// now-playing card and the tray tooltip; the other parts are

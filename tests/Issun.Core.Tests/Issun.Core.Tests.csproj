@@ -19,6 +19,7 @@
     <Compile Remove="Presentation/WindowPlacementTests.cs" />
     <Compile Remove="Startup/SingleInstanceTests.cs" />
     <Compile Remove="Startup/UiStateTests.cs" />
+    <Compile Remove="ViewModels/StartWithWindowsTests.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
@@ -30,6 +31,8 @@
     <Compile Include="..\..\src\Issun\Presentation\TimeText.cs" Link="Presentation\TimeText.cs" />
     <Compile Include="..\..\src\Issun\Presentation\TrayText.cs" Link="Presentation\TrayText.cs" />
     <Compile Include="..\..\src\Issun\Presentation\WindowPlacement.cs" Link="Presentation\WindowPlacement.cs" />
+    <Compile Include="..\..\src\Issun\ViewModels\MainViewModel.Settings.cs" Link="ViewModels\MainViewModel.Settings.cs" />
+    <Compile Include="..\..\src\Issun\ViewModels\Observable.cs" Link="ViewModels\Observable.cs" />
   </ItemGroup>
 
   <ItemGroup>

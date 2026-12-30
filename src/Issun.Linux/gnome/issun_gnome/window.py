@@ -14,8 +14,6 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from . import covers, text
 from .widgets import Cover, QrCode, text_label
 
-ACTION_LABELS = {"funnel": "Turn On Funnel", "details": "Show Details"}
-
 
 def copy_button(on_click):
     button = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text="Copy", valign=Gtk.Align.CENTER)
@@ -289,7 +287,7 @@ class Window(Adw.ApplicationWindow):
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
         self.banners = {}
-        for name in ("receiver", "discord", "tailscale"):
+        for name in ("receiver", "discord"):
             banner = Adw.Banner(use_markup=False)
             banner.connect("button-clicked", self._banner_clicked, name)
             toolbar.add_top_bar(banner)
@@ -374,75 +372,23 @@ class Window(Adw.ApplicationWindow):
                 banner.set_revealed(False)
                 continue
             banner.set_title(problem.summary)
-            banner.set_button_label(ACTION_LABELS.get(problem.action))
-            banner.set_button_style(Adw.BannerButtonStyle.SUGGESTED if problem.action == "funnel"
-                                    else Adw.BannerButtonStyle.DEFAULT)
+            banner.set_button_label("Show Details" if problem.action == "details" else None)
             banner.set_revealed(True)
 
     def _banner_clicked(self, _banner, name):
         problem = self.receiver.problems.get(name)
         if problem is None:
             return
-        self.receiver.log(f"[ui] {ACTION_LABELS.get(problem.action)}, on the {name} banner")
-        if problem.action == "funnel":
-            self.turn_on_funnel()
-        else:
-            self.show_details(name, problem)
+        self.receiver.log(f"[ui] Show Details, on the {name} banner")
+        self.show_details(name, problem)
 
     def show_details(self, name, problem):
         dialog = Adw.AlertDialog(heading=problem.summary)
         dialog.set_extra_child(text_label(problem.text))
         dialog.add_response("close", "_Close")
-        tailscale = (self.receiver.snapshot or {}).get("tailscale")
-        if name == "tailscale":
-            dialog.add_response("check", "_Check Again")
-            if text.offer_funnel(tailscale):
-                dialog.add_response("funnel", "_Turn On Funnel")
-                dialog.set_response_appearance("funnel", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_close_response("close")
-
-        def answered(_dialog, response):
-            self.receiver.log(f"[ui] details for the {name} problem: {response}")
-            if response == "check":
-                self.check_tailscale()
-            elif response == "funnel":
-                self.turn_on_funnel()
-
-        dialog.connect("response", answered)
+        dialog.connect("response", lambda _dialog, response: self.receiver.log(f"[ui] details for the {name} problem: {response}"))
         dialog.present(self)
-
-    def check_tailscale(self, done=None):
-        def answered(reply):
-            if not reply.get("ok"):
-                self.receiver.log(f"[ui] couldn't check Tailscale: {reply.get('error')}")
-                self.toast("Couldn’t check Tailscale")
-            if done:
-                done(reply)
-
-        self.receiver.request("refreshTailscale", None, answered)
-
-    def turn_on_funnel(self, done=None):
-        """Turns Funnel on, and says how it went: a toast when it worked, and a dialog
-        with what Tailscale said when it didn't."""
-        for banner in self.banners.values():
-            banner.set_sensitive(False)
-
-        def answered(reply):
-            for banner in self.banners.values():
-                banner.set_sensitive(True)
-            said = (reply.get("output") or reply.get("error") or "").strip()
-            self.receiver.log(f"[ui] Turn On Funnel answered {'ok' if reply.get('ok') else 'not ok'}: {said or 'nothing'}")
-            if reply.get("ok"):
-                self.toast("Funnel is on")
-            else:
-                dialog = Adw.AlertDialog(heading="Couldn’t turn on Funnel")
-                dialog.set_extra_child(text_label(said or "Tailscale didn’t say why"))
-                dialog.add_response("close", "_Close")
-                dialog.present(self)
-            if done:
-                done(reply)
-
-        self.receiver.request("enableFunnel", None, answered)
 
     def show_start_at_login(self, on):
         """Shows what the portal allowed, without asking it again."""

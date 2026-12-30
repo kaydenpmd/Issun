@@ -89,11 +89,6 @@ struct GeneralPane: View {
                     Text(reason).problemStyle()
                 }
             }
-            if problems.tailscale != nil, let snapshot = receiver.snapshot {
-                settingsRow("Tailscale:") {
-                    TailscaleControls(receiver: receiver, tailscale: snapshot.tailscale, port: snapshot.server.port)
-                }
-            }
             if problems.any {
                 GroupSeparator()
             }
@@ -172,7 +167,7 @@ struct OpenAtLoginToggle: View {
 /// Tailscale's state as a sentence, and what to do about it: Download Tailscale
 /// when it isn't installed, Turn On Funnel whenever Funnel isn't reaching Issun,
 /// as Windows offers it, and Check Again. What Tailscale answers shows under them.
-/// In the General pane while Tailscale has a problem, and in the setup window.
+/// In the setup window.
 struct TailscaleControls: View {
     let receiver: Receiver
     // Only what the row shows, so a check-in that changes neither leaves the

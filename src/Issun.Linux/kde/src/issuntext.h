@@ -1,13 +1,12 @@
 // The KDE window's words, worked out from what the receiver reports, with the rules
 // of the Mac app's StatusText.swift and PairingCode.swift and the GNOME window's
 // text.py. KDE's inline messages hold whole sentences, as Windows' InfoBars do, so
-// a problem is the receiver's own sentence with the buttons that can fix it.
+// a problem is the receiver's own sentence.
 #pragma once
 
 #include <QDateTime>
 #include <QJsonObject>
 #include <QString>
-#include <QStringList>
 
 #include <optional>
 
@@ -17,8 +16,6 @@ struct Problem {
     QString text;
     // "error" or "warning", for the inline message's look.
     QString type;
-    // "funnel" turns Funnel on, "check" asks Tailscale again.
-    QStringList actions;
     bool operator==(const Problem &) const = default;
 };
 
@@ -37,14 +34,12 @@ std::optional<Problem> discordProblem(const QJsonObject &discord, const std::opt
 // Why the receiver isn't listening, and how to change the port when the port is why.
 std::optional<Problem> receiverProblem(const QJsonObject &server, const QString &settingsFile);
 
-// Tailscale's state as a sentence. An empty object means Issun hasn't asked yet.
+// Tailscale's state as a sentence, for setup. An empty object means Issun hasn't asked
+// yet.
 QString tailscaleSentence(const QJsonObject &tailscale, int port);
 // Whether to offer Turn On Funnel: whenever Funnel isn't cleanly reaching Issun,
 // once Tailscale is installed and signed in.
 bool offerFunnel(const QJsonObject &tailscale);
-// What Tailscale still needs, as Windows shows it: a warning while Funnel reaches
-// Issun, and an error otherwise (StatusText.TailscaleProblemIsWarning).
-std::optional<Problem> tailscaleProblem(const QJsonObject &tailscale, int port);
 
 // Whether a source is checking in, for the Status row.
 bool sourceConnected(const QJsonObject &snapshot);

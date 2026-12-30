@@ -1434,3 +1434,33 @@ A lab on GitHub's Windows PCs photographed the branch `guidelines-windows` at ec
 **The tray icon lost its text.** After a change of the display's scale, pointing at the icon showed nothing until the next song. The same happened when the icon was moved from behind the arrow onto the taskbar after the first-close notification. `TrayIcon.cs` changed the icon without `NIF_SHOWTIP` in `FitIcon` and in `ShowHint`, and Microsoft's page on NOTIFYICONDATA says that a version 4 icon needs that flag to show the standard tooltip. Main had the same two lines, so 2026.12.26-dev has the fault. Both calls have the flag now. In the lab, a trial copy with the flag in both lines kept its text through the same steps. The release's own build hasn't been through them.
 
 **Left.** A screen reader hears the icon's first text ahead of the present one, such as "Waiting for the first push" before the song, because Issun adds the icon with the state of that moment. Adding it with "Issun" alone and setting the text right after may help, and nobody has tried it. When Issun was closed while another window was in front, a click on the notification opened it behind that window, in one run. The lab didn't show a second display with another scale, Narrator's own voice, or Windows 11 itself.
+
+## Dec 29, 2026: Tailscale shows in setup only
+
+At about 7:41 PM that day the owner wrote: "in the main window of issun, i want the banners with errors about tailscale gone. i don't want issun to depend on tailscale; someone may already have their own setup for reaching their pc. it's not up to me to dictate how people want to do that. tailscale is pitched fine during setup, and i don't want users to be nagged if they decide to skip it"
+
+The branch `tailscale-in-setup-only`, cut from e0d4b7e, does that in all four versions, because the owner's apps match each other on every platform.
+
+**What went**
+
+- **Windows.** The Tailscale InfoBar went, with Turn on Funnel, Check again, "Working…", its error line and the box with Tailscale's answer.
+- **The Mac.** The menu's line went, such as "Tailscale: Funnel Is Off", and so did the Tailscale row at the top of the General pane.
+- **GNOME.** The banner went, with its details dialog, which had Check Again and Turn On Funnel. Setup's rows used the window's code for both, and that code is in `welcome.py` now. So "Funnel is on" and "Couldn't check Tailscale" show as toasts on setup, where they used to show on the window behind it.
+- **KDE Plasma.** The message on the main page went, with its two buttons. The message that Funnel couldn't be turned on shows in setup alone, and it goes when setup opens again. The tray icon no longer shows because of Tailscale.
+
+The log lines about those messages went too, such as `[ui] Tailscale InfoBar: ...`. The receiver's `[tailscale]` lines stay. Setup's words and controls are the same, and the receiver asks Tailscale as before, for the Endpoint field and the links of covers.
+
+**Proposal 8 is answered: no.** It was a Download Tailscale link in the message that's gone (Dec 27, 2026). Proposal 7, "Working…" beside setup's Turn on Funnel, still waits.
+
+**The tests check that nothing shows**
+
+- The sandbox test expects one InfoBar, Discord's. It looks for Tailscale and Funnel in the names on the main window and in the words of each picture of it.
+- The Mac's UI test opens the menu and the General pane with Funnel off.
+- GNOME's `test_text.py` asks for the problems in seven states of Tailscale.
+- The desktop tests read the main page with Funnel off and with no Tailscale, on GNOME and on KDE. KDE's test of the tray icon used the missing Tailscale as its problem. It now checks that the icon doesn't show then, stops the fake Discord and waits for the icon.
+
+**How it was checked.** The build has 0 warnings, and all 1,285 tests pass. In this PC's Ubuntu, 42 of GNOME's 46 tests pass. Three need libqrencode and `test_app.py` needs GTK, and neither is installed there. The same four fail in the code before the change. Pictures of the main window in dark, in Tailscale's four states, have no word about it. Setup's first page is the same pixel for pixel in the four states as in the pictures from before the change. GNOME's code for setup's two buttons ran with stand-ins for GTK, the receiver and the window. The Swift files parse.
+
+**Not checked.** The Mac's and KDE's code hasn't been compiled, and GitHub does that. The Mac's UI test, the desktop tests and the sandbox test haven't run with their changes. Nobody has seen GNOME's toasts on setup.
+
+The site's pictures show the demo with everything on in Tailscale, where no message showed, so they stay.

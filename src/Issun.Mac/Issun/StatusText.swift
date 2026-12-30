@@ -1,10 +1,12 @@
 import Foundation
 
 /// What's wrong, with the rules of Windows' StatusText.cs. Since Dec 16, 2026,
-/// Issun shows Discord, the receiver and Tailscale only while something stops
-/// them from working (the owner: "i only want these things to show up as a banner
-/// if there's an error"). Each problem describes the present. When the receiver
-/// gives a detail, it says what to do next, so it takes the place of the plain words.
+/// Issun shows Discord and the receiver only while something stops them from
+/// working (the owner: "i only want these things to show up as a banner if
+/// there's an error"). Tailscale shows in setup alone since Dec 29, 2026 (the
+/// owner: "i don't want issun to depend on tailscale"). Each problem describes the
+/// present. When the receiver gives a detail, it says what to do next, so it takes
+/// the place of the plain words.
 enum StatusText {
     /// Why Discord isn't connected. Nil while it is, and before Issun's first
     /// try, when the receiver gives no reason. While Issun tries again, the problem
@@ -28,14 +30,7 @@ enum StatusText {
         return "\(error) To use another port, quit Issun, change “port” in \(settingsFile), and open Issun again."
     }
 
-    /// What Tailscale still needs. Nil while Funnel reaches Issun with nothing to
-    /// add, and while Issun hasn't asked Tailscale yet.
-    static func tailscaleProblem(_ t: Snapshot.Tailscale?, port: Int) -> String? {
-        guard let t, !clean(t) else { return nil }
-        return tailscale(t, port: port)
-    }
-
-    /// Tailscale's state as a sentence, for its problem and the setup window.
+    /// Tailscale's state as a sentence, for the setup window.
     static func tailscale(_ t: Snapshot.Tailscale?, port: Int) -> String {
         guard let t else { return "Checking…" }
         // Funnel reaching Issun with a caveat, such as a Funnel started in a
@@ -77,9 +72,8 @@ enum StatusText {
 struct Problems: Equatable {
     var discord: String?
     var receiver: String?
-    var tailscale: String?
 
-    var any: Bool { discord != nil || receiver != nil || tailscale != nil }
+    var any: Bool { discord != nil || receiver != nil }
 }
 
 /// The menu's lines, short and in title-style capitals, as menu items are (HIG,
@@ -120,22 +114,6 @@ enum MenuText {
         if p.receiver != nil {
             lines.append("Receiver: Not Listening on Port \(s.server.port)")
         }
-        if p.tailscale != nil, let t = s.tailscale {
-            lines.append("Tailscale: " + tailscale(t, port: s.server.port))
-        }
         return lines
-    }
-
-    private static func tailscale(_ t: Snapshot.Tailscale, port: Int) -> String {
-        // With a problem, Funnel reaching Issun means Tailscale's check added its
-        // one caveat, that Funnel was started in a terminal and stops when that
-        // terminal closes (TailscaleCli.Assess).
-        if t.funnelReachesIssun {
-            return "Funnel Is Temporary"
-        }
-        return !t.installed ? "Not Installed" :
-            !t.running ? "Not Running or Signed Out" :
-            !t.funnelOn ? "Funnel Is Off" :
-            "Funnel Isn’t on Port \(port)"
     }
 }

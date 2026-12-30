@@ -223,11 +223,9 @@ final class Receiver {
     private func updateProblems(_ s: Snapshot) {
         let now = Problems(
             discord: StatusText.discordProblem(s.discord, showing: reported.discord),
-            receiver: StatusText.receiverProblem(s.server, settingsFile: hello?.settingsFile),
-            tailscale: StatusText.tailscaleProblem(s.tailscale, port: s.server.port))
+            receiver: StatusText.receiverProblem(s.server, settingsFile: hello?.settingsFile))
         for (name, before, after) in [("Discord", reported.discord, now.discord),
-                                      ("receiver", reported.receiver, now.receiver),
-                                      ("Tailscale", reported.tailscale, now.tailscale)] where before != after {
+                                      ("receiver", reported.receiver, now.receiver)] where before != after {
             log(after.map { "[ui] \(name) problem: \($0)" } ?? "[ui] \(name) problem gone")
         }
         reported = now

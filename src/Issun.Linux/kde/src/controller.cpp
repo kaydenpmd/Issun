@@ -214,17 +214,14 @@ void Controller::updateProblems()
     const QJsonObject snapshot = m_receiver->snapshot();
     std::optional<Problem> discord;
     std::optional<Problem> receiver;
-    std::optional<Problem> tailscale;
     if (m_receiver->hasSnapshot()) {
-        const QJsonObject server = snapshot.value(u"server").toObject();
         discord = IssunText::discordProblem(snapshot.value(u"discord").toObject(), m_discord);
-        receiver = IssunText::receiverProblem(server, m_receiver->hello().value(u"settingsFile").toString());
-        tailscale = IssunText::tailscaleProblem(snapshot.value(u"tailscale").toObject(), server.value(u"port").toInt());
+        receiver = IssunText::receiverProblem(snapshot.value(u"server").toObject(), m_receiver->hello().value(u"settingsFile").toString());
     }
     // A receiver that stopped sends no snapshot to say why, so the window's own
     // reason takes the receiver's place.
     if (!m_receiver->problem().isEmpty())
-        receiver = Problem{m_receiver->problem(), QStringLiteral("error"), {}};
+        receiver = Problem{m_receiver->problem(), QStringLiteral("error")};
 
     const auto note = [this](const QString &label, const std::optional<Problem> &before, const std::optional<Problem> &after) {
         const QString was = before ? before->text : QString();
@@ -235,10 +232,8 @@ void Controller::updateProblems()
     };
     note(QStringLiteral("Discord"), m_discord, discord);
     note(QStringLiteral("receiver"), m_receiverProblem, receiver);
-    note(QStringLiteral("Tailscale"), m_tailscale, tailscale);
     m_discord = discord;
     m_receiverProblem = receiver;
-    m_tailscale = tailscale;
 
     QVariantList list;
     const auto add = [&list](const QString &name, const std::optional<Problem> &problem, bool closable) {
@@ -247,14 +242,12 @@ void Controller::updateProblems()
         list << QVariantMap{{QStringLiteral("name"), name},
                             {QStringLiteral("text"), IssunText::linked(problem->text)},
                             {QStringLiteral("type"), problem->type},
-                            {QStringLiteral("actions"), problem->actions},
                             {QStringLiteral("closable"), closable}};
     };
     add(QStringLiteral("receiver"), receiver, false);
     add(QStringLiteral("discord"), discord, false);
-    add(QStringLiteral("tailscale"), tailscale, false);
     if (!m_funnelFailure.isEmpty())
-        add(QStringLiteral("funnel"), Problem{m_funnelFailure, QStringLiteral("error"), {}}, true);
+        add(QStringLiteral("funnel"), Problem{m_funnelFailure, QStringLiteral("error")}, true);
     if (list != m_problems) {
         m_problems = list;
         Q_EMIT problemsChanged();
@@ -270,9 +263,11 @@ QString Controller::statusLine() const
 void Controller::updateTray()
 {
     // KDE's guidelines: a tray icon is opt-in, and shows only while there's something
-    // wrong to report and the window isn't open.
+    // wrong to report and the window isn't open. A Funnel that setup couldn't turn on
+    // isn't that, because Tailscale shows in setup alone.
     const bool windowOpen = m_window && m_window->isVisible();
-    const bool wanted = m_trayIcon && !m_options.demo && !m_quitting && !windowOpen && !m_problems.isEmpty();
+    const bool wrong = m_discord || m_receiverProblem;
+    const bool wanted = m_trayIcon && !m_options.demo && !m_quitting && !windowOpen && wrong;
     if (!wanted) {
         if (m_tray) {
             log(QStringLiteral("[ui] tray icon hidden"));
@@ -455,7 +450,7 @@ void Controller::refreshHistory()
 
 void Controller::dismissProblem(const QString &name)
 {
-    if (name != u"funnel")
+    if (name != u"funnel" || m_funnelFailure.isEmpty())
         return;
     log(QStringLiteral("[ui] closed the message about Funnel"));
     m_funnelFailure.clear();

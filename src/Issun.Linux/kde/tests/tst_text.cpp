@@ -78,7 +78,6 @@ private Q_SLOTS:
         QVERIFY(problem);
         QCOMPARE(problem->text, NotRunning);
         QCOMPARE(problem->type, u"warning"_s);
-        QVERIFY(problem->actions.isEmpty());
         // While Issun tries again, the message on show stays.
         QCOMPARE(discordProblem({{u"state"_s, u"connecting"_s}}, problem), problem);
         QVERIFY(!discordProblem({{u"state"_s, u"disconnected"_s}}, std::nullopt));
@@ -99,28 +98,26 @@ private Q_SLOTS:
                  u"/home/me/.var/app/io.github.kaydenpmd.Issun/config/issun/settings.json, and open Issun again."_s);
     }
 
-    void tailscaleProblems()
+    // What setup says about Tailscale, and when it offers Turn On Funnel.
+    void tailscaleStates()
     {
-        QVERIFY(!tailscaleProblem(tailscale(), 48000));
-        QVERIFY(!tailscaleProblem(QJsonObject(), 48000));
+        QCOMPARE(tailscaleSentence(QJsonObject(), 48000), u"Checking Tailscale…"_s);
+        QVERIFY(!offerFunnel(QJsonObject()));
 
-        const auto off = tailscaleProblem(tailscale({{u"funnelOn"_s, false}, {u"funnelTargetsPort"_s, false}}), 48000);
-        QVERIFY(off);
-        QCOMPARE(off->text, u"Funnel is off, so nothing outside your tailnet can reach this computer."_s);
-        QCOMPARE(off->actions, QStringList({u"funnel"_s, u"check"_s}));
-        QCOMPARE(off->type, u"error"_s);
+        QCOMPARE(tailscaleSentence(tailscale(), 48000), u"Funnel is on for port 48000."_s);
+        QVERIFY(!offerFunnel(tailscale()));
 
-        const auto missing = tailscaleProblem(tailscale({{u"installed"_s, false}, {u"running"_s, false}, {u"funnelOn"_s, false}}), 48000);
-        QVERIFY(missing);
-        QCOMPARE(missing->text, u"Tailscale isn’t installed."_s);
-        QCOMPARE(missing->actions, QStringList({u"check"_s}));
+        const QJsonObject off = tailscale({{u"funnelOn"_s, false}, {u"funnelTargetsPort"_s, false}});
+        QCOMPARE(tailscaleSentence(off, 48000), u"Funnel is off, so nothing outside your tailnet can reach this computer."_s);
+        QVERIFY(offerFunnel(off));
 
-        const auto detail = tailscaleProblem(tailscale({{u"detail"_s, u"Funnel reaches Issun, but it was started in a terminal without --bg"_s}}), 48000);
-        QVERIFY(detail);
-        QCOMPARE(detail->text, u"Funnel reaches Issun, but it was started in a terminal without --bg."_s);
-        QVERIFY(detail->actions.contains(u"funnel"_s));
-        // Funnel reaches Issun, so it's a warning, as on Windows.
-        QCOMPARE(detail->type, u"warning"_s);
+        const QJsonObject missing = tailscale({{u"installed"_s, false}, {u"running"_s, false}, {u"funnelOn"_s, false}});
+        QCOMPARE(tailscaleSentence(missing, 48000), u"Tailscale isn’t installed."_s);
+        QVERIFY(!offerFunnel(missing));
+
+        const QJsonObject temporary = tailscale({{u"detail"_s, u"Funnel reaches Issun, but it was started in a terminal without --bg"_s}});
+        QCOMPARE(tailscaleSentence(temporary, 48000), u"Funnel reaches Issun, but it was started in a terminal without --bg."_s);
+        QVERIFY(offerFunnel(temporary));
     }
 
     void statusLines()

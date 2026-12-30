@@ -47,7 +47,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
         Pairing = new PairingViewModel(host, dispatcher, "ui");
         LogCopied = new Flash(dispatcher);
 
-        InitTailscaleCommands();
         InitPairing();
         InitSettings();
         InitDiagnostics();
@@ -94,17 +93,6 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // ── InfoBars ──
         DiscordProblem = StatusText.DiscordProblem(s.Discord, DiscordProblem);
         ReceiverProblem = StatusText.ReceiverProblem(s.Server);
-        // Before the message, because a screen reader hears the severity with it.
-        TailscaleIsWarning = StatusText.TailscaleProblemIsWarning(s.Tailscale);
-        TailscaleProblem = StatusText.TailscaleProblem(s.Tailscale, s.Server.Port);
-        OfferFunnel = StatusText.OfferFunnel(s.Tailscale);
-        if (TailscaleProblem is null)
-        {
-            // What the last Turn on Funnel or Check again said belongs to the
-            // problem it was about, and goes with its InfoBar.
-            FunnelOutput = null;
-            TailscaleError = null;
-        }
         if (s.Server.Listening)
             StartupError = null;
 
@@ -261,58 +249,10 @@ public sealed partial class MainViewModel : Observable, IDisposable
     public string? ReceiverProblem { get => _receiverProblem; private set => SetProblem(ref _receiverProblem, value, "receiver"); }
     private string? _receiverProblem;
 
-    public string? TailscaleProblem { get => _tailscaleProblem; private set => SetProblem(ref _tailscaleProblem, value, "Tailscale"); }
-    private string? _tailscaleProblem;
-
-    /// <summary>The Tailscale InfoBar is a warning, not an error: Funnel works, with a caveat.</summary>
-    public bool TailscaleIsWarning { get => _tailscaleIsWarning; private set => Set(ref _tailscaleIsWarning, value); }
-    private bool _tailscaleIsWarning;
-
     private void SetProblem(ref string? field, string? value, string name, [CallerMemberName] string? property = null)
     {
         if (Set(ref field, value, property))
             Log.Write(value is null ? $"[ui] {name} InfoBar closed" : $"[ui] {name} InfoBar: {value}");
-    }
-
-    public bool OfferFunnel { get => _offerFunnel; private set => Set(ref _offerFunnel, value); }
-    private bool _offerFunnel;
-
-    /// <summary>What `tailscale funnel` printed the last time the button was pressed. May contain a link to click.</summary>
-    public string? FunnelOutput { get => _funnelOutput; private set => Set(ref _funnelOutput, value); }
-    private string? _funnelOutput;
-
-    public string? TailscaleError { get => _tailscaleError; private set => Set(ref _tailscaleError, value); }
-    private string? _tailscaleError;
-
-    public AsyncCommand RefreshTailscaleCommand { get; private set; } = null!;
-    public AsyncCommand EnableFunnelCommand { get; private set; } = null!;
-
-    private void InitTailscaleCommands()
-    {
-        RefreshTailscaleCommand = new AsyncCommand("Check Tailscale again", async () =>
-        {
-            TailscaleError = null;
-            await _host.RefreshTailscaleAsync();
-        }, ex => TailscaleError = $"Couldn't check Tailscale: {ex.Message}");
-
-        EnableFunnelCommand = new AsyncCommand("Turn on Funnel", async () =>
-        {
-            TailscaleError = null;
-            FunnelOutput = null;
-            var (ok, output) = await _host.EnableFunnelAsync();
-            var text = output.Trim();
-            FunnelOutput = text.Length > 0 ? text : ok ? "Funnel is on." : "Tailscale didn't say why.";
-            if (!ok)
-                Log.Write($"[ui] Turn on Funnel didn't succeed: {FirstLine(text)}");
-            else
-                await _host.RefreshTailscaleAsync();
-        }, ex => FunnelOutput = $"Couldn't run Tailscale: {ex.Message}");
-    }
-
-    private static string FirstLine(string text)
-    {
-        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-        return line ?? "(no output)";
     }
 
     // ──────────────────────────────── Tray ────────────────────────────────

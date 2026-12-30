@@ -344,14 +344,16 @@ if ($Step -in @("all","first")) {
         CheckFits $main "main"; Shot "main" $main
         $level = HeadingLevel $main "Now playing"; Say "Now playing's heading level: $level"
         Expect "Now playing is a heading at level 2" ($level -in @("Level2", "80052"))
-        # The sandbox has no Discord and no Tailscale, so both InfoBars show,
-        # and their messages can be selected (Views/ProblemInfoBar.cs). The
-        # Now playing header is text that can't, to show the check tells
-        # them apart.
+        # The sandbox has no Discord and no Tailscale. Discord's InfoBar shows,
+        # and its message can be selected (Views/ProblemInfoBar.cs). The Now
+        # playing header is text that can't, to show the check tells them
+        # apart. Tailscale shows in setup alone.
         $messages = @($main.FindAll($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "Message"))))
         foreach ($m in $messages) { Say "InfoBar: '$($m.Current.Name)', selection $(Selection $m)" }
         Say "Now playing's selection: $(Selection ($main.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "Now playing")))))"
-        Expect "two InfoBars show, and their messages can be selected" ($messages.Count -eq 2 -and -not ($messages | Where-Object { (Selection $_) -ne "Single" }))
+        Expect "one InfoBar shows, Discord's, and its message can be selected" ($messages.Count -eq 1 -and $messages[0].Current.Name -like "*Discord*" -and (Selection $messages[0]) -eq "Single")
+        $names = @($main.FindAll($Tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })
+        Expect "the main window says nothing about Tailscale" ($names -contains "Now playing" -and -not ($names -match "Tailscale|Funnel"))
     }
     State "after setup closed"
     SaveLogs "first"
@@ -726,6 +728,11 @@ if ($Step -eq "shots") {
         $ok = $p.ExitCode -eq 0 -and (Test-Path (Join-Path $dir "$name.png"))
         Expect "$name rendered" $ok
         if (-not $ok) { Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Say "  $_" } }
+        if ($name -match "-main") {
+            # The picture's words, whatever state Tailscale is in.
+            $words = Get-Content (Join-Path $dir "$name.text.json") -Raw -ErrorAction SilentlyContinue
+            Expect "$name says nothing about Tailscale" ($words -and $words -notmatch "Tailscale|Funnel")
+        }
     }
 }
 if ($Step -eq "listing") {

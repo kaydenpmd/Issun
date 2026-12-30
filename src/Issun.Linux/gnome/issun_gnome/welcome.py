@@ -151,9 +151,28 @@ class Setup(Adw.Dialog):
     def _check(self, _row):
         self.receiver.log("[setup] Check Again")
         self.checking.set_visible(True)
-        self.window.check_tailscale(lambda reply: self.checking.set_visible(False))
+
+        def answered(reply):
+            self.checking.set_visible(False)
+            if not reply.get("ok"):
+                self.receiver.log(f"[setup] couldn't check Tailscale: {reply.get('error')}")
+                self.toast("Couldn’t check Tailscale")
+
+        self.receiver.request("refreshTailscale", None, answered)
 
     def _turn_on_funnel(self, _row):
+        """Turns Funnel on, and says how it went: a toast when it worked, and a dialog
+        with what Tailscale said when it didn't."""
         self.receiver.log("[setup] Turn On Funnel")
         self.funnel.set_sensitive(False)
-        self.window.turn_on_funnel(lambda reply: self.funnel.set_sensitive(True))
+
+        def answered(reply):
+            self.funnel.set_sensitive(True)
+            said = (reply.get("output") or reply.get("error") or "").strip()
+            self.receiver.log(f"[setup] Turn On Funnel answered {'ok' if reply.get('ok') else 'not ok'}: {said or 'nothing'}")
+            if reply.get("ok"):
+                self.toast("Funnel is on")
+            else:
+                self.window.show_details("funnel", text.Problem("Couldn’t turn on Funnel", said or "Tailscale didn’t say why"))
+
+        self.receiver.request("enableFunnel", None, answered)

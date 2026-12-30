@@ -59,7 +59,7 @@ class Receiver:
         # Why the receiver isn't running when it should be, as a text.Problem.
         self.problem = None
         # What's wrong, from each snapshot (text.problems).
-        self.reported = {"discord": None, "receiver": None, "tailscale": None}
+        self.reported = {"discord": None, "receiver": None}
         self.running = False
         self._listeners = []
         self._process = None
@@ -235,7 +235,7 @@ class Receiver:
         and goes."""
         settings_file = (self.hello or {}).get("settingsFile")
         now = text.problems(snapshot, self.reported, settings_file)
-        for name, label in (("discord", "Discord"), ("receiver", "receiver"), ("tailscale", "Tailscale")):
+        for name, label in (("discord", "Discord"), ("receiver", "receiver")):
             before, after = self.reported[name], now[name]
             if (before and before.text) != (after and after.text):
                 self.log(f"[ui] {label} problem: {after.text}" if after else f"[ui] {label} problem gone")

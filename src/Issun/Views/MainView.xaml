@@ -47,11 +47,13 @@
 
             <!-- ───────────── InfoBars ───────────── -->
             <!-- What's wrong, only while it's wrong. Since Dec 16, 2026, the
-                 window has no Status section, and Discord, the receiver and
-                 Tailscale each show an InfoBar here while something stops it
-                 from working (the owner: "i only want these things to show up
-                 as a banner if there's an error. like how ammy tells you if it
-                 doesn't have music access"). StatusText says when each shows.
+                 window has no Status section, and Discord and the receiver
+                 each show an InfoBar here while something stops it from
+                 working (the owner: "i only want these things to show up as a
+                 banner if there's an error. like how ammy tells you if it
+                 doesn't have music access"). Tailscale shows in setup alone
+                 since Dec 29, 2026 (the owner: "i don't want issun to depend
+                 on tailscale"). StatusText says when each shows.
 
                  Laid out as Windows Settings lays out its own InfoBar at the
                  top of a page, the one that asks for activation (24H2 build
@@ -67,48 +69,6 @@
             <v:ProblemInfoBar Message="{x:Bind ViewModel.StartupError}" Margin="0,0,0,4" />
             <v:ProblemInfoBar Message="{x:Bind ViewModel.DiscordProblem}" Margin="0,0,0,4" />
             <v:ProblemInfoBar Message="{x:Bind ViewModel.ReceiverProblem}" Margin="0,0,0,4" />
-            <!-- The Tailscale card's buttons and what they said, moved here
-                 with its words. Under the message, in the InfoBar's content,
-                 where Microsoft puts actions beyond the one an InfoBar's
-                 action holds (Microsoft Learn, InfoBar: "additional action
-                 buttons can be added via custom content and will appear below
-                 the message"), together, as they were on the card. Check again
-                 is the setup window's word for the card's Refresh, and the one
-                 Tailscale's own advice asks for ("then check again"). The
-                 template gives its content no margin. 16 at its right, as the
-                 template keeps its message 16 from the edge (InfoBarPanelMargin,
-                 WinAppSDK 2.6.5 generic.xaml), and 18 under it, as the template
-                 leaves 18 under its own action button. A message with no title
-                 is always laid out that way, with the action under it
-                 (InfoBarPanelVerticalOrientationPadding; InfoBarPanel.cpp: "If
-                 there is only one item inside the panel, we will count it as
-                 vertical"). No theme resource gives the content either. -->
-            <v:ProblemInfoBar Message="{x:Bind ViewModel.TailscaleProblem}" Margin="0,0,0,4"
-                              Severity="{x:Bind v:Bind.Severity(ViewModel.TailscaleIsWarning)}">
-                <StackPanel Margin="0,0,16,18">
-                    <!-- A panel that wraps, 8 apart both ways: at text size
-                         225% "Working…" had 39 epx beside Check again and
-                         needed about 105, so it goes under the buttons there. -->
-                    <v:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                        <Button Content="Turn on Funnel" Command="{x:Bind ViewModel.EnableFunnelCommand}"
-                                Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="TurnOnFunnel"
-                                Visibility="{x:Bind v:Bind.Visible(ViewModel.OfferFunnel)}" />
-                        <Button Content="Check again" Command="{x:Bind ViewModel.RefreshTailscaleCommand}"
-                                AutomationProperties.AutomationId="CheckTailscaleAgain" />
-                        <TextBlock x:Name="WorkingText" Text="Working…" Style="{StaticResource Caption}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind v:Bind.Visible(ViewModel.EnableFunnelCommand.IsRunning)}" />
-                    </v:WrapPanel>
-                    <v:ErrorLine Text="{x:Bind ViewModel.TailscaleError}" Margin="0,8,0,0" />
-                    <!-- What `tailscale funnel` said. On a tailnet that hasn't
-                         allowed Funnel yet this is a link to the page that
-                         allows it, so links are clickable. -->
-                    <Border Style="{StaticResource OutputBox}"
-                            Visibility="{x:Bind v:Bind.Present(ViewModel.FunnelOutput), FallbackValue=Collapsed}">
-                        <TextBlock v:LinkTextBlock.Text="{x:Bind ViewModel.FunnelOutput}" Style="{StaticResource MonoBlock}"
-                                   v:Announce.Changes="Polite" />
-                    </Border>
-                </StackPanel>
-            </v:ProblemInfoBar>
 
             <!-- ───────────── Now playing ───────────── -->
             <!-- It opens the page, so it has no space of its own above it.

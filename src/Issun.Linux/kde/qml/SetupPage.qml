@@ -46,8 +46,7 @@ FormCard.FormCardPage {
         window.pageStack.layers.clear();
     }
 
-    // Turning Funnel on can fail here, over the main page's messages, so its
-    // message shows on this step too.
+    // Turning Funnel on can fail here, and this is the one page that says so.
     header: ProblemMessages {
         names: ["funnel"]
     }

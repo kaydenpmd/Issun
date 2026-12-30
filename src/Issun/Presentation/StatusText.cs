@@ -70,12 +70,13 @@ public static class StatusText
         t is { Installed: true, Running: true } && !Clean(t);
 
     // ─────────────── The main window's InfoBars ───────────────
-    // Since Dec 16, 2026, the main window has no Status section. Discord, the
-    // receiver and Tailscale each show an InfoBar at the top of the window
-    // while something stops them from working, and nothing otherwise (the
-    // owner: "i only want these things to show up as a banner if there's an
-    // error. like how ammy tells you if it doesn't have music access"). Each
-    // method gives an InfoBar's words, or null for no InfoBar.
+    // Since Dec 16, 2026, the main window has no Status section. Discord and
+    // the receiver each show an InfoBar at the top of the window while
+    // something stops them from working, and nothing otherwise (the owner: "i
+    // only want these things to show up as a banner if there's an error. like
+    // how ammy tells you if it doesn't have music access"). Tailscale shows in
+    // setup alone, and MainView.xaml says why. Each method gives an InfoBar's
+    // words, or null for no InfoBar.
 
     /// <summary>
     /// Why Discord isn't connected. A reconnect starts with Connecting, and
@@ -107,18 +108,6 @@ public static class StatusText
             ? $"{error} To use another port, quit Issun, change \"port\" in {Paths.SettingsFile}, and open Issun again."
             : error;
     }
-
-    /// <summary>What's wrong with Tailscale: nothing until Tailscale has been checked, and nothing while Funnel reaches Issun with nothing to add.</summary>
-    public static string? TailscaleProblem(TailscaleStatus? t, int port) =>
-        t is null || Clean(t) ? null : Tailscale(t, port).Text;
-
-    /// <summary>
-    /// Funnel reaches Issun, so what's wrong can only cause a problem later,
-    /// such as Funnel started from a terminal that will close: InfoBar's
-    /// Warning severity, "a condition that might cause a problem in the
-    /// future". Anything else stops sources reaching Issun now, which is an Error.
-    /// </summary>
-    public static bool TailscaleProblemIsWarning(TailscaleStatus? t) => t is { FunnelReachesIssun: true };
 
     private static bool Clean(TailscaleStatus t) => t.FunnelReachesIssun && Present(t.Detail) is null;
 

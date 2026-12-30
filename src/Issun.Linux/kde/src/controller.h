@@ -131,7 +131,6 @@ private:
     KStatusNotifierItem *m_tray = nullptr;
     std::optional<IssunText::Problem> m_discord;
     std::optional<IssunText::Problem> m_receiverProblem;
-    std::optional<IssunText::Problem> m_tailscale;
     QString m_funnelFailure;
     QVariantList m_problems;
     // The switch's new position while the receiver hasn't answered yet.

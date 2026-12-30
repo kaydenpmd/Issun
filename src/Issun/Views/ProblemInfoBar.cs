@@ -10,7 +10,7 @@ namespace Issun.Views;
 /// InfoBar keeps its margin. It can't be closed, because it lasts only as long
 /// as its problem (Microsoft Learn, InfoBar, ms.date 2025-02-26: IsClosable
 /// for one that has to stay "in view until the status is resolved"). It's an
-/// Error unless its Severity is set.
+/// Error.
 ///
 /// Its message can be selected and copied, as Issun's error lines can since
 /// build 222. InfoBar has no property for that, so this finds the TextBlock
@@ -19,8 +19,8 @@ namespace Issun.Views;
 ///
 /// InfoBar tells screen readers its message as it opens and at no other time,
 /// so Announce reads out one that changes while it's open. Closing the InfoBar
-/// and opening it again, as the same page suggests, takes focus off a button
-/// inside it, such as Check again (tried Dec 23, 2026).
+/// and opening it again, as the same page suggests, takes the focus off
+/// anything inside it, as it did off a button there (tried Dec 23, 2026).
 /// </summary>
 public sealed partial class ProblemInfoBar : InfoBar
 {

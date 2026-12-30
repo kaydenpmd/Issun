@@ -80,7 +80,7 @@ public static class Announce
     /// <summary>
     /// Reads a progress line out each time its command starts. For a line that
     /// shows only while the command runs and never changes its words, such as
-    /// "Working…" and "Installing Tailscale…".
+    /// "Installing Tailscale…".
     /// </summary>
     public static void WhenStarted(AsyncCommand command, TextBlock line) =>
         command.PropertyChanged += (_, e) =>

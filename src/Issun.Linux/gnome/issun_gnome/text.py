@@ -25,7 +25,7 @@ class Problem:
 
     summary: str
     text: str
-    # "funnel" turns Funnel on, "details" opens the explanation, "none" has no button.
+    # "details" opens the explanation, "none" has no button.
     action: str = "details"
 
 
@@ -85,7 +85,7 @@ def clean(t):
 
 
 def tailscale_sentence(t, port):
-    """Tailscale's state as a sentence, for the problem and the setup dialog."""
+    """Tailscale's state as a sentence, for the setup dialog."""
     if t is None:
         return "Checking…"
     detail = present(t.get("detail"))
@@ -104,37 +104,14 @@ def offer_funnel(t):
     return bool(t and t.get("installed") and t.get("running") and not clean(t))
 
 
-def tailscale_problem(t, port):
-    """What Tailscale still needs. None while Funnel reaches Issun with nothing to
-    add, and before Issun has asked Tailscale. The summaries are the Mac menu's
-    short states. The banner's button turns Funnel on only when Tailscale said
-    nothing more, because a detail can warn that Turn On Funnel replaces another
-    route. Then the button shows the detail, and its dialog offers Turn On Funnel."""
-    if t is None or clean(t):
-        return None
-    if funnel_reaches_issun(t):
-        summary = "Funnel is temporary"
-    elif not t.get("installed"):
-        # In the sandbox, a stopped tailscaled looks the same as none at all.
-        summary = "Issun can’t find Tailscale"
-    elif not t.get("running"):
-        summary = "Tailscale isn’t connected"
-    elif not t.get("funnelOn"):
-        summary = "Funnel is off"
-    else:
-        summary = "Funnel isn’t set up for Issun"
-    plain = offer_funnel(t) and present(t.get("detail")) is None
-    return Problem(summary, tailscale_sentence(t, port), "funnel" if plain else "details")
-
-
 def problems(snapshot, showing, settings_file):
     """Every problem there is now, by name, from a snapshot. showing is the last
-    result, which keeps Discord's problem on show while Issun tries again."""
-    server = snapshot["server"]
+    result, which keeps Discord's problem on show while Issun tries again. Tailscale
+    has none, because it shows in setup alone since Dec 29, 2026 (the owner: "i don't
+    want issun to depend on tailscale")."""
     return {
         "discord": discord_problem(snapshot["discord"], showing.get("discord")),
-        "receiver": receiver_problem(server, settings_file),
-        "tailscale": tailscale_problem(snapshot.get("tailscale"), server.get("port")),
+        "receiver": receiver_problem(snapshot["server"], settings_file),
     }
 
 

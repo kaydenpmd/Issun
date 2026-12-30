@@ -202,18 +202,21 @@ final class IssunUITests: LabTestCase {
         }
     }
 
-    /// With Funnel off, the menu's line for it and the General pane's row, with
-    /// Turn On Funnel, as on a Mac that has Tailscale but hasn't set up Funnel yet.
-    func testProblem() {
+    /// With Funnel off, nothing outside setup says so: the menu has no line for it, and
+    /// the General pane has no row with Turn On Funnel and Check Again.
+    func testTailscaleOnlyInSetup() {
         let app = launch(setupShown: true, tailscale: 2)
         defer { app.terminate() }
-        guard let opened = openMenu(app, "menu-problem") else { return }
-        XCTAssertTrue(opened.titles.contains("Tailscale: Funnel Is Off"), "the menu has no line for Funnel: \(opened.titles)")
+        guard let opened = openMenu(app, "menu-funnel-off") else { return }
+        XCTAssertFalse(opened.titles.contains { $0.contains("Tailscale") || $0.contains("Funnel") },
+                       "the menu has a line about Tailscale: \(opened.titles)")
 
         guard let window = openSettings(from: opened.menu, of: app) else { return }
         if choosePane(window, "General") {
-            XCTAssertTrue(window.buttons["Turn On Funnel"].exists, "General has no Turn On Funnel")
-            saveWindow(window, "settings-general-problem")
+            for button in ["Turn On Funnel", "Check Again"] {
+                XCTAssertFalse(window.buttons[button].exists, "General has \(button)")
+            }
+            saveWindow(window, "settings-general-funnel-off")
         }
         window.typeKey("w", modifierFlags: .command)
     }
@@ -329,7 +332,7 @@ final class IssunUITests: LabTestCase {
         // Phase 6 plays a song, "title · artist" in the menu.
         XCTAssertTrue(titles.contains { $0.contains(" · ") },
                       "the menu has no song from the receiver: \(titles)")
-        // With Tailscale's demo all on, nothing is wrong, so no problem shows.
+        // Nothing is wrong, so no problem shows.
         XCTAssertFalse(titles.contains { $0.hasPrefix("Discord:") || $0.hasPrefix("Receiver:") || $0.hasPrefix("Tailscale:") },
                        "the menu shows a problem with nothing wrong: \(titles)")
 

@@ -7,22 +7,23 @@ It drives the window through the accessibility bus:
 
 1. Pictures of the demo, taken by the desktop's own screenshot tool: setup's first step,
    setup's second step with the Port row, as the main page has it, and the main page
-   with the QR code open. On GNOME, the main menu with Keyboard Shortcuts in it, and
-   the dialog that Ctrl+? opens. On KDE, the passive notification after Copy Endpoint
-   to Clipboard. Then the window's own --screenshot. Each GNOME picture's cover is
-   checked for a picture of its own.
+   with the QR code open, which says nothing about Tailscale's Funnel being off. On
+   GNOME, the main menu with Keyboard Shortcuts in it, and the dialog that Ctrl+?
+   opens. On KDE, the passive notification after Copy Endpoint to Clipboard. Then the
+   window's own --screenshot. Each GNOME picture's cover is checked for a picture of its
+   own.
 2. A wide cover and a tall one show whole, in the middle of a square one's place.
 3. Setup opens on the first run and closes after Finish. Once the person turns Start at
    login off, Set Up Again leaves it off, in the same session.
 4. A fake source pushes a song, and the window and a fake Discord get it.
 5. With Discord gone, the window says so, and the message goes when Discord is back.
    Then a picture of the window with Public now playing turned on, which marks its
-   second line as a warning.
+   second line as a warning. The window says nothing about Tailscale, which doesn't run.
 6. Closing the window leaves the receiver running. The source goes quiet, and the
    status line says since when. On GNOME, Shell lists Issun under Background Apps with
-   that line, in a picture of the menu, and Issun quits from there. On KDE, the tray
-   icon shows with that line, opening Issun again shows the window, and Issun quits
-   from the tray icon's menu.
+   that line, in a picture of the menu, and Issun quits from there. On KDE, there's no
+   tray icon while only Tailscale is missing. With Discord gone too, the icon shows with
+   that line, opening Issun again shows the window, and Issun quits from the icon's menu.
 7. issun.log has the window's lines, the song and the quit.
 8. In dark mode, the site's picture: the whole desktop, with the demo's main page. The KDE window
    gets taller first, so that its bottom edge falls between two rows.
@@ -145,6 +146,12 @@ def wait_text(texts, seconds, present=True, on_screen=False):
 def window_showing():
     app = window_app()
     return app is not None and bool(atspi.showing_windows(app))
+
+
+def check_no_tailscale(results, state):
+    """Tailscale shows in setup alone. STATE is what's wrong with it at the time."""
+    results.check(window_showing() and not shows(("Tailscale", "Funnel"), on_screen=True),
+                  f"the window says nothing about Tailscale, {state}")
 
 
 def press(name, seconds=15):
@@ -559,7 +566,7 @@ class Gnome:
     TOGGLE = "Main.panel.statusArea.quickSettings._backgroundApps.quickSettingsItems[0]"
     ITEM = f"{TOGGLE}._appsSection._getMenuItems().find(i => i.app?.get_id() === '{APP}.desktop')"
 
-    def quit(self, results, scheme):
+    def quit(self, results, scheme, discord):
         """Issun's line under Background Apps, in a picture of the menu as a person opens
         it from Quick Settings, then its close button, which asks the app to run its quit
         action."""
@@ -768,17 +775,20 @@ class Kde:
 
     def before_close(self, results):
         """Turns the tray icon on, which shows while something's wrong and the window is
-        closed. Something is, here: no Tailscale runs. Returns the lines issun.log gets."""
+        closed. Returns the lines issun.log gets."""
         self.tray = FakeTray()
         results.check(press(self.TRAY, seconds=3) is not None, "the tray icon setting")
         return [f"[ui] settings: {self.TRAY} on"]
 
-    def quit(self, results, scheme):
-        """The closed window's tray icon registers with the test's stand-in for Plasma's
-        tray. Opening Issun again shows the window and takes the icon away, and once the
-        window is closed again, Quit in the icon's menu ends Issun."""
-        item = self.tray.wait_item(1, 30)
-        if results.check(item is not None, "the tray icon shows while the window is closed"):
+    def quit(self, results, scheme, discord):
+        """The closed window has no tray icon while only Tailscale is missing. Once DISCORD
+        is gone, its icon registers with the test's stand-in for Plasma's tray. Opening
+        Issun again shows the window and takes the icon away, and once the window is closed
+        again, Quit in the icon's menu ends Issun."""
+        results.check(not self.tray.items, "no tray icon shows while only Tailscale is missing")
+        discord.stop()
+        item = self.tray.wait_item(1, 40)
+        if results.check(item is not None, "the tray icon shows while the window is closed and Discord is gone"):
             values = tray_icon(item)
             tip = values.get("ToolTip") or ("", [], "", "")
             results.check(values.get("Title") == "Issun" and values.get("Status") == "NeedsAttention",
@@ -946,6 +956,7 @@ def pictures(desktop, results, out, scheme):
         path = out / f"{desktop.name}-{scheme}.png"
         frame = desktop.picture(path)
         check_picture(results, path, scheme, "the main page", page=True)
+        check_no_tailscale(results, "with Funnel off")
         dump(out, "demo")
         if desktop.name == "gnome":
             cover = cover_rect()
@@ -1040,6 +1051,7 @@ def behavior(desktop, results, out, scheme):
         desktop.picture(path)
         check_picture(results, path, scheme, "the window with Public now playing on", page=True)
 
+        check_no_tailscale(results, "which doesn't run here")
         lines = desktop.before_close(results)
         desktop.close_window()
         results.check(wait_until(lambda: not window_showing(), 15), "closing the window hides it")
@@ -1048,7 +1060,7 @@ def behavior(desktop, results, out, scheme):
         # (Timing.IdleTimeout and GapThreshold), and the status line says since when.
         quiet = wait_until(lambda: "status line: Source quiet since" in log_text(), 150)
         results.check(bool(quiet), "the status line says since when the source is quiet")
-        quit_line = desktop.quit(results, scheme)
+        quit_line = desktop.quit(results, scheme, discord)
         results.check(app.wait(30) is not None, "Issun quits", f"exit code {app.process.returncode}")
         results.check(wait_until(lambda: health(port) is None, 15), "the receiver stops with it")
 

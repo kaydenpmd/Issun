@@ -31,6 +31,9 @@ def tailscale(**fields):
     return base
 
 
+FUNNEL_OFF = {"funnelOn": False, "funnelTargetsPort": False}
+
+
 class Summaries(unittest.TestCase):
     def test_first_sentence_without_its_period(self):
         self.assertEqual(text.summarize(NOT_RUNNING, "fallback"), "Discord isn’t running")
@@ -74,40 +77,31 @@ class Receiver(unittest.TestCase):
 
 
 class Tailscale(unittest.TestCase):
-    def test_funnel_on_issun_has_no_problem(self):
-        self.assertIsNone(text.tailscale_problem(tailscale(), 48000))
+    """What setup says about Tailscale, and when it offers Turn On Funnel."""
 
-    def test_before_the_first_answer_there_is_none(self):
-        self.assertIsNone(text.tailscale_problem(None, 48000))
+    def check(self, state, sentence, offered):
+        self.assertEqual(text.tailscale_sentence(state, 48000), sentence)
+        self.assertEqual(text.offer_funnel(state), offered)
 
-    def test_funnel_off_offers_to_turn_it_on(self):
-        problem = text.tailscale_problem(tailscale(funnelOn=False, funnelTargetsPort=False), 48000)
-        self.assertEqual(problem.summary, "Funnel is off")
-        self.assertEqual(problem.action, "funnel")
+    def test_before_the_first_answer(self):
+        self.check(None, "Checking…", False)
 
-    def test_a_detail_goes_in_the_dialog_first(self):
+    def test_funnel_on_issun(self):
+        self.check(tailscale(), "Funnel is on for port 48000", False)
+
+    def test_funnel_off(self):
+        self.check(tailscale(**FUNNEL_OFF), "Funnel is off, so nothing outside your tailnet can reach this computer", True)
+
+    def test_no_tailscale(self):
+        self.check(tailscale(installed=False, running=False, **FUNNEL_OFF), "Tailscale isn’t installed", False)
+
+    def test_a_detail_takes_the_place_of_the_plain_words(self):
         detail = "Funnel sends only /x to Issun. Turning Funnel on from Issun fixes that."
-        problem = text.tailscale_problem(tailscale(funnelTargetsPort=False, detail=detail), 48000)
-        self.assertEqual(problem.summary, "Funnel isn’t set up for Issun")
-        self.assertEqual(problem.text, detail)
-        self.assertEqual(problem.action, "details")
-
-    def test_no_tailscale_is_not_offered_funnel(self):
-        problem = text.tailscale_problem(tailscale(installed=False, running=False, funnelOn=False), 48000)
-        self.assertEqual(problem.summary, "Issun can’t find Tailscale")
-        self.assertFalse(text.offer_funnel(tailscale(installed=False, running=False, funnelOn=False)))
+        self.check(tailscale(funnelTargetsPort=False, detail=detail), detail, True)
 
     def test_a_temporary_funnel(self):
-        problem = text.tailscale_problem(tailscale(detail="Funnel reaches Issun, but it was started in a terminal without --bg."), 48000)
-        self.assertEqual(problem.summary, "Funnel is temporary")
-
-    def test_every_summary_fits_a_banner(self):
-        off = {"funnelOn": False, "funnelTargetsPort": False}
-        for state in (tailscale(installed=False, running=False, **off), tailscale(running=False, **off),
-                      tailscale(**off), tailscale(funnelTargetsPort=False), tailscale(detail="More.")):
-            problem = text.tailscale_problem(state, 48000)
-            self.assertLessEqual(len(problem.summary), text.SUMMARY_LIMIT)
-            self.assertFalse(problem.summary.endswith("."))
+        detail = "Funnel reaches Issun, but it was started in a terminal without --bg."
+        self.check(tailscale(detail=detail), detail, True)
 
 
 class StatusLine(unittest.TestCase):
@@ -179,11 +173,11 @@ class Payload(unittest.TestCase):
 
 
 class Problems(unittest.TestCase):
-    def test_all_three(self):
-        found = text.problems(snapshot(tailscale=tailscale(funnelOn=False, funnelTargetsPort=False)), {}, "/s.json")
-        self.assertIsNone(found["discord"])
-        self.assertIsNone(found["receiver"])
-        self.assertEqual(found["tailscale"].summary, "Funnel is off")
+    def test_tailscale_is_never_one(self):
+        for state in (None, tailscale(installed=False, running=False, **FUNNEL_OFF), tailscale(running=False, **FUNNEL_OFF),
+                      tailscale(**FUNNEL_OFF), tailscale(funnelTargetsPort=False), tailscale(detail="More."), tailscale()):
+            with self.subTest(state=state):
+                self.assertEqual(text.problems(snapshot(tailscale=state), {}, "/s.json"), {"discord": None, "receiver": None})
 
 
 if __name__ == "__main__":

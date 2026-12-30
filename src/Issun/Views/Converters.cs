@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 
 namespace Issun.Views;
 
@@ -30,7 +29,4 @@ public static class Bind
     /// <summary>Visible when the value is a non-empty string or any other non-null object.</summary>
     public static Visibility Present(object? value) =>
         value is null || value is string { Length: 0 } ? Visibility.Collapsed : Visibility.Visible;
-
-    /// <summary>An InfoBar's warning when true, and its error otherwise.</summary>
-    public static InfoBarSeverity Severity(bool warning) => warning ? InfoBarSeverity.Warning : InfoBarSeverity.Error;
 }

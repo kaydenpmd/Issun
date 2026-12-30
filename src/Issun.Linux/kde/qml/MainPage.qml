@@ -16,7 +16,11 @@ FormCard.FormCardPage {
     // has a name for screen readers.
     Accessible.name: "Issun"
 
-    header: ProblemMessages {}
+    // Nothing about Tailscale, which shows in setup alone since Dec 29, 2026 (the owner:
+    // "i don't want issun to depend on tailscale").
+    header: ProblemMessages {
+        names: ["receiver", "discord"]
+    }
 
     FormCard.FormHeader {
         title: "Now Playing"

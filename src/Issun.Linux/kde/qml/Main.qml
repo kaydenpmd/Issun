@@ -47,6 +47,8 @@ Kirigami.ApplicationWindow {
     // left it in one they open.
     function openSetup(step, startAtLogin) {
         setupChoices.startAtLogin = startAtLogin;
+        // What an earlier setup said about a Funnel it couldn't turn on may be over.
+        issun.dismissProblem("funnel");
         root.pageStack.layers.clear();
         for (let i = 0; i <= step; ++i)
             root.pageStack.layers.push(Qt.resolvedUrl("SetupPage.qml"), { step: i, choices: setupChoices }, i < step ? QQC2.StackView.Immediate : QQC2.StackView.PushTransition);

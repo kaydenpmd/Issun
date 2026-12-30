@@ -78,7 +78,7 @@ std::optional<Problem> discordProblem(const QJsonObject &discord, const std::opt
     const QString detail = present(discord.value(u"detail"));
     if (detail.isEmpty())
         return std::nullopt;
-    return Problem{sentence(detail), QStringLiteral("warning"), {}};
+    return Problem{sentence(detail), QStringLiteral("warning")};
 }
 
 std::optional<Problem> receiverProblem(const QJsonObject &server, const QString &settingsFile)
@@ -91,7 +91,7 @@ std::optional<Problem> receiverProblem(const QJsonObject &server, const QString 
     error = sentence(error);
     if (server.value(u"portUnavailable").toBool() && !settingsFile.isEmpty())
         error += QStringLiteral(" To use another port, quit Issun, change “port” in %1, and open Issun again.").arg(settingsFile);
-    return Problem{error, QStringLiteral("error"), {}};
+    return Problem{error, QStringLiteral("error")};
 }
 
 QString tailscaleSentence(const QJsonObject &t, int port)
@@ -115,17 +115,6 @@ QString tailscaleSentence(const QJsonObject &t, int port)
 bool offerFunnel(const QJsonObject &t)
 {
     return !t.isEmpty() && t.value(u"installed").toBool() && t.value(u"running").toBool() && !clean(t);
-}
-
-std::optional<Problem> tailscaleProblem(const QJsonObject &t, int port)
-{
-    if (t.isEmpty() || clean(t))
-        return std::nullopt;
-    QStringList actions;
-    if (offerFunnel(t))
-        actions << QStringLiteral("funnel");
-    actions << QStringLiteral("check");
-    return Problem{tailscaleSentence(t, port), funnelReachesIssun(t) ? QStringLiteral("warning") : QStringLiteral("error"), actions};
 }
 
 bool sourceConnected(const QJsonObject &snapshot)

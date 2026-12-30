@@ -17,7 +17,9 @@ public sealed class MainWindow : Window
     /// <param name="place">Where the window was left the last time, or null.</param>
     public MainWindow(MainViewModel vm, WindowPlacement? place)
     {
-        Content = new MainView(vm);
+        var view = new MainView(vm);
+        view.Loaded += (_, _) => view.TakeFocus();
+        Content = view;
         // At least 480 tall inside, as PowerToys Settings and Dev Home have,
         // so that the window fits a quarter of a 1920x1080 screen at 100%.
         // The page scrolls.

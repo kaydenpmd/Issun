@@ -22,7 +22,6 @@ public sealed partial class MainView : UserControl
         ViewModel = viewModel;
         InitializeComponent();
         PairingHost.Content = new PairingCards(viewModel.Pairing);
-        FirstFocus.Give(this, "ui", () => FocusManager.FindFirstFocusableElement(this) as Control);
         viewModel.LogUpdated += OnLogUpdated;
         LogBox.Text = viewModel.LogText;
         LogBox.Loaded += (_, _) =>
@@ -45,6 +44,9 @@ public sealed partial class MainView : UserControl
             XamlRoot.Changed += (_, _) => SizeHairline();
         };
     }
+
+    /// <summary>The window's first focus is its first control, so that Page Down scrolls from the start.</summary>
+    internal void TakeFocus() => FirstFocus.Give(FocusManager.FindFirstFocusableElement(this) as Control, "ui");
 
     private double _hairlineScale;
 

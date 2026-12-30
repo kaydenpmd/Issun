@@ -27,13 +27,20 @@ public sealed partial class SetupView : UserControl
         Pages.Navigate(typeof(SetupStep), StepFor(_shown), new SuppressNavigationTransitionInfo());
         viewModel.PropertyChanged += OnViewModelChanged;
         Announce.WhenStarted(viewModel.GetTailscaleCommand, InstallingText);
-        // Next only checks and moves on, so it's where the keyboard starts.
-        // A screen reader is told the first page's main instruction as it is
-        // told the later ones.
-        FirstFocus.Give(this, "setup", () => NextButton, () => Announce.Line(StepFor(_shown).Title));
     }
 
     public SetupViewModel ViewModel { get; }
+
+    /// <summary>
+    /// Next only checks and moves on, so it's where the keyboard starts. A
+    /// screen reader is told the first page's main instruction as it is told
+    /// the later ones.
+    /// </summary>
+    internal void TakeFocus()
+    {
+        FirstFocus.Give(NextButton, "setup");
+        Announce.Line(StepFor(_shown).Title);
+    }
 
     private readonly Dictionary<SetupPage, StepSlot> _slots = new();
 

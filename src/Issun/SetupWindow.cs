@@ -37,7 +37,9 @@ public sealed class SetupWindow : Window
     public SetupWindow(SetupViewModel vm)
     {
         _vm = vm;
-        Content = new SetupView(vm);
+        var view = new SetupView(vm);
+        view.Loaded += (_, _) => view.TakeFocus();
+        Content = view;
         WindowFit.Prepare(this, "Set up Issun", ClientWidth, ClientHeight, MinClientWidth, MinClientHeight, "setup");
         vm.CloseRequested += Close;
         Closed += (_, _) =>

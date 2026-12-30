@@ -1476,3 +1476,25 @@ The owner chose a license for all their public repositories at about 6:22 PM tha
 - On the Mac, Transmission has "Copyright © 2005–2026 The Transmission Project". Rectangle, NetNewsWire and Stats add "All rights reserved.", which would contradict GPL-3.0, and Transmission leaves it out.
 
 Nobody has seen the three About windows with their new lines yet. GitHub builds them.
+
+## Dec 30, 2026: the first focus works without InputActivationListener, which could end Issun
+
+**The crash.** Since 2026.12.29-dev, Issun for Windows could end by itself after its setup window closed, with 0xC0000602 in Microsoft.UI.Input.dll (Windows App SDK 2.6.5). The first focus of Dec 29, 2026 (818bbf9), asked an `InputActivationListener` whether the window is active. A window that has had such a listener, even one that was only read once, can end the app after it closes. The session that copied the code to Nuzzle's Windows app found it.
+
+**Measured** that day with throwaway copies that open and close 40 windows in a row and collect .NET's garbage after each. The windows were cloaked, and a hook kept them from the front and from the keyboard.
+
+- Setup from e0d4b7e ended the process after 7, 34 and 34 windows. Setup from 2f3ee36, the commit before the change, ended it after 35 and 39, and a third run got through all 40.
+- With the change, seven runs of 40 setup windows and one of 40 main windows went well.
+- The old code also got through three runs of 40 on a desktop that Windows never shows, with setup's first page instead of its second. So a good run there proves nothing about this crash.
+- How often people met it isn't known. Nuzzle's window with the old code got through 60 windows when nothing forced the garbage collection. The owner's PC still has 2026.12.26-dev, from before the listener, so Windows' log there can't show it.
+
+**The change.** `MainWindow` and `SetupWindow` ask their view for the first focus as it loads (`TakeFocus`), and `Views/FirstFocus` sets it and writes the log line. The focus is still there when Windows activates the window later, so nothing waits for that. The call left the views' constructors, because `--screenshot` shows the same views in a window of its own, and nothing has the focus in a picture.
+
+**Checked** in Issun's real windows on a desktop that Windows never shows. A window that Issun opens there is active for its thread and takes keys sent with `PostMessageW`. The listener never called such a window active, so the old code didn't set the focus there, and the check of Dec 29, 2026, couldn't show it.
+
+- Setup opened on Next, with Turn on Funnel on the page. Enter was Next. After a switch to another window and back, Next still had the focus and Enter was Next again. A setup window that was shown without being activated, and activated later, did the same.
+- The main window opened on Show, its first button, and Page Down scrolled. It did so too when Issun had started with `--background` and a second launch asked for the window. Closed to the tray and opened again, it kept the focus where it was.
+- The outline showed when a key was the last input before the page loaded, and didn't otherwise. `--screenshot`'s picture of setup is the same as before, pixel for pixel, and the main window's has no outline.
+- The log had one line for each window's first focus, and setup's title went to screen readers right after it. UI Automation refuses listeners for events on such a desktop (0x8007029C), so a line in the copy's own log showed that.
+
+**One thing differs.** When Windows opens setup behind another app's window, the title now goes to screen readers while setup is still behind. The old code waited until it was in front. NVDA doesn't read out a notification from an app that doesn't have the focus (`event_UIA_notification` in its `NVDAObjects/UIA/__init__.py`). A person who uses NVDA can miss the title then. It's still on the page, as a heading. Where setup opens in front, the title goes out at the same moment as before.

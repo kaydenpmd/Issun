@@ -165,13 +165,8 @@ public sealed partial class PairingCards : UserControl
     {
         if (Application.Current.Resources.TryGetValue(key, out var value))
         {
-            switch (value)
-            {
-                case Microsoft.UI.Xaml.Duration { HasTimeSpan: true } d:
-                    return d.TimeSpan;
-                case TimeSpan t:
-                    return t;
-            }
+            if (AnimationLength.Read(value) is { } length)
+                return length;
         }
         Log.Write($"[ui] no {key} resource; using {fallbackMs} ms");
         return TimeSpan.FromMilliseconds(fallbackMs);

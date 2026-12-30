@@ -12,6 +12,7 @@
 
   <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
     <!-- What these test isn't in the Mac's build. -->
+    <Compile Remove="Artwork/CoverLoaderTests.cs" />
     <Compile Remove="Platform/AutostartTests.cs" />
     <Compile Remove="Platform/SelfInstallTests.cs" />
     <Compile Remove="Platform/StartMenuShortcutTests.cs" />
@@ -33,6 +34,7 @@
     <Compile Include="..\..\src\Issun\Presentation\WindowPlacement.cs" Link="Presentation\WindowPlacement.cs" />
     <Compile Include="..\..\src\Issun\ViewModels\MainViewModel.Settings.cs" Link="ViewModels\MainViewModel.Settings.cs" />
     <Compile Include="..\..\src\Issun\ViewModels\Observable.cs" Link="ViewModels\Observable.cs" />
+    <Compile Include="..\..\src\Issun\Artwork\CoverLoader.cs" Link="Artwork\CoverLoader.cs" />
   </ItemGroup>
 
   <ItemGroup>

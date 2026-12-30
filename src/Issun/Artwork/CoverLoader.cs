@@ -15,24 +15,33 @@ namespace Issun.Artwork;
 /// the same URL every 30 s, so without a cache the window would re-download the
 /// same cover on every check-in.
 ///
-/// A failed cover is logged once and then left alone for a while. The card
-/// falls back to its placeholder, and retrying on every refresh would turn one
-/// unreachable image into a line in the log four times a second.
+/// A cover that fails is logged and left alone for a minute, while the card
+/// shows its placeholder. After that it's asked for again, if it's still the
+/// song's. Retrying on every refresh would turn one unreachable image into a
+/// line in the log four times a second.
 /// </summary>
 public sealed class CoverLoader
 {
     private const int Capacity = 24;
     private static readonly TimeSpan RetryFailuresAfter = TimeSpan.FromSeconds(60);
 
-    private static readonly HttpClient Http = CreateHttp();
-
+    private readonly IClock _clock;
+    private readonly HttpClient _http;
     private readonly object _gate = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly LinkedList<string> _order = new();
 
     private sealed record Entry(Task<byte[]?> Load, LinkedListNode<string> Node)
     {
-        public DateTime? FailedAt { get; set; }
+        public double? FailedAt { get; set; }
+    }
+
+    /// <param name="timeLimit">How long a whole cover may take. Only the tests set one.</param>
+    public CoverLoader(IClock? clock = null, TimeSpan? timeLimit = null)
+    {
+        _clock = clock ?? SystemClock.Instance;
+        _http = new HttpClient { Timeout = timeLimit ?? TimeSpan.FromSeconds(15) };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"Issun/{IssunInfo.Version}");
     }
 
     /// <summary>The cover's bytes; null when it could not be had. Never throws.</summary>
@@ -42,8 +51,7 @@ public sealed class CoverLoader
         {
             if (_entries.TryGetValue(url, out var existing))
             {
-                var stale = existing.FailedAt is { } failed && DateTime.UtcNow - failed > RetryFailuresAfter;
-                if (!stale)
+                if (!IsDue(existing))
                 {
                     _order.Remove(existing.Node);
                     _order.AddFirst(existing.Node);
@@ -54,13 +62,14 @@ public sealed class CoverLoader
             }
 
             var node = _order.AddFirst(url);
-            var entry = new Entry(Task.Run(() => FetchAsync(url)), node);
-            _entries[url] = entry;
-            _ = entry.Load.ContinueWith(t =>
+            var entry = new Entry(Task.Run(async () =>
             {
-                if (t.Result is null)
-                    lock (_gate) entry.FailedAt = DateTime.UtcNow;
-            }, TaskScheduler.Default);
+                var bytes = await FetchAsync(url);
+                if (bytes is null)
+                    Failed(url);
+                return bytes;
+            }), node);
+            _entries[url] = entry;
 
             while (_order.Count > Capacity)
             {
@@ -71,6 +80,26 @@ public sealed class CoverLoader
             return entry.Load;
         }
     }
+
+    /// <summary>Counts a cover as failed. The view model says so of bytes that aren't a picture.</summary>
+    public void Failed(string url)
+    {
+        lock (_gate)
+        {
+            if (_entries.TryGetValue(url, out var entry))
+                entry.FailedAt ??= _clock.Now;
+        }
+    }
+
+    /// <summary>Whether this cover failed, a minute ago or more, so that a song that still shows it asks again.</summary>
+    public bool ShouldRetry(string? url)
+    {
+        lock (_gate)
+            return url is not null && _entries.TryGetValue(url, out var entry) && IsDue(entry);
+    }
+
+    private bool IsDue(Entry entry) =>
+        entry.FailedAt is { } failed && _clock.Now - failed >= RetryFailuresAfter.TotalSeconds;
 
     private async Task<byte[]?> FetchAsync(string url)
     {
@@ -85,7 +114,7 @@ public sealed class CoverLoader
         }
     }
 
-    private static async Task<byte[]?> ReadAsync(string url)
+    private async Task<byte[]?> ReadAsync(string url)
     {
         // Checked before Uri parsing, which refuses anything over 65,519
         // characters, and a base64 cover is several times that.
@@ -107,7 +136,9 @@ public sealed class CoverLoader
             return null;
         }
 
-        using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+        // Waits for the whole cover. HttpClient's time limit ends with this
+        // call, so a wait for the headers alone would leave the rest without one.
+        using var response = await _http.GetAsync(uri);
         if (!response.IsSuccessStatusCode)
         {
             Log.Write($"[ui] cover art didn't load from {Describe(url)}: HTTP {(int)response.StatusCode}");
@@ -124,12 +155,5 @@ public sealed class CoverLoader
         return Uri.TryCreate(url, UriKind.Absolute, out var uri)
             ? uri.GetLeftPart(UriPartial.Path)
             : url.Length > 80 ? url[..80] + "…" : url;
-    }
-
-    private static HttpClient CreateHttp()
-    {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Issun/{IssunInfo.Version}");
-        return http;
     }
 }

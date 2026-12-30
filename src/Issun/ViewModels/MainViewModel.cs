@@ -168,7 +168,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         var url = s.Track is not null && s.ArtworkUrl is { Length: > 0 } art
             ? CoverUrl.ForWindow(art, s.PublicBase, s.Server.Port)
             : null;
-        if (url == _coverUrl)
+        if (url == _coverUrl && !_covers.ShouldRetry(url))
             return;
         _coverUrl = url;
 
@@ -203,6 +203,8 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // average (Images.DecodeAsync), its longer side the square's.
         var scale = _coverScale;
         var image = bytes is null ? null : await Images.DecodeAsync(bytes, CoverPixels, "cover art");
+        if (image is null)
+            _covers.Failed(url);
         if (_coverUrl == url && !_disposed)
         {
             if (image is not null)

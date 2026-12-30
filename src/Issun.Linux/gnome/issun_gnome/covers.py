@@ -3,17 +3,17 @@ Windows' CoverLoader.cs does. The address is the one Discord was given: Apple's,
 the catalog lookup, or Issun's own <endpoint base>/art/<hash>.jpg for a cover the
 source uploaded. The window reads Issun's own from 127.0.0.1, because the public
 address goes out through Tailscale Funnel and back, and fails whenever Funnel is down
-(CoverUrl.cs). A cover that fails is logged once and left for a minute.
+(CoverUrl.cs). A cover that fails is logged and left for a minute, and then asked for
+again if it's still the song's.
 """
 
 import threading
-import time
 import urllib.request
 
 from gi.repository import Gdk, GLib
 
 LIMIT = 5 * 1024 * 1024
-RETRY_AFTER = 60
+RETRY_AFTER = 60_000  # in milliseconds, as GLib counts
 TIMEOUT = 10
 
 
@@ -32,8 +32,9 @@ class Covers:
     def __init__(self, log):
         self._log = log
         self._textures = {}
-        self._failed = {}
+        self._failed = set()
         self._loading = set()
+        self._wanted = None
 
     @property
     def loading(self):
@@ -41,14 +42,16 @@ class Covers:
         return bool(self._loading)
 
     def get(self, url, done):
-        """Calls done(texture) on the main thread, with None when there's no cover."""
+        """Calls done(texture) on the main thread, with None when there's no cover. When a
+        cover that failed is asked for again, done gets the second answer too."""
+        self._wanted = url
         if not url:
             done(None)
             return
         if url in self._textures:
             done(self._textures[url])
             return
-        if time.monotonic() - self._failed.get(url, -RETRY_AFTER) < RETRY_AFTER:
+        if url in self._failed:
             done(None)
             return
         if url in self._loading:
@@ -74,13 +77,20 @@ class Covers:
                 except GLib.Error as decode_error:
                     error = decode_error.message
             if texture is None:
-                self._failed[url] = time.monotonic()
+                self._failed.add(url)
+                GLib.timeout_add(RETRY_AFTER, again)
                 where = url.split("?")[0]
                 self._log(f"[ui] couldn't load the cover from {where}: {error}")
             else:
                 self._textures = {url: texture}
                 self._log(f"[ui] loaded the cover, {texture.get_width()} by {texture.get_height()} px")
             done(texture)
+            return False
+
+        def again():
+            self._failed.discard(url)
+            if url == self._wanted:
+                self.get(url, done)
             return False
 
         threading.Thread(target=fetch, daemon=True).start()

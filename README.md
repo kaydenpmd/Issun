@@ -41,7 +41,7 @@ On Windows and on a Mac, Issun asks during setup whether it can share its log wi
 
 ## Connect a source
 
-Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and on Linux and its settings on the Mac show them too.
+Setup's Connect your relay step shows the endpoint and the key that a source needs, and a QR code that holds both. Issun's window on Windows and on Linux and its settings on the Mac show them too. Issun tells a source that has the key your computer's name, as your computer's settings show it.
 
 ## License
 

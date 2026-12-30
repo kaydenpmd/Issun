@@ -43,6 +43,9 @@ finish-args:
   # tailscaled's socket, which Issun reads Tailscale's state from
   # (TailscaleLocalApi.Unix.cs). Connecting to a socket works on a read-only mount.
   - --filesystem=/run/tailscale:ro
+  # The PC's name as its settings show it, which the receiver tells a source that has the
+  # key (DeviceName.cs). Without this, the sandbox has only the host name.
+  - --system-talk-name=org.freedesktop.hostname1
   # The KDE window's tray icon, which people turn on in its settings.
   - --talk-name=org.kde.StatusNotifierWatcher
   # The GNOME window's typelibs. The GLib built below looks for them only in /app,

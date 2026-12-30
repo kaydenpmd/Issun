@@ -46,6 +46,9 @@ public sealed class IssunHost : IIssunHost
     internal static TimeSpan NextTailscaleProbe(TailscaleStatus? status) =>
         status is { Installed: true, Running: false } ? TailscaleWaitingInterval : TailscaleInterval;
 
+    /// <summary>How often to read this computer's name again, which its person can change while Issun runs.</summary>
+    private static readonly TimeSpan DeviceNameInterval = TimeSpan.FromMinutes(10);
+
     /// <summary>
     /// Refreshes the window even when nothing arrives, so "quiet since" and the
     /// idle timeout show up without waiting for an event that a silent phone
@@ -67,6 +70,7 @@ public sealed class IssunHost : IIssunHost
     // Null where Issun shares no log, which is on Linux.
     private readonly LogOutbox? _outbox;
     private readonly ITailscale _tailscale;
+    private readonly DeviceName _deviceName = new(ProcessRunner.Instance);
 #if WINDOWS
     // The Mac app starts at login through the Mac's login items, which its own
     // code turns on and off, so its receiver has no part in that.
@@ -185,7 +189,7 @@ public sealed class IssunHost : IIssunHost
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = _cts.Token;
 
-        await RefreshTailscaleAsync();
+        await Task.WhenAll(RefreshTailscaleAsync(), RefreshDeviceNameAsync(token));
         await TryStartServerAsync(token);
 
         _running = Task.WhenAll(
@@ -339,9 +343,13 @@ public sealed class IssunHost : IIssunHost
         Log.Write($"[init] issun stopped");
     }
 
+    private async Task RefreshDeviceNameAsync(CancellationToken ct) =>
+        _config.DeviceName = await _deviceName.ReadAsync(ct);
+
     private async Task BackgroundAsync(CancellationToken ct)
     {
         var nextTailscale = DateTime.UtcNow + NextTailscaleProbe(_tailscaleStatus);
+        var nextDeviceName = DateTime.UtcNow + DeviceNameInterval;
         var nextPortTry = DateTime.UtcNow + PortRetryInterval;
 
         while (!ct.IsCancellationRequested)
@@ -360,6 +368,12 @@ public sealed class IssunHost : IIssunHost
                 {
                     await RefreshTailscaleAsync();
                     nextTailscale = DateTime.UtcNow + NextTailscaleProbe(_tailscaleStatus);
+                }
+
+                if (DateTime.UtcNow >= nextDeviceName)
+                {
+                    await RefreshDeviceNameAsync(ct);
+                    nextDeviceName = DateTime.UtcNow + DeviceNameInterval;
                 }
 
                 RaiseChanged();

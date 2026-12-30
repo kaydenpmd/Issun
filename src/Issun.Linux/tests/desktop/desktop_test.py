@@ -17,7 +17,7 @@ It drives the window through the accessibility bus:
 3. Setup opens on the first run and closes after Finish. Once the person turns Start at
    login off, Set Up Again leaves it off, in the same session.
 4. A fake source pushes a song, and the window and a fake Discord get it. KDE's window
-   shows its album too.
+   shows its album too. The source hears the PC's name.
 5. With Discord gone, the window says so, and the message goes when Discord is back.
    The window says nothing about Tailscale, which doesn't run.
 6. Closing the window leaves the receiver running. The source goes quiet, and the
@@ -43,6 +43,7 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -237,6 +238,13 @@ def push(port, key):
         return error.code
     except OSError as error:
         return str(error)
+
+
+def device_name(port, key):
+    """The PC's name on the receiver's answer to a request with the key (RelayServer.DeviceNameHeader)."""
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/status", headers={"X-Relay-Key": key})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return urllib.parse.unquote(response.headers.get("X-Relay-Device-Name", ""))
 
 
 def clear_state():
@@ -1067,6 +1075,9 @@ def behavior(desktop, results, out, scheme):
         key = json.loads(settings.read_text()).get("key", "")
         status = push(port, key)
         results.need(status == 204, "a pushed song is accepted", f"HTTP {status}")
+        name = device_name(port, key)
+        # container.sh gives the PC this name.
+        results.check(name == "Example’s PC", "the source hears the PC's name from its settings", repr(name))
         results.check(wait_text("Chart", 20), "the window shows the song")
         results.check(bool(atspi.named(window_app(), SONG["album"])) == desktop.album, "and its album, if the desktop's own player shows one")
         sent = wait_until(lambda: [a for a in discord.activities if "Chart" in json.dumps(a)], 20)

@@ -46,6 +46,14 @@ public sealed class RelayServer : IRelayServer
     /// </summary>
     public const string RelayHeader = "X-Ammy-Relay";
 
+    /// <summary>
+    /// This computer's name, on every answer to a request with the right key.
+    /// It isn't in <see cref="RelayHeader"/>, which anybody gets who finds the
+    /// address, because people put their own names in it. Percent-encoded as
+    /// UTF-8, because a header holds only ASCII.
+    /// </summary>
+    public const string DeviceNameHeader = "X-Relay-Device-Name";
+
     private const string JpegCache = "public, max-age=604800";
 
     private readonly IConfig _config;
@@ -526,13 +534,17 @@ public sealed class RelayServer : IRelayServer
 
     // ───────────────────────────── Helpers ───────────────────────────────
 
-    /// <returns>True when the request may proceed; otherwise a 401 has been sent and logged.</returns>
+    /// <returns>True when the request may proceed, with this computer's name on its answer; otherwise a 401 has been sent and logged.</returns>
     private async Task<bool> RefuseUnlessAuthorisedAsync(HttpContext context, string route)
     {
         // Read per request, never cached, so a regenerated key applies to the next one.
         var verdict = KeyCheck.Check(context.Request.Headers, _config.Settings.Key);
         if (verdict == KeyVerdict.Accepted)
+        {
+            if (_config.DeviceName is { Length: > 0 } name)
+                context.Response.Headers[DeviceNameHeader] = Uri.EscapeDataString(name);
             return true;
+        }
 
         _refusals.Note(verdict == KeyVerdict.NoKeyConfigured ? "401 unset" : $"401 {route} {verdict}",
             $"[http] 401 {route:public}: {KeyCheck.Describe(verdict):public}");

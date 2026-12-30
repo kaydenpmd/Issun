@@ -1621,3 +1621,17 @@ The owner asked: "are the now playing cards on gnome and kde measured from their
 **The keyboard on GNOME.** The old row took the keyboard's focus, and a screen reader then read the song. The first builds of the card didn't. The card takes the focus now, as GNOME Shell's own does, with the title as its name and the artist as its description.
 
 **Not tested.** A real PC, high contrast, a screen reader on the new cards, and the wide form of Plasma's Media Player in a panel, which nobody asked for.
+
+## Dec 30, 2026: Issun tells its source this computer's name
+
+The owner asked, at about 4:42 AM: "make both issun and ammy start reporting the device's name too. don't let this be customized, just match it to the device name in its system settings. do not make this have any effect on frontend yet". Minutes before, they had described Ammy sending to several receivers at once and Issun taking songs from several sources, and asked for that idea to be saved and not built. A name for each device is what the two would tell each other apart by.
+
+**Where it goes.** Ammy checks only that `X-Ammy-Relay` is there, and anybody who finds Issun's address gets that header. A computer's name often has a person's name in it, so it's in a header of its own, `X-Relay-Device-Name`, on answers to a request with the right key. An older Ammy ignores it, and an Ammy that sends `device_name` works with an older Issun, which ignores that.
+
+**Which name.** `DeviceName` reads what each system's own settings show.
+
+- Windows: the host name, from `Dns.GetHostName()`. `Environment.MachineName` gave the owner's PC's name in capitals.
+- The Mac: ComputerName, from `scutil`. The host name there ends in `.local` and has dashes for spaces.
+- Linux: GNOME's settings show `PrettyHostname` from systemd-hostnamed, and the host name when it's empty (`cc-hostname.c`, gnome-control-center 51.2). KDE's Info Center doesn't show a name for the PC (kinfocenter's `about-distro`, master on this day). A Flatpak sees only the host name, so Issun's has `--system-talk-name=org.freedesktop.hostname1` now, as the Flatpaks of GNOME's Disk Usage Analyzer and of Valent do. `gdbus`, which the Flatpak has already, asks for the name.
+
+**The tests.** Issun.Core's tests cover the header on each route, with the right key, a wrong one and none, and gdbus's way of printing quotes and emoji. linux.yml's desktop test gives its container's PC a name with an apostrophe and a space, and checks what a source hears from the Flatpak.

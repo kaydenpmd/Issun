@@ -39,6 +39,43 @@ public class RelayServerTests
         Assert.Equal(IssunInfo.Wire, Assert.Single(values));
     }
 
+    // ─────────────────────────────── This computer's name ───────────────────────────────
+
+    [Theory]
+    [InlineData("POST", "/now-playing", HttpStatusCode.NoContent)]
+    [InlineData("GET", "/now-playing", HttpStatusCode.OK)]
+    [InlineData("GET", "/status", HttpStatusCode.OK)]
+    [InlineData("GET", "/diag", HttpStatusCode.OK)]
+    public async Task An_answer_to_the_right_key_has_this_computers_name(string method, string path, HttpStatusCode status)
+    {
+        await using var h = await ServerHarness.StartAsync();
+        h.Config.DeviceName = "Example’s PC";
+
+        var response = await h.SendAsync(new HttpMethod(method), path, key: Key);
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal("Example%E2%80%99s%20PC", Assert.Single(response.Headers.GetValues(RelayServer.DeviceNameHeader)));
+
+        // Not to a wrong key, and not before the host has read the name.
+        response = await h.SendAsync(new HttpMethod(method), path, key: "wrong");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.False(response.Headers.Contains(RelayServer.DeviceNameHeader));
+        h.Config.DeviceName = "";
+        response = await h.SendAsync(new HttpMethod(method), path, key: Key);
+        Assert.False(response.Headers.Contains(RelayServer.DeviceNameHeader));
+    }
+
+    [Theory]
+    [InlineData("/health")]
+    [InlineData("/version")]
+    [InlineData("/art/none.jpg")]
+    [InlineData("/nothing-here")]
+    public async Task An_open_route_never_has_this_computers_name(string path)
+    {
+        await using var h = await ServerHarness.StartAsync();
+        h.Config.DeviceName = "Example’s PC";
+        Assert.False((await h.GetAsync(path, Key)).Headers.Contains(RelayServer.DeviceNameHeader));
+    }
+
     // ─────────────────────────────── Open routes ───────────────────────────────
 
     [Fact]

@@ -72,6 +72,9 @@ public interface IConfig
     /// settings.json that still has publicBase is read as if it didn't.
     /// </summary>
     string PublicBase { get; }
+
+    /// <summary>This computer's name, as its own settings show it, or "" until the host has read it (Platform.DeviceName).</summary>
+    string DeviceName { get; }
 }
 
 /// <summary>An <see cref="IConfig"/> whose values are simply assigned. The host owns one; tests make their own.</summary>
@@ -79,6 +82,7 @@ public sealed class MutableConfig : IConfig
 {
     private Settings _settings;
     private string _detectedBase = "";
+    private string _deviceName = "";
 
     public MutableConfig(Settings? settings = null) => _settings = settings ?? new Settings();
 
@@ -96,6 +100,12 @@ public sealed class MutableConfig : IConfig
     }
 
     public string PublicBase => DetectedPublicBase;
+
+    public string DeviceName
+    {
+        get => Volatile.Read(ref _deviceName);
+        set => Volatile.Write(ref _deviceName, value);
+    }
 }
 
 public interface ISettingsStore

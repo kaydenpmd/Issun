@@ -50,6 +50,11 @@ ln -sf /etc/machine-id /var/lib/dbus/machine-id
 # "Failed to execute program org.freedesktop.Accounts: Permission denied").
 rm -f /usr/share/dbus-1/system-services/org.freedesktop.Accounts.service
 dbus-daemon --system --fork || log "the system bus didn't start"
+# The PC's name, where GNOME's settings keep it, for the receiver to tell a source.
+# systemd-hostnamed ends once nobody has asked it for 30 seconds, and the system bus can't
+# start it again here, for the reason above.
+echo 'PRETTY_HOSTNAME="Example’s PC"' >/etc/machine-info
+while sleep 0.1; do /usr/lib/systemd/systemd-hostnamed; done >"$out/hostnamed.log" 2>&1 &
 # KWin renders without a GPU through /dev/udmabuf, which the desktop's user opens.
 if [ -e /dev/udmabuf ]; then chmod 666 /dev/udmabuf; else log "no /dev/udmabuf"; fi
 # GNOME Shell takes systemd's seats folder to mean that logind runs, which a container

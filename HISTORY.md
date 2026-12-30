@@ -1591,3 +1591,13 @@ The owner, at about 2:52 AM: "remove the public now playing option and feature f
 **An older settings file.** A `settings.json` with `publicRead` is read as if it didn't have it, and the next save leaves it out, as with `discordClientId`. A test covers both. The tests that used the option as an example of a setting use Show album or the answer about the log in its place.
 
 **Checked.** It builds without a warning and all 1,360 tests pass on Windows, one fewer than before, because the test of reading without the key went. The Mac's Swift and its UI tests pass the check against the Mac's SDK in Ubuntu. The Windows window was drawn before and after in dark mode. The card's title, its two lines and its switch are gone, and every other text is the same apart from the demo's song, which it picks at random.
+
+## Dec 30, 2026: 2026.12.30-dev, on the site and on the owner's PC
+
+**The release.** The owner, at about 3:13 AM: "release with what's done now". Run 52717009801 had built the same code from the branch `next-dec30` for every system, and all of its tests had passed, on Windows, on a Mac, and on GNOME and KDE. eb140e9 went to `main` at 3:21 AM, and run 52720189669 released it at 3:35 AM.
+
+**The site.** Its pictures of GNOME and KDE are the release's own, without Public now playing (kaydenpmd/apps, 42ee9b1). The Windows and Mac pictures show nothing that changed. Claude compared them with a drawing of the new Windows window and with the run's own picture of the Mac. Issun's App Privacy card says since 4e7feb0 what the log has in it, in sentences of Issun's own, because the site's others are about an iPhone.
+
+**The install.** The release's own .exe went on the owner's PC at 3:39:38 AM, by the steps of `tools/install-local.ps1` (SHA-256 9A74C393…0B6824A, as in the release notes). The receiver was down 4.6 s, 2026.12.26-dev is kept as `Issun.exe.8b0ecea.bak`, and `/version` answered `issun 2026.12.30-dev (eb140e9)`. The log has `[rpc] connected to Discord` at 3:39:40 AM. The phone last checked in at 8:43:45 PM on Dec 29, 2026, so nothing has been pushed to this version yet. The owner's Issun shares no log, because someone who updates isn't asked.
+
+**Songs under Issun's own name.** The owner's `issun.log` has 59 songs sent to Discord from Dec 27 to Dec 29, 2026, by 2026.12.26-dev, and no refusal. The one line of trouble is a broken pipe at 5:31:54 PM on Dec 29, 2026. Nobody has looked at the card itself since the test of Dec 26, 2026.

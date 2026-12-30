@@ -163,7 +163,7 @@ public sealed class DemoHost : IIssunHost
 
     public Settings Settings { get { lock (_gate) return _settings; } }
 
-    /// <summary>Always true, so the pairing banner can be seen.</summary>
+    /// <summary>Always true, so setup opens by itself, as it does the first time Issun starts.</summary>
     public bool FirstRun => true;
 
     /// <summary>A temp folder, never Issun's real one. The demo must not leave files among the owner's logs.</summary>
@@ -292,7 +292,7 @@ public sealed class DemoHost : IIssunHost
             total    : 00:03:12
 
         (Demo figures.)
-        """.Replace("\n", Environment.NewLine);
+        """.ReplaceLineEndings();
 
     public ValueTask DisposeAsync()
     {

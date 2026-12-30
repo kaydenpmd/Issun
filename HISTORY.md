@@ -1498,3 +1498,33 @@ Nobody has seen the three About windows with their new lines yet. GitHub builds 
 - The log had one line for each window's first focus, and setup's title went to screen readers right after it. UI Automation refuses listeners for events on such a desktop (0x8007029C), so a line in the copy's own log showed that.
 
 **One thing differs.** When Windows opens setup behind another app's window, the title now goes to screen readers while setup is still behind. The old code waited until it was in front. NVDA doesn't read out a notification from an app that doesn't have the focus (`event_UIA_notification` in its `NVDAObjects/UIA/__init__.py`). A person who uses NVDA can miss the title then. It's still on the page, as a heading. Where setup opens in front, the title goes out at the same moment as before.
+
+## Dec 30, 2026: seven low findings of the review of Nov 27 are fixed
+
+Claude read what was left of the low findings of Nov 27, 2026 (`reviews\2026-11-27-plugin-reviews.md` in Kayden's PC), against the code at 7e85fe4. Five were fixed already, four were built as proposals of the check against Microsoft's guidance, and one was listed twice. So 11 were left. An earlier count said 13, because it missed two of the five, the version line's contrast and the startup error's banner. Seven of the 11 are fixed, with no change to the words or to the look, and four are dropped. The same reading found fifteen changes to words, which wait for the owner's yes.
+
+**The seven**, each with its line in the review:
+
+- 552, the tray menu's check mark (05aefd6). The menu showed what the window had last read. After a change in Windows Settings or Task Manager the check mark was wrong, and choosing Start with Windows asked for what Windows already had. `ReadStartWithWindows` reads the registry as the menu opens, and the window's switch follows.
+- 564 and 576, covers (6e28d3c for Windows, 9c01f31 for GNOME, 6f207c9 for KDE). A cover that failed once left its square empty for the whole song. On Windows and GNOME the window returned early while the address was the same, so the retry in `CoverLoader.cs` and `covers.py` was never reached. On KDE, QML's Image doesn't load a failed address again. Now all three leave a failed cover alone for a minute and then ask for it again while it's still the one shown. Bytes that aren't a picture count as a failure too. The 15 seconds on Windows covered only the headers, and now they cover the whole cover. KDE had no time limit and has the same 15 seconds. GNOME still gives up after 10 seconds without data.
+- 390, the length of the QR code's blur (80fe565). WinUI keeps `ControlNormalAnimationDuration` and `ControlFasterAnimationDuration` as text, "00:00:00.250" and "00:00:00.083" in the generic.xaml of WinUI 2.6.5, and the code took only a Duration or a TimeSpan. So it used its own numbers, which are the same, and logged that the resources were missing. `AnimationLength.Read` reads the text.
+- 540, `--screenshot` without a file name (9ecbf32). Issun ignored the option and started as usual, which could take the real port in a test that meant to draw a picture. Now it logs and prints why and ends with exit code 1, as the GNOME and KDE windows do.
+- 600, the demo's check-in history on Windows (21dca29). The lines of `DemoHost.cs` end with CRLF, and the code replaced each LF with CRLF again, so the window showed an empty line after each line. `ReplaceLineEndings` gives each line one end.
+- 486, leftover code (421f04d). `OnTailscalePage`, `OnStartPage`, `OnSourcePage` and `ShowNext` are gone from `SetupViewModel.cs`. Eight comments that described what's gone now say what's there, which empties the list of Dec 24, 2026.
+
+**The four that are dropped:**
+
+- 402, a slow Next on setup's Tailscale page. A person who selects Next and then Skip twice, before Tailscale answers, goes back a page when the answer comes. The shorter Tailscale page that waits for the owner's yes takes that check out.
+- 414, the name of the explicit mark. UI Automation does give it, as a group named "Explicit" inside the title, in 21 recordings of the lab for the 16 proposals.
+- 588, the demo reads every cover. It does, once, and 236 files took 92 ms.
+- 729, the QR code after a change of theme. `PairingViewModel` draws it again on the next refresh, at most five seconds later.
+
+**Checked.**
+
+- All 1,298 .NET tests pass on this PC, 13 of them new, and 1,199 on GitHub's Linux machines. With a fix taken out, its test fails.
+- Linux run 52710690954 built the Flatpak for both processors, and KDE's four test programs and GNOME's 51 tests passed in it. So did the tests that open both windows in GNOME Shell and in Plasma, and the covers in their pictures are the same, pixel for pixel, as in run 52662982666 of 2f3ee36. With the old `Cover.qml`, `tst_cover` failed (run 52710703375), because the cover wasn't asked for again.
+- This PC's Ubuntu has no GTK, so `test_covers.py` stops there at its import, as `test_app.py` does. GNOME's tests there have five errors in 47 now, where they had four in 46. The two new tests passed there with a stand-in for Gdk, and the one that waits for the second request failed with the old `covers.py`.
+- Two scratch copies of the Windows demo, from 7e85fe4 and from the branch, ran on a desktop that Windows never shows, with a local server for the cover and the minute cut to five seconds. The server refused the first request, stopped halfway through the second and sent the third whole. The old copy asked once in 50 seconds. The new one asked three times and showed the cover. After a change made outside Issun, the tray menu's check mark was right only in the new one. Show and Hide on the QR code logged the two false lines only in the old one. `--demo --screenshot` started the old copy as usual and ended the new one with 1.
+- `--screenshot`'s pictures of the main window and of setup's three pages, in dark and light, are the same from both copies, pixel for pixel. With `--expanded`, the demo's history no longer has its empty lines.
+
+**Not checked.** A cover that fails in a person's own use. On GNOME and KDE the tests load `covers.py` and `Cover.qml` without the rest of the window.

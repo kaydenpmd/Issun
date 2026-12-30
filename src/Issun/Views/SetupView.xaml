@@ -246,7 +246,7 @@
             <Button x:Name="NextButton" Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource AccentFooterButton}"
                     AllowFocusWhenDisabled="True"
                     AutomationProperties.Name="{x:Bind ViewModel.NextLabel}"
-                    Visibility="{x:Bind v:Bind.Visible(ViewModel.ShowNext)}" KeyboardAcceleratorPlacementMode="Hidden">
+                    KeyboardAcceleratorPlacementMode="Hidden">
                 <Grid>
                     <!-- Raw, so a screen reader finds the button alone and not
                          its word a second time. -->

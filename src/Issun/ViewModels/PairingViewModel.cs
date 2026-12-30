@@ -17,9 +17,9 @@ namespace Issun.ViewModels;
 ///
 /// The endpoint is a field: Tailscale's endpoint until edited, editable either
 /// way, and applied by Regenerate or when the owner leaves (the setup page,
-/// or the main window closing). Applying saves it as Settings' public address,
-/// or clears that when it is Tailscale's own, so Issun keeps following
-/// Tailscale. The QR code and the key are blurred until Show.
+/// or the main window closing). Applying puts it in the QR code and saves
+/// nothing, because Issun's own address is always Tailscale's. The QR code is
+/// blurred and the key is dots until Show.
 /// </summary>
 public sealed class PairingViewModel : Observable
 {

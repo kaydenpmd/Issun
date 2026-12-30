@@ -35,9 +35,8 @@ public static class PairingCode
     /// "inverted" kind the QR standard allows; whether Ammy's scanner reads
     /// them is for the phone to show.
     ///
-    /// Drawn here as pixels rather than as a PNG for WPF to decode. WinUI has
-    /// no blur effect, so the hidden code is blurred in these pixels
-    /// (<see cref="Blur"/>) and the view shows whichever it needs.
+    /// Drawn here as pixels rather than as a PNG for WPF to decode, and always
+    /// sharp. PairingCards has the compositor draw the hidden code's blur.
     /// </summary>
     public static Pixels Render(string payload, bool dark, int pixelsPerModule = 12)
     {

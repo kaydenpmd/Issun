@@ -26,9 +26,9 @@ public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2 }
 ///
 /// The structure is Microsoft's wizard guidance, read Nov 11, 2026, and saved in
 /// the design-research library (microsoft/windows-setup-wizards): no welcome
-/// page, a main instruction on every page, Back and Next, Cancel that becomes
-/// Close on the last page. Everything else is the main window's own cards and
-/// type, which follow Windows 11 Settings.
+/// page, a main instruction on every page, and Back, Next and Cancel.
+/// Everything else is the main window's own cards and type, which follow
+/// Windows 11 Settings.
 /// </summary>
 public sealed class SetupViewModel : Observable, IDisposable
 {
@@ -128,7 +128,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         _ = ReadStartWithWindowsAsync(firstRun);
     }
 
-    /// <summary>The window closes itself when this fires: Cancel, Close, or Escape.</summary>
+    /// <summary>The window closes itself when this fires: Cancel, Escape, or the end of setup.</summary>
     public event Action? CloseRequested;
 
     // ───────────────────────────── Pages ─────────────────────────────
@@ -136,9 +136,6 @@ public sealed class SetupViewModel : Observable, IDisposable
     private SetupPage _page;
 
     public SetupPage Page => _page;
-
-    public bool OnTailscalePage => _page == SetupPage.Tailscale;
-    public bool OnStartPage => _page == SetupPage.StartWithWindows;
 
     /// <summary>
     /// The last page's Yes and No, as the SelectedIndex of WinUI's RadioButtons:
@@ -156,17 +153,13 @@ public sealed class SetupViewModel : Observable, IDisposable
             StartWithWindows = value == 0;
         }
     }
-    public bool OnSourcePage => _page == SetupPage.Source;
 
-    /// <summary>"Cancel" until the last page, then "Close": Microsoft's wizard rule once the task is done.</summary>
     /// <summary>
     /// "Cancel" on every page. Next finishes setup on the last one (the owner,
     /// Nov 12, 2026: "make sure Next is still there"), so no page is a finished
     /// one, which is when Microsoft's guidance renames Cancel to Close.
     /// </summary>
     public string CloseLabel => "Cancel";
-
-    public bool ShowNext => true;
 
     /// <summary>Finish on the last page, where it ends setup (the owner's yes, Nov 12, 2026, after Microsoft's wizard guidance); Next elsewhere.</summary>
     public string NextLabel => _page == SetupPage.StartWithWindows ? "Finish" : "Next";
@@ -225,11 +218,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         Log.Write($"[setup] {Describe(_page)} -> {Describe(page)}");
         _page = page;
         Raise(nameof(Page));
-        Raise(nameof(OnTailscalePage));
-        Raise(nameof(OnStartPage));
-        Raise(nameof(OnSourcePage));
         Raise(nameof(CloseLabel));
-        Raise(nameof(ShowNext));
         Raise(nameof(NextLabel));
         if (page == SetupPage.Tailscale)
             CheckTailscaleCommand.Execute(null);

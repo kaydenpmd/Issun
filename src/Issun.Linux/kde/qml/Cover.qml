@@ -33,8 +33,8 @@ Item {
     // 193 px, as in the popup that opens from the system tray: the left half, less the margin
     // and half the gap (ExpandedRepresentation.qml:284 to :293), of a popup 24 grid units wide
     // (applets/systemtray/qml/ExpandedRepresentation.qml:21) with 4 px more at each side. At
-    // 150% that's 289.5 of the screen's pixels, and the popup's cover has 289.
-    implicitWidth: Math.floor((Kirigami.Units.gridUnit * 10.5 + Kirigami.Units.smallSpacing) * pixelRatio) / pixelRatio
+    // 150% that's 289.5 of the screen's pixels, and the popup's cover is 290 of them high.
+    implicitWidth: Math.round((Kirigami.Units.gridUnit * 10.5 + Kirigami.Units.smallSpacing) * pixelRatio) / pixelRatio
     implicitHeight: implicitWidth
     Accessible.role: Accessible.Graphic
     Accessible.name: "Cover"

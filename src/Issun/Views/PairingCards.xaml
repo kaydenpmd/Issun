@@ -49,7 +49,7 @@
                         <FontIcon Glyph="&#xE946;" FontSize="16" />
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight" Opened="OnConnectedInfoOpened">
-                                <TextBlock Text="{x:Bind ViewModel.ConnectedTo}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ConnectedToText" Text="{x:Bind ViewModel.ConnectedTo}" TextWrapping="Wrap" />
                             </Flyout>
                         </Button.Flyout>
                     </Button>

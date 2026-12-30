@@ -64,7 +64,12 @@ public sealed partial class PairingCards : UserControl
 
     public PairingViewModel ViewModel { get; }
 
-    private void OnConnectedInfoOpened(object? sender, object e) => Log.Write($"[ui] More info opened beside Connected");
+    // A flyout with only words in it takes no focus, so a screen reader is told them.
+    private void OnConnectedInfoOpened(object? sender, object e)
+    {
+        Announce.Line(ConnectedToText);
+        Log.Write($"[ui] More info opened beside Connected");
+    }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {

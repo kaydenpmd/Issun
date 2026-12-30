@@ -28,9 +28,9 @@ public enum SetupPage { Tailscale = 0, Source = 1, StartWithWindows = 2, ShareLo
 ///
 /// The structure is Microsoft's wizard guidance, read Nov 11, 2026, and saved in
 /// the design-research library (microsoft/windows-setup-wizards): no welcome
-/// page, a main instruction on every page, Back, Next and Cancel, and Next
-/// named Finish on the last page. Everything else is the main window's own
-/// cards and type, which follow Windows 11 Settings.
+/// page, a main instruction on every page, and Back, Next and Cancel.
+/// Everything else is the main window's own cards and type, which follow
+/// Windows 11 Settings.
 /// </summary>
 public sealed class SetupViewModel : Observable, IDisposable
 {

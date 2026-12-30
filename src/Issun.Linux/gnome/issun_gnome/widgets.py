@@ -25,24 +25,17 @@ CARD_GAP = 12
 # The gap between the lines. The Shell's is 4 (:190) between lines 19 px high, and GTK's
 # lines are 18 px.
 CARD_LINES_GAP = 5
-# The card's padding is its own 6 px (:82) and its box's (:161). Its corners are the ones
-# it has inside that menu (:39). In the dark style, its color is the menu's lightened
-# twice (_colors.scss:29, _message-list.scss:86). The border and the shadow, which show
-# only in the light style, are every card's (_common.scss:144, :146).
+# The card's padding is its own 6 px (:83) and its box's (:161), inside a border of 1 px
+# (_common.scss:144). Its corners are the ones it has inside that menu (:39).
+#
+# Its fill, its text color and its shadow aren't the Shell's. They're libadwaita's own, from
+# the style class "card", so the card matches the lists under it. The owner asked for that
+# on Dec 30, 2026: "darken gnome's card to the regular secondary color used in the rest of
+# issun". The Shell's own fill is #54545a in the dark style.
 CARD_STYLE = """
 .now-playing-card {
-  padding: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  padding: 13px;
   border-radius: 18px;
-  background-color: #ffffff;
-  color: #222226;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-}
-.now-playing-card.dark {
-  border-color: transparent;
-  background-color: #54545a;
-  color: #ffffff;
-  box-shadow: none;
 }
 """
 # libadwaita's --border-color is the text color at 15%.
@@ -146,15 +139,10 @@ class NowPlayingCard(Gtk.Box):
     __gtype_name__ = "IssunNowPlayingCard"
 
     def __init__(self):
-        super().__init__(spacing=CARD_GAP)
+        super().__init__(spacing=CARD_GAP, css_classes=["card", "now-playing-card"])
         provider = Gtk.CssProvider()
         provider.load_from_string(CARD_STYLE)
         Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        self.add_css_class("now-playing-card")
-        style = Adw.StyleManager.get_default()
-        style.connect("notify::dark", self._follow_style)
-        self._follow_style(style)
-
         self.cover = Cover()
         self.cover.update_property([Gtk.AccessibleProperty.LABEL], ["Cover"])
         self.append(self.cover)
@@ -165,12 +153,6 @@ class NowPlayingCard(Gtk.Box):
         lines.append(self._title)
         lines.append(self._artist)
         self.append(lines)
-
-    def _follow_style(self, style, *_):
-        if style.get_dark():
-            self.add_css_class("dark")
-        else:
-            self.remove_css_class("dark")
 
     def set_song(self, title, artist=""):
         self._title.set_text(title)

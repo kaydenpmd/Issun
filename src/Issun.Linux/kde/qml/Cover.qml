@@ -54,7 +54,7 @@ Item {
     }
 
     // Loaded and scaled as Plasma's Media Player does it (plasma-workspace v6.8.4,
-    // applets/mediacontroller/AlbumArtStackView.qml:71 and :218): Qt shrinks the picture
+    // applets/mediacontroller/AlbumArtStackView.qml:55 and :165): Qt shrinks the picture
     // to the square's own pixels, whole, before it's drawn.
     Image {
         id: image

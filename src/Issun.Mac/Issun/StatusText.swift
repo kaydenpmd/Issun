@@ -30,6 +30,13 @@ enum StatusText {
         return "\(error) To use another port, quit Issun, change “port” in \(settingsFile), and open Issun again."
     }
 
+    /// Who is connected, as "Connected to Ammy on iPhone", or as much of that as the
+    /// source says about itself. Nil when it says nothing.
+    static func connectedTo(_ s: Snapshot) -> String? {
+        let name = [s.sourceName, s.sourceDevice].compactMap(present).joined(separator: " on ")
+        return name.isEmpty ? nil : "Connected to \(name)"
+    }
+
     /// Tailscale's state as a sentence, for the setup window.
     static func tailscale(_ t: Snapshot.Tailscale?, port: Int) -> String {
         guard let t else { return "Checking…" }

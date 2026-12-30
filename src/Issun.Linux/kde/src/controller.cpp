@@ -115,6 +115,11 @@ bool Controller::sourceConnected() const
     return IssunText::sourceConnected(m_receiver->snapshot());
 }
 
+QString Controller::connectedTo() const
+{
+    return IssunText::connectedTo(m_receiver->snapshot());
+}
+
 QString Controller::ownEndpoint() const
 {
     return m_receiver->snapshot().value(u"endpointUrl").toString();

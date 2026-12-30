@@ -43,6 +43,9 @@ bool offerFunnel(const QJsonObject &tailscale);
 
 // Whether a source is checking in, for the Status row.
 bool sourceConnected(const QJsonObject &snapshot);
+// Who is connected, as "Connected to Ammy on iPhone", or as much of that as the source
+// says about itself. Empty when it says nothing.
+QString connectedTo(const QJsonObject &snapshot);
 
 // One line for the Background portal's status and the tray icon's tooltip: what's
 // playing, otherwise the thing most worth knowing, in the order and words of Windows'

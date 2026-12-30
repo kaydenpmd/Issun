@@ -105,6 +105,9 @@ struct Snapshot: Decodable, Equatable {
     let phoneSilent: Bool
     let phoneVersion: String
     let sourceName: String?
+    /// The device the source runs on, such as "iPhone". Nil when it sends no name
+    /// for it. People put their own names in it, so no log line has it.
+    let sourceDevice: String?
     let diagSummary: String
     let discord: Discord
     let server: Server

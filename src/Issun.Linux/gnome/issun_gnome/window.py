@@ -52,6 +52,16 @@ class SourceRows:
         self.status.add_css_class("property")
         self.spinner = Adw.Spinner()
         self.status.add_suffix(self.spinner)
+        # GNOME Settings' button for more about a row (cc-list-row-info-button.blp,
+        # 2f15246936). Its icon is the theme's help-about-symbolic under another name.
+        self.source = Gtk.Label(wrap=True, max_width_chars=50, margin_top=6, margin_bottom=6,
+                                margin_start=6, margin_end=6)
+        popover = Gtk.Popover(child=self.source)
+        self.info = Gtk.MenuButton(icon_name="help-about-symbolic", tooltip_text="More Information",
+                                   popover=popover, valign=Gtk.Align.CENTER, visible=False)
+        self.info.add_css_class("flat")
+        popover.connect("show", self._source_shown)
+        self.status.add_suffix(self.info)
         self.rows.append(self.status)
 
         self.code_row = Adw.ExpanderRow(title="QR Code")
@@ -100,6 +110,9 @@ class SourceRows:
         connected = text.source_connected(snapshot)
         self.status.set_subtitle("Connected" if connected else "Waiting…")
         self.spinner.set_visible(not connected)
+        source = text.connected_to(snapshot) if connected else None
+        self.source.set_label(source or "")
+        self.info.set_visible(source is not None)
         own = self.own_endpoint() or ""
         if not self._edited and self.endpoint.get_text() != own:
             self.endpoint.set_text(own)
@@ -109,6 +122,10 @@ class SourceRows:
         self.port.set_subtitle(str(settings.get("port", "")))
         self._updating = False
         self._update_code()
+
+    def _source_shown(self, _popover):
+        self.info.announce(self.source.get_label(), Gtk.AccessibleAnnouncementPriority.MEDIUM)
+        self.log("[ui] More Information opened beside Connected")
 
     def _update_code(self):
         key = (self.receiver.settings or {}).get("key")

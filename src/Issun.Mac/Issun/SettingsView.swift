@@ -263,6 +263,7 @@ struct SourceRows: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var qrShown = false
     @State private var keyShown = false
+    @State private var sourceShown = false
     @State private var keyProblem: String?
     @State private var qrImage: NSImage?
 
@@ -281,7 +282,21 @@ struct SourceRows: View {
             // mark since Dec 17, 2026 (the owner: "remove the checkmark from
             // the "status" card").
             if let s = receiver.snapshot, s.lastCheckinAt > 0, !s.phoneSilent {
-                Text("Connected")
+                HStack {
+                    Text("Connected")
+                    if let source = StatusText.connectedTo(s) {
+                        // System Settings' info button, as beside a connected device
+                        // in Bluetooth.
+                        Button("More Info", systemImage: "info.circle") {
+                            sourceShown = true
+                            receiver.log("[ui] \(tag, privacy: .public): More Info pressed beside Connected")
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("More Info")
+                        .popover(isPresented: $sourceShown) { Text(source).padding() }
+                    }
+                }
             } else {
                 HStack {
                     ProgressView().controlSize(.small)

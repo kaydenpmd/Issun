@@ -104,6 +104,20 @@ class Tailscale(unittest.TestCase):
         self.check(tailscale(detail=detail), detail, True)
 
 
+class ConnectedTo(unittest.TestCase):
+    def test_as_much_as_the_source_says(self):
+        for name, device, expected in (
+            ("Ammy", "iPhone", "Connected to Ammy on iPhone"),
+            ("Ammy", None, "Connected to Ammy"),
+            (None, "iPhone", "Connected to iPhone"),
+            ("  ", "", None),
+        ):
+            self.assertEqual(text.connected_to({"sourceName": name, "sourceDevice": device}), expected)
+
+    def test_a_receiver_that_names_neither(self):
+        self.assertIsNone(text.connected_to({}))
+
+
 class StatusLine(unittest.TestCase):
     def test_what_is_playing(self):
         line = text.status_line(snapshot(track={"title": "Don't Chart", "artist": "Cardi B"}))

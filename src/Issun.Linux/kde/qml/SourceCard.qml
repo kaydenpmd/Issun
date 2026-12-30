@@ -19,11 +19,22 @@ FormCard.FormCard {
     FormCard.FormTextDelegate {
         text: "Status"
         description: issun.sourceConnected ? "Connected" : "Waiting…"
-        trailing: QQC2.BusyIndicator {
-            visible: running
-            running: !issun.sourceConnected
-            implicitWidth: Kirigami.Units.iconSizes.smallMedium
-            implicitHeight: Kirigami.Units.iconSizes.smallMedium
+        trailing: RowLayout {
+            QQC2.BusyIndicator {
+                visible: running
+                running: !issun.sourceConnected
+                implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                implicitHeight: Kirigami.Units.iconSizes.smallMedium
+            }
+
+            // System Settings' button for text that's too long for its row. It shows
+            // who is connected, on a click and under the pointer.
+            Kirigami.ContextualHelpButton {
+                visible: issun.sourceConnected && issun.connectedTo !== ""
+                toolTipText: issun.connectedTo
+                onToolTipVisibleChanged: if (toolTipVisible)
+                    issun.log("[ui] Show Contextual Help pressed beside Connected")
+            }
         }
     }
 

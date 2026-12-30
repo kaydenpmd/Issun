@@ -510,6 +510,16 @@ class Gnome:
         code = f"(() => {{ const k = {self.KEYBOARD}; {'; '.join(steps)}; return true; }})()"
         say(f"keys {[hex(v) for v in keyvals]}: {self.js(code)}")
 
+    def open_source(self):
+        """Opens the button beside Connected."""
+        return press("More Information") is not None
+
+    def source_picture(self, path):
+        self.area(path)
+
+    def close_source(self):
+        self.keys(self.ESCAPE)
+
     def more_pictures(self, results, scheme):
         """The main menu with Keyboard Shortcuts in it, and the dialog that Ctrl+? opens.
         GTK gives a menu's items no action on the accessibility bus, as it gives an
@@ -812,6 +822,22 @@ class Kde:
             time.sleep(1)
         press(name)
 
+    def open_source(self):
+        """Opens the button beside Connected with the space bar. Kirigami shows its text when
+        the button is released, which a press through the accessibility bus never says."""
+        say(f"focus: {self.window_js('workspace.activeWindow = w;')}")
+        buttons = atspi.named(window_app(), "Show Contextual Help")
+        focused = bool(buttons) and atspi.Atspi.Component.grab_focus(buttons[0])
+        self.key(self.SPACE)
+        return focused
+
+    def source_picture(self, path):
+        # The text is a window of its own.
+        self.screen(path)
+
+    def close_source(self):
+        self.key(self.SPACE)
+
     def more_pictures(self, results, scheme):
         """The passive notification after Copy Endpoint to Clipboard, taken at once, because
         it goes after a few seconds."""
@@ -1009,6 +1035,13 @@ def pictures(desktop, results, out, scheme):
         if desktop.name == "gnome":
             cover = cover_rect()
             check_cover(results, path, cover, frame, "the main page")
+        if results.check(desktop.open_source(), "the button beside Connected"):
+            if results.check(wait_text("Connected to Ammy on iPhone", 10, on_screen=True), "it says which app and device is connected"):
+                path = out / f"{desktop.name}-connected-{scheme}.png"
+                desktop.source_picture(path)
+                check_picture(results, path, scheme, "who is connected")
+            desktop.close_source()
+            time.sleep(1)
         desktop.more_pictures(results, scheme)
     finally:
         app.kill()

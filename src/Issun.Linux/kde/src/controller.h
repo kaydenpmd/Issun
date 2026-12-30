@@ -46,6 +46,7 @@ class Controller : public QObject
     // Its own signal, so the inline messages are made again only when they change.
     Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged)
     Q_PROPERTY(bool sourceConnected READ sourceConnected NOTIFY changed)
+    Q_PROPERTY(QString connectedTo READ connectedTo NOTIFY changed)
     Q_PROPERTY(QString ownEndpoint READ ownEndpoint NOTIFY changed)
     Q_PROPERTY(QString key READ key NOTIFY changed)
     Q_PROPERTY(int port READ port NOTIFY changed)
@@ -68,6 +69,7 @@ public:
     QUrl coverUrl() const;
     QVariantList problems() const;
     bool sourceConnected() const;
+    QString connectedTo() const;
     QString ownEndpoint() const;
     QString key() const;
     int port() const;

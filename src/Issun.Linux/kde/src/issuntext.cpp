@@ -122,6 +122,13 @@ bool sourceConnected(const QJsonObject &snapshot)
     return snapshot.value(u"lastCheckinAt").toDouble() > 0 && !snapshot.value(u"phoneSilent").toBool();
 }
 
+QString connectedTo(const QJsonObject &snapshot)
+{
+    QStringList parts{snapshot.value(u"sourceName").toString().trimmed(), snapshot.value(u"sourceDevice").toString().trimmed()};
+    parts.removeAll(QString());
+    return parts.isEmpty() ? QString() : QStringLiteral("Connected to ") + parts.join(QStringLiteral(" on "));
+}
+
 QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem, const QDateTime &now)
 {
     QString line;

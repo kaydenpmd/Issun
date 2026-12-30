@@ -120,6 +120,14 @@ def source_connected(snapshot):
     return bool(snapshot and snapshot.get("lastCheckinAt", 0) > 0 and not snapshot.get("phoneSilent"))
 
 
+def connected_to(snapshot):
+    """Who is connected, as "Connected to Ammy on iPhone", or as much of that as the
+    source says about itself. None when it says nothing."""
+    parts = [snapshot.get("sourceName"), snapshot.get("sourceDevice")]
+    name = " on ".join(part for part in parts if part and part.strip())
+    return f"Connected to {name}" if name else None
+
+
 STATUS_LIMIT = 95
 
 

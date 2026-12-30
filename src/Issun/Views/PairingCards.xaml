@@ -44,6 +44,7 @@
                     <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     <Button x:Name="ConnectedInfo" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="More info"
+                            ToolTipService.ToolTip="More info"
                             Visibility="{x:Bind v:Bind.Present(ViewModel.ConnectedTo), FallbackValue=Collapsed}">
                         <FontIcon Glyph="&#xE946;" FontSize="16" />
                         <Button.Flyout>

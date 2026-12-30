@@ -150,6 +150,19 @@ private Q_SLOTS:
         QVERIFY(line.endsWith(u'…'));
     }
 
+    // The same cases as the GNOME window's test_text.py.
+    void connectedToAsMuchAsTheSourceSays()
+    {
+        const auto said = [](const QJsonValue &name, const QJsonValue &device) {
+            return connectedTo({{u"sourceName"_s, name}, {u"sourceDevice"_s, device}});
+        };
+        QCOMPARE(said(u"Ammy"_s, u"iPhone"_s), u"Connected to Ammy on iPhone"_s);
+        QCOMPARE(said(u"Ammy"_s, QJsonValue::Null), u"Connected to Ammy"_s);
+        QCOMPARE(said(QJsonValue::Null, u"iPhone"_s), u"Connected to iPhone"_s);
+        QCOMPARE(said(u"  "_s, u""_s), QString());
+        QCOMPARE(connectedTo({}), QString());
+    }
+
     void coverUrls()
     {
         const QString endpoint = u"https://mypc.example-tailnet.ts.net/now-playing"_s;

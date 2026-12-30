@@ -1651,3 +1651,13 @@ The owner asked, at about 4:42 AM: "make both issun and ammy start reporting the
 - Linux: GNOME's settings show `PrettyHostname` from systemd-hostnamed, and the host name when it's empty (`cc-hostname.c`, gnome-control-center 51.2). KDE's Info Center doesn't show a name for the PC (kinfocenter's `about-distro`, master on this day). A Flatpak sees only the host name, so Issun's has `--system-talk-name=org.freedesktop.hostname1` now, as the Flatpaks of GNOME's Disk Usage Analyzer and of Valent do. `gdbus`, which the Flatpak has already, asks for the name.
 
 **The tests.** Issun.Core's tests cover the header on each route, with the right key, a wrong one and none, and gdbus's way of printing quotes and emoji. linux.yml's desktop test gives its container's PC a name with an apostrophe and a space, and checks what a source hears from the Flatpak.
+
+## Dec 30, 2026: 2026.12.30.1-dev, on the site and on the owner's PC
+
+**The release.** The owner had asked for one pixel, for covers as tall as the real players' and for Media Player's look on KDE, and wrote at about 4:26 AM: "after that, release em". The computer's name, which they asked for at 4:42 AM, is in the same release. Run 52736608972 had tested the same files on the branch `device-name`. 4ca5981 went to `main` at 5:20 AM, and run 52739289608 released it at 5:34 AM.
+
+**The site.** Its two Linux pictures are from the release's run (kaydenpmd/apps, f35932e and 857168c). They differ from the ones that Claude had looked at before the release only in the clock's minute. Windows and the Mac look the same as in 2026.12.30-dev, so their pictures stay.
+
+**The install.** The release's own .exe has been on the owner's PC since 5:36:00 AM, put there by the steps of `tools/install-local.ps1`. Issun was down for 4.5 s. A request with the key got the PC's name in `X-Relay-Device-Name`, and it's the name in Windows' settings. A request without the key, and `/version`, got no such header. The name isn't in the log.
+
+**Not tried.** A real Linux PC, and an update there from an earlier version, which may ask about the new permission.

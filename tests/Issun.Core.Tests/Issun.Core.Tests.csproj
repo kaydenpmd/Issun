@@ -20,6 +20,7 @@
     <Compile Remove="Presentation/TrayTextTests.cs" />
     <Compile Remove="Presentation/WindowPlacementTests.cs" />
     <Compile Remove="Startup/SingleInstanceTests.cs" />
+    <Compile Remove="Startup/StartupOptionsTests.cs" />
     <Compile Remove="Startup/UiStateTests.cs" />
     <Compile Remove="ViewModels/StartWithWindowsTests.cs" />
   </ItemGroup>
@@ -37,6 +38,7 @@
     <Compile Include="..\..\src\Issun\ViewModels\Observable.cs" Link="ViewModels\Observable.cs" />
     <Compile Include="..\..\src\Issun\Artwork\CoverLoader.cs" Link="Artwork\CoverLoader.cs" />
     <Compile Include="..\..\src\Issun\Presentation\AnimationLength.cs" Link="Presentation\AnimationLength.cs" />
+    <Compile Include="..\..\src\Issun\Startup\StartupOptions.cs" Link="Startup\StartupOptions.cs" />
   </ItemGroup>
 
   <ItemGroup>

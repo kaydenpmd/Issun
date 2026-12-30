@@ -41,11 +41,11 @@ public static class Screenshot
 
     public static async Task<int> RunAsync(IIssunHost host, StartupOptions options, DispatcherQueue dispatcher)
     {
-        var path = Path.GetFullPath(options.ScreenshotPath!);
         MainViewModel? vm = null;
         Window? window = null;
         try
         {
+            var path = Path.GetFullPath(options.ScreenshotPath!);
             // A disconnected session renders, but wrongly. On Nov 12, 2026,
             // with the owner's session disconnected (a 1080 x 2272 virtual
             // display), the main window came out at twice the size with

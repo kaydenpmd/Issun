@@ -19,7 +19,7 @@ namespace Issun;
 ///   Issun.exe                   window and tray
 ///   Issun.exe --background      tray only — what Start with Windows runs
 ///   Issun.exe --demo            made-up data; binds nothing, writes nothing real
-///   Issun.exe --uninstall       what Settings › Apps runs: asks, then removes Issun
+///   Issun.exe --uninstall       what Settings › Apps runs once the person has said yes there: removes Issun
 ///   Issun.exe --screenshot a.png [--theme light|dark] [--expanded] [--demo-phase N] [--setup-page N [--press-next]] [--demo-tailscale N]
 ///                               render the window's content, or a setup page, to a PNG and exit
 ///

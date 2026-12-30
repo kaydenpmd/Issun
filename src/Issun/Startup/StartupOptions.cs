@@ -17,7 +17,7 @@ public sealed record StartupOptions
     /// <summary>--background: start hidden in the tray. What the Start with Windows entry passes.</summary>
     public bool Background { get; init; }
 
-    /// <summary>--screenshot &lt;png&gt;: render the window's content offscreen to this file and exit. Always on the demo host.</summary>
+    /// <summary>--screenshot &lt;png&gt;: render the window's content offscreen to this file and exit. Always on the demo host. Empty when no file was named, which Screenshot refuses.</summary>
     public string? ScreenshotPath { get; init; }
 
     /// <summary>--theme light|dark: force a theme instead of following Windows. For screenshots of both.</summary>
@@ -32,7 +32,7 @@ public sealed record StartupOptions
     /// <summary>--demo-tailscale N: the demo's Tailscale state, for screenshots: 0 not installed, 1 not signed in, 2 Funnel and Run unattended off, 3 both on.</summary>
     public int? DemoTailscale { get; init; }
 
-    /// <summary>--uninstall: what Settings › Apps runs. Asks, then removes Issun and leaves the settings and logs.</summary>
+    /// <summary>--uninstall: what Settings › Apps runs once the person has said yes there. Removes Issun and leaves the settings and logs.</summary>
     public bool Uninstall { get; init; }
 
     /// <summary>--setup-page N (with --screenshot): render the setup window on page N (0 to 2) instead of the main window.</summary>
@@ -102,8 +102,7 @@ public sealed record StartupOptions
                     options = options with { Expanded = true };
                     break;
                 case "--screenshot":
-                    if (Next() is { } png)
-                        options = options with { ScreenshotPath = png };
+                    options = options with { ScreenshotPath = Next() ?? "" };
                     break;
                 case "--theme":
                     switch (Next()?.ToLowerInvariant())

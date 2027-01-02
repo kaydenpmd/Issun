@@ -1737,3 +1737,9 @@ Run 53251638429 (ad63e2b) made both pictures from the released version, and they
 ## Jan 1, 2027: one example address in every picture
 
 "also reminder to use the same example address in screenshots across ALL platforms of ammy and issun". The demo's address was `issun-pc`, `issun-mac` or `issun-linux` at example-tailnet.ts.net, by platform, and Ammy's pictures had the Mac's. The demo has https://issun.example-tailnet.ts.net/now-playing on every platform now (`DemoHost.cs`), and Ammy's pictures have it too. The site's pictures with the Status list are taken with it.
+
+## Jan 1, 2027: the list under Status is released as 2027.01.01.1-dev
+
+The owner said yes at about 11:15 PM: "also i DO want the drop-down released when it's done, actually looks fine for one device since it just says "connected."" Run 53253246062 built f5710e0 and passed every job. The release, `/version` and the site had the version within the hour, and the .exe had the SHA-256 of the release on this PC, where it took the place of a4dc129 at 11:39 PM.
+
+The site's four pictures were taken again the same night. In the first Windows one, Status had the keyboard's focus box, because the sandbox's test opens the window without a mouse and Status is now the first control that takes the focus. The test closes and opens the list with two real clicks before the picture since then, and moves the pointer over the wallpaper.

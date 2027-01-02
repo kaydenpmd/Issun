@@ -955,6 +955,17 @@ if ($Step -eq "listing") {
         Start-Sleep 5
         CheckFits $w "demo main"
         Dump $w "demo main"
+        # Setup was pressed without a mouse, so the first control, Status, had the keyboard's focus
+        # box in the picture of Jan 1, 2027. Two real clicks close and open its list and leave no box.
+        $status = $w.FindAll("Descendants", [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -like "Status*" -and $_.Current.BoundingRectangle.Height -gt 40 } | Select-Object -First 1
+        Expect "Status is there to click" ($null -ne $status)
+        if ($status) {
+            $r = $status.Current.BoundingRectangle
+            1..2 | ForEach-Object { [Mouse]::Left([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2)); Start-Sleep 2 }
+            [Mouse]::SetCursorPos(60, 200) | Out-Null; Start-Sleep 1
+            Expect "Status is open" (OnPage $w "Ammy on iPhone")
+        }
         Shot "listing\main-window" $w
         Shot "listing\main-screen" $null
     }

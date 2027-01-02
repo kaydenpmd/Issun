@@ -29,15 +29,8 @@ namespace Issun.Core.Demo;
 public sealed class DemoHost : IIssunHost
 {
     private const double CheckinEvery = 5;
-#if WINDOWS
-    private const string DemoDnsName = "issun-pc.example-tailnet.ts.net";
-#else
-    // The Mac's and Linux's receivers are both made from Issun.Core's net10.0 build,
-    // which has no symbol for either system, so the name is picked when it runs.
-    private static readonly string DemoDnsName = OperatingSystem.IsLinux()
-        ? "issun-linux.example-tailnet.ts.net"
-        : "issun-mac.example-tailnet.ts.net";
-#endif
+    // The same in every picture of Issun and Ammy, on every platform, as the owner asked on Jan 1, 2027.
+    private const string DemoDnsName = "issun.example-tailnet.ts.net";
     private const string DemoUser = "demo-user";
     // What the demo's phone reports. The window shows the version alone, and the log has the commit beside it.
     private const string DemoVersion = "2026.12.17-dev";

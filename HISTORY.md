@@ -1733,3 +1733,7 @@ The app didn't change. The demo plays a song from its list that isn't its own in
 **The pointer on KDE.** KWin starts with the pointer in the middle of the screen. On the branch `status-list`, whose window has one row more, it lay over the Status row, which was highlighted in the picture (run 53249671133). KDE's test moves it over the wallpaper now, as GNOME's does.
 
 Run 53251638429 (ad63e2b) made both pictures from the released version, and they're right. By then the owner had asked for the release of the list under Status, which is in these pictures too. So the site gets the songs in that release's pictures.
+
+## Jan 1, 2027: one example address in every picture
+
+"also reminder to use the same example address in screenshots across ALL platforms of ammy and issun". The demo's address was `issun-pc`, `issun-mac` or `issun-linux` at example-tailnet.ts.net, by platform, and Ammy's pictures had the Mac's. The demo has https://issun.example-tailnet.ts.net/now-playing on every platform now (`DemoHost.cs`), and Ammy's pictures have it too. The site's pictures with the Status list are taken with it.

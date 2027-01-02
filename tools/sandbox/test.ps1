@@ -908,6 +908,23 @@ if ($Step -eq "shots") {
         }
     }
 }
+if ($Step -eq "text") {
+    Say "##### --screenshot at three of Windows' text sizes"
+    $dir = Join-Path $out "text"; New-Item -ItemType Directory -Force $dir | Out-Null
+    if (Test-Path "C:\IssunIn\songs\songs.json") { $env:ISSUN_DEMO_SONGS = "C:\IssunIn\songs" }
+    # Settings, Accessibility, Text size writes this value, and an app reads it when it starts.
+    $key = "HKCU:\SOFTWARE\Microsoft\Accessibility"
+    if (-not (Test-Path $key)) { New-Item $key | Out-Null }
+    foreach ($size in 100, 150, 225) {
+        Set-ItemProperty $key TextScaleFactor $size -Type DWord
+        foreach ($shot in @("main", @()), @("setup-log", @("--setup-page", "3"))) {
+            $png = Join-Path $dir "$($shot[0])-$size.png"
+            $p = Start-Process $download.FullName -ArgumentList (@("--screenshot", $png, "--theme", "dark") + $shot[1]) -PassThru -Wait
+            Expect "$($shot[0]) rendered at text size $size" ($p.ExitCode -eq 0 -and (Test-Path $png))
+        }
+    }
+}
+
 if ($Step -eq "listing") {
     Say "##### pictures for the listing: the demo's windows on the desktop, in Windows' own dark theme"
     $dir = Join-Path $out "listing"; New-Item -ItemType Directory -Force $dir | Out-Null

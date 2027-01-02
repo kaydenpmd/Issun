@@ -8,6 +8,7 @@
 #   pwsh tools/sandbox/run.ps1 -Steps first    # only some of: first, log, again, tray, update, uninstall
 #   pwsh tools/sandbox/run.ps1 -Steps shots    # pictures of every screen, with the demo's songs
 #   pwsh tools/sandbox/run.ps1 -Steps listing -Screen 1440x900
+#   pwsh tools/sandbox/run.ps1 -Steps text     # the main window and setup's last page at bigger text
 #                                              # the listing's pictures: the demo's windows on a 16:10 desktop
 #
 # Needs Windows Sandbox (Windows 11 Pro; the optional feature
@@ -64,7 +65,7 @@ if ($Songs) {
     if (-not (Test-Path (Join-Path $Songs "songs.json"))) { throw "no songs.json in $Songs" }
     Copy-Item $Songs (Join-Path $in "songs") -Recurse
     Note "demo songs from $Songs"
-} elseif ($Steps | Where-Object { $_ -in "shots", "listing" }) {
+} elseif ($Steps | Where-Object { $_ -in "shots", "text", "listing" }) {
     Note (python -I (Join-Path $repo "tools\demo_songs.py") (Join-Path $in "songs") | Select-Object -Last 1)
 }
 

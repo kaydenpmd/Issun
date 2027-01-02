@@ -1661,3 +1661,13 @@ The owner asked, at about 4:42 AM: "make both issun and ammy start reporting the
 **The install.** The release's own .exe has been on the owner's PC since 5:36:00 AM, put there by the steps of `tools/install-local.ps1`. Issun was down for 4.5 s. A request with the key got the PC's name in `X-Relay-Device-Name`, and it's the name in Windows' settings. A request without the key, and `/version`, got no such header. The name isn't in the log.
 
 **Not tried.** A real Linux PC, and an update there from an earlier version, which may ask about the new permission.
+
+## Dec 30, 2026: the Mac icon's picture is plain white
+
+On the Mac, the waves and the bubble in Issun's icon faded from white to a light blue. The icon had Icon Composer's default for a new icon since Dec 16, 2026, a translucency of 0.5. On Windows the picture is one white on one blurple, as Discord's own icons are. Translucency is off on the Mac too now, as it is in the layered icons of Ammy, Albums and Nuzzle. Icon Composer 27.1 drew the icon both ways, as macOS 26 and 27 show it (kaydenpmd/Ammy, run 52911224520, on a branch that never goes to main). The owner saw both beside each other, and wrote on Dec 31, 2026: "ship new icons too".
+
+## Jan 1, 2027: the button beside Connected is replaced before it came out
+
+On Dec 30, 2026, the Status row got a button on all four desktops that said "Connected to Ammy on iPhone". It waited for the owner's yes. On Jan 1, 2027, the owner had another idea for Ammy and Issun, a list under Status that opens and closes: "so we're replacing the tooltip method that has the i button". The list comes once Issun can have several sources, so neither is in this version. The code of both and the button's story are on the branch `status-list`.
+
+The owner said yes to the Mac icon and to Ammy's, Nuzzle's and the site's changes the same day: "okay. release all 4 besides the stuff that's getting replaced".

@@ -37,7 +37,9 @@ transparent corners"), since Discord rounds it itself.
 --glyph is the white picture alone on a clear 1024 px square, as big as on
 the disc. It is the one layer of the Mac app's icon, an Icon Composer icon,
 whose icon.json fills the square with the same blurple, and macOS draws the
-shape, its corners and its glass itself (Apple's HIG, App icons).
+shape, its corners and its glass itself (Apple's HIG, App icons). The glass of
+the picture itself is off there ("translucency"), so it stays white. With it
+on, the white fades to a light blue.
 
 --linux is the Linux app's icon, the disc at 512 px, which Flatpak installs in
 the hicolor theme for GNOME and KDE to scale. Both desktops' guidelines take a

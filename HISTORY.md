@@ -1671,3 +1671,13 @@ On the Mac, the waves and the bubble in Issun's icon faded from white to a light
 On Dec 30, 2026, the Status row got a button on all four desktops that said "Connected to Ammy on iPhone". It waited for the owner's yes. On Jan 1, 2027, the owner had another idea for Ammy and Issun, a list under Status that opens and closes: "so we're replacing the tooltip method that has the i button". The list comes once Issun can have several sources, so neither is in this version. The code of both and the button's story are on the branch `status-list`.
 
 The owner said yes to the Mac icon and to Ammy's, Nuzzle's and the site's changes the same day: "okay. release all 4 besides the stuff that's getting replaced".
+
+## Jan 1, 2027: 2027.01.01-dev, on the site and on the owner's PC
+
+**The release.** a4dc129 went to `main` at 9:38 PM, and run 53243133644 released it at 9:51 PM. The plain white picture in the Mac icon is its one change.
+
+**The site.** Its pictures stay. Windows and Linux look the same, and the Mac's picture shows the menu and the settings window, which don't have the icon in them.
+
+**The install.** The release's own .exe has been on the owner's PC since 9:57:12 PM, put there by the steps of `tools/install-local.ps1`. Issun was down for 5.0 s.
+
+**Not tried.** The icon on a real Mac. Icon Composer drew it as macOS 26 and 27 show it.

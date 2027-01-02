@@ -1668,7 +1668,7 @@ On the Mac, the waves and the bubble in Issun's icon faded from white to a light
 
 ## Jan 1, 2027: the button beside Connected is replaced before it came out
 
-On Dec 30, 2026, the Status row got a button on all four desktops that said "Connected to Ammy on iPhone". It waited for the owner's yes. On Jan 1, 2027, the owner had another idea for Ammy and Issun, a list under Status that opens and closes: "so we're replacing the tooltip method that has the i button". The list comes once Issun can have several sources, so neither is in this version. The code of both and the button's story are on the branch `status-list`.
+On Dec 30, 2026, the Status row got a button on all four desktops that said "Connected to Ammy on iPhone". It waited for the owner's yes. On Jan 1, 2027, the owner had another idea for Ammy and Issun, a list under Status that opens and closes: "so we're replacing the tooltip method that has the i button". The list comes once Issun can have several sources, so neither is in this version. The list's code and the button's story are on the branch `status-list`, and the button's code is on `status-details`.
 
 The owner said yes to the Mac icon and to Ammy's, Nuzzle's and the site's changes the same day: "okay. release all 4 besides the stuff that's getting replaced".
 

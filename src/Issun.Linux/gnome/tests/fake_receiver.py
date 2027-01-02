@@ -27,7 +27,7 @@ def send(event):
 def snapshot(track=None):
     return {
         "event": "snapshot", "track": track, "artworkUrl": None, "explicit": False, "lastCheckinAt": 0,
-        "phoneSilent": False, "phoneVersion": None, "sourceName": None, "diagSummary": None,
+        "phoneSilent": False, "phoneVersion": None, "sourceName": None, "sources": [], "diagSummary": None,
         "discord": {"state": "disconnected", "detail": "Discord isn’t running. Open the Discord desktop app and Issun will connect by itself."},
         "server": {"listening": True, "port": 48123, "error": None, "portUnavailable": False},
         "tailscale": None, "endpointUrl": None,

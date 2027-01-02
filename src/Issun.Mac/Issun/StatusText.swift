@@ -30,6 +30,14 @@ enum StatusText {
         return "\(error) To use another port, quit Issun, change “port” in \(settingsFile), and open Issun again."
     }
 
+    /// The Status row's words while a source is checking in. Nil while none is. The
+    /// owner's, with their capitals (Jan 1, 2027: "i think i want it to just say
+    /// "Status / Connected" if it's just connected to one device").
+    static func source(_ s: Snapshot) -> String? {
+        guard s.lastCheckinAt > 0, !s.phoneSilent else { return nil }
+        return s.sources.count > 1 ? "Connected to \(s.sources.count) Devices" : "Connected"
+    }
+
     /// Tailscale's state as a sentence, for the setup window.
     static func tailscale(_ t: Snapshot.Tailscale?, port: Int) -> String {
         guard let t else { return "Checking…" }

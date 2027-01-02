@@ -9,16 +9,17 @@ namespace Issun.Startup;
 /// What the window remembers about itself between runs, not a setting, so
 /// not in settings.json: whether Issun has already explained that closing the
 /// window leaves it running in the tray, whether the setup window has opened
-/// by itself once, and where the main window was left. The first two happen
-/// once, ever. Autostart means the window is opened and closed a lot, and
-/// either one each time would be nagging.
+/// by itself once, where the main window was left, and whether the list under
+/// Status was opened or closed. The first two happen once, ever. Autostart
+/// means the window is opened and closed a lot, and either one each time would
+/// be nagging.
 ///
 /// Kept in the host's DataFolder, which for --demo is a temp folder, so a demo
 /// never writes into the real one.
 /// </summary>
 public sealed class UiState
 {
-    private sealed record Data(bool TrayHintShown, bool SetupShown = false, WindowPlacement? MainWindow = null);
+    private sealed record Data(bool TrayHintShown, bool SetupShown = false, WindowPlacement? MainWindow = null, bool? SourcesExpanded = null);
 
     private readonly string _path;
     private Data _data;
@@ -35,6 +36,9 @@ public sealed class UiState
 
     /// <summary>Where the main window was when it was last hidden or Issun quit. Null before that.</summary>
     public WindowPlacement? MainWindow => _data.MainWindow;
+
+    /// <summary>Whether the list under Status is open, once someone has opened or closed it. Null before that.</summary>
+    public bool? SourcesExpanded => _data.SourcesExpanded;
 
     public static UiState Load(string folder)
     {
@@ -64,6 +68,8 @@ public sealed class UiState
         Save(_data with { MainWindow = place });
         Log.Write($"[ui] the main window's place is kept for the next start: {place.X},{place.Y}, {place.Width:0}x{place.Height:0} epx inside{(place.Maximized ? ", maximized" : ""):public}");
     }
+
+    public void SaveSourcesExpanded(bool expanded) => Save(_data with { SourcesExpanded = expanded });
 
     private void Save(Data data)
     {

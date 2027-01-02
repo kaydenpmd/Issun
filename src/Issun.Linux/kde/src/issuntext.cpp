@@ -1,5 +1,6 @@
 #include "issuntext.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QRegularExpression>
@@ -120,6 +121,14 @@ bool offerFunnel(const QJsonObject &t)
 bool sourceConnected(const QJsonObject &snapshot)
 {
     return snapshot.value(u"lastCheckinAt").toDouble() > 0 && !snapshot.value(u"phoneSilent").toBool();
+}
+
+QString sourceStatus(const QJsonObject &snapshot)
+{
+    if (!sourceConnected(snapshot))
+        return QStringLiteral("Waiting…");
+    const auto count = snapshot.value(u"sources").toArray().size();
+    return count > 1 ? QStringLiteral("Connected to %1 devices").arg(count) : QStringLiteral("Connected");
 }
 
 QString statusLine(const QJsonObject &snapshot, const QString &receiverProblem, const QDateTime &now)

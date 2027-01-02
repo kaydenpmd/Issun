@@ -8,6 +8,7 @@
 //   --demo-phase N        the demo's step to start at
 //   --demo-tailscale N    the demo's Tailscale: 0 not installed, 1 not signed in,
 //                         2 Funnel off, 3 Funnel on
+//   --demo-sources N      how many sources are connected, 1 to 6
 //   --screenshot PNG      draw the window into PNG, at twice its size, and quit;
 //                         always the demo
 //   --theme light|dark    the Breeze color scheme to draw in
@@ -112,6 +113,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("demo"), QStringLiteral("Show the demo's made-up data.")},
         {QStringLiteral("demo-phase"), QStringLiteral("The demo's step to start at."), QStringLiteral("N")},
         {QStringLiteral("demo-tailscale"), QStringLiteral("The demo's Tailscale, from 0 to 3."), QStringLiteral("N")},
+        {QStringLiteral("demo-sources"), QStringLiteral("How many sources the demo has connected, from 1 to 6."), QStringLiteral("N")},
         {QStringLiteral("screenshot"), QStringLiteral("Draw the window into a PNG file and quit."), QStringLiteral("PNG")},
         {QStringLiteral("theme"), QStringLiteral("The color scheme to draw in: light or dark."), QStringLiteral("THEME")},
         {QStringLiteral("expanded"), QStringLiteral("Open the QR code before a screenshot.")},
@@ -126,6 +128,7 @@ int main(int argc, char *argv[])
     options.demo = parser.isSet(QStringLiteral("demo")) || !options.screenshot.isEmpty();
     options.demoPhase = number(parser, QStringLiteral("demo-phase"), 0, 99, &ok);
     options.demoTailscale = number(parser, QStringLiteral("demo-tailscale"), 0, 3, &ok);
+    options.demoSources = number(parser, QStringLiteral("demo-sources"), 1, 6, &ok);
     options.setupPage = number(parser, QStringLiteral("setup-page"), 0, 2, &ok);
     options.expanded = parser.isSet(QStringLiteral("expanded"));
     options.theme = parser.value(QStringLiteral("theme"));

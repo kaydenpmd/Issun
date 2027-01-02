@@ -141,6 +141,7 @@ public sealed class IssunHost : IIssunHost
                 track = null;
 
             var last = _state.LastCheckinAt;
+            var silent = last > 0 && now - last > Timing.GapThreshold;
             return new HostSnapshot
             {
                 Track = track,
@@ -148,9 +149,10 @@ public sealed class IssunHost : IIssunHost
                 Explicit = track is not null && TrackText.Explicit(track, _art),
                 Activity = _worker.Current,
                 LastCheckinAt = last,
-                PhoneSilent = last > 0 && now - last > Timing.GapThreshold,
+                PhoneSilent = silent,
                 PhoneVersion = _diag.PhoneVersion,
                 SourceName = _diag.SourceName,
+                Sources = last > 0 && !silent && _diag.SourceLabel is { } source ? [source] : [],
                 DiagSummary = _diag.Latest is null ? "" : _diag.Summary().Full,
                 Discord = _worker.Status,
                 Server = _server.Status,

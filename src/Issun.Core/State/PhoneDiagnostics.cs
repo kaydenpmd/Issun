@@ -117,26 +117,37 @@ public sealed partial class PhoneDiagnostics : IPhoneDiagnostics
     // Ammy builds, whose app_version holds their build number.
     private string? _commit;
 
-    // What the source calls itself (app_name). Null until a source sends one;
-    // older Ammy builds don't.
+    // What the source calls itself (app_name) and the device it runs on
+    // (device_name, from Ammy since Dec 30, 2026). Null when the latest push
+    // has none.
     private string? _name;
+    private string? _device;
 
     public string? SourceName
     {
         get { lock (_gate) return _name; }
     }
 
-    /// <summary>
-    /// The source's name from <c>app_name</c>: a non-empty JSON string, clipped
-    /// to 32 code points like the version. Anything else is ignored, so a
-    /// source that sends no name keeps showing only its version.
-    /// </summary>
-    internal void RecordName(JsonNode? value)
+    public string? SourceLabel
     {
-        if (Text(value, 32) is not { } text)
-            return;
+        get
+        {
+            lock (_gate)
+                return _name is not null && _device is not null ? $"{_name} on {_device}" : _name ?? _device;
+        }
+    }
+
+    /// <summary>
+    /// The source's name from <c>app_name</c> and its device's from
+    /// <c>device_name</c>, each a non-empty JSON string, clipped to 32 and 64
+    /// code points. Ammy sends both with every push. So a push without them is
+    /// from another source, and the ones from before don't name that. The
+    /// device's name is never logged, because people put their own names in it.
+    /// </summary>
+    internal void RecordSource(JsonNode? name, JsonNode? device)
+    {
         lock (_gate)
-            _name = text;
+            (_name, _device) = (Text(name, 32), Text(device, 64));
     }
 
     /// <summary>

@@ -1,8 +1,10 @@
 """Fetches the demo's songs from Apple's catalog into a song list that DemoSongs reads: songs.json, and each song's cover in covers/.
 
-Usage: python3 tools/demo_songs.py FOLDER
+Usage: python3 tools/demo_songs.py FOLDER [CATALOG_ID...]
 
 The songs are the demo's own (src/Issun.Core/Demo/DemoHost.cs), real songs the owner offered for Issun's and Ammy's pictures on Dec 16, 2026, and the demo gives each one the cover of the list's song with its catalog ID. Covers are fetched as a run starts and never committed, because this repository is public. The Windows sandbox (tools/sandbox/run.ps1) runs it, and so do the Linux desktop tests, in the desktops job of .github/workflows/linux.yml. The Mac app draws no cover, so the Mac job doesn't. It exits 1 when it fetched no song.
+
+A CATALOG_ID adds that song to the list. It isn't one of the demo's own, so the demo plays it in place of its first song (DemoSongs). linux.yml gives GNOME's and KDE's pictures their songs this way.
 """
 import json
 import os
@@ -24,11 +26,12 @@ def fetch(catalog_id, covers):
             "explicit": song.get("trackExplicitness") == "explicit", "cover": cover}
 
 
-def main(folder):
+def main(folder, more):
     covers = os.path.join(folder, "covers")
     os.makedirs(covers, exist_ok=True)
     songs = []
-    for catalog_id in CATALOG_IDS:
+    catalog_ids = CATALOG_IDS + more
+    for catalog_id in catalog_ids:
         try:
             entry = fetch(catalog_id, covers)
         except (OSError, ValueError, KeyError, IndexError) as error:
@@ -38,11 +41,11 @@ def main(folder):
         print(json.dumps(entry, ensure_ascii=False))
     with open(os.path.join(folder, "songs.json"), "w", encoding="utf-8") as out:
         json.dump(songs, out, ensure_ascii=False, indent=1)
-    print(f"{len(songs)} of {len(CATALOG_IDS)} songs in {folder}")
+    print(f"{len(songs)} of {len(catalog_ids)} songs in {folder}")
     return 0 if songs else 1
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         sys.exit(__doc__)
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], sys.argv[2:]))

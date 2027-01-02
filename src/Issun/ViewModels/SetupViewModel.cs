@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Media;
 using Issun.Core;
 using Issun.Platform;
 using Issun.Presentation;
+using Issun.Startup;
 using Issun.Threading;
 using Issun.Views;
 
@@ -43,7 +44,7 @@ public sealed class SetupViewModel : Observable, IDisposable
     private bool _disposed;
 
     /// <param name="firstRun">The setup that opens by itself on a first run, the only one that picks Yes for Launch on startup by itself.</param>
-    public SetupViewModel(IIssunHost host, DispatcherQueue dispatcher, SetupPage startPage = SetupPage.Tailscale, bool firstRun = false)
+    public SetupViewModel(IIssunHost host, DispatcherQueue dispatcher, UiState? uiState = null, SetupPage startPage = SetupPage.Tailscale, bool firstRun = false)
     {
         _host = host;
         _dispatcher = dispatcher;
@@ -51,7 +52,7 @@ public sealed class SetupViewModel : Observable, IDisposable
         _shareLog = host.Settings.SharesLog();
         _refresh = new Coalescer(dispatcher, TimeSpan.FromMilliseconds(250), "setup refresh", Refresh);
 
-        Pairing = new PairingViewModel(host, dispatcher, "setup");
+        Pairing = new PairingViewModel(host, dispatcher, uiState, "setup");
         Pairing.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PairingViewModel.SourceConnected))

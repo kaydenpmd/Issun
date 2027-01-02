@@ -2,6 +2,7 @@ using System.Globalization;
 using Issun.Core;
 using Issun.Platform;
 using Issun.Presentation;
+using Issun.Startup;
 using Issun.Views;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
@@ -24,12 +25,15 @@ namespace Issun.ViewModels;
 public sealed class PairingViewModel : Observable
 {
     private readonly IIssunHost _host;
+    private readonly UiState? _uiState;
     private readonly LogText _tag;
 
+    /// <param name="uiState">Keeps whether the list of sources is open. A screenshot has none.</param>
     /// <param name="tag">The log lines' tag: "setup" or "ui", the window it's in.</param>
-    public PairingViewModel(IIssunHost host, DispatcherQueue dispatcher, string tag)
+    public PairingViewModel(IIssunHost host, DispatcherQueue dispatcher, UiState? uiState, string tag)
     {
         _host = host;
+        _uiState = uiState;
         _tag = $"{tag:public}";
         EndpointCopied = new Flash(dispatcher);
         KeyCopied = new Flash(dispatcher);
@@ -107,7 +111,15 @@ public sealed class PairingViewModel : Observable
         Raise(nameof(KeyName));
         KeyChanged();
         UpdateQr();
+        if (!Sources.SequenceEqual(s.Sources))
+        {
+            Sources = s.Sources;
+            Raise(nameof(Sources));
+            Raise(nameof(HasSources));
+            Raise(nameof(SourcesExpanded));
+        }
         SourceConnected = s.LastCheckinAt > 0 && !s.PhoneSilent;
+        Status = SourceConnected ? NowPlayingText.Connected(Sources.Count) : "Waiting...";
     }
 
     /// <summary>
@@ -117,6 +129,48 @@ public sealed class PairingViewModel : Observable
     /// </summary>
     public bool SourceConnected { get => _sourceConnected; private set => Set(ref _sourceConnected, value); }
     private bool _sourceConnected;
+
+    /// <summary>The Status card's words.</summary>
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (Set(ref _status, value))
+                Raise(nameof(StatusName));
+        }
+    }
+    private string _status = "Waiting...";
+
+    /// <summary>The whole card for a screen reader, which reads a card that opens by its title alone.</summary>
+    public string StatusName => $"Status, {Status}";
+
+    /// <summary>
+    /// The sources under Status, such as "Ammy on iPhone" (the owner, Jan 1,
+    /// 2027: "a drop-down list of endpoints that's expanded by default", "same
+    /// approach in issun since i'll want to connect that to multiple"). While
+    /// it's empty the card doesn't open.
+    /// </summary>
+    public IReadOnlyList<string> Sources { get; private set; } = [];
+
+    public bool HasSources => Sources.Count > 0;
+
+    /// <summary>The list starts closed from this many sources on, as Ammy's list of endpoints does.</summary>
+    private const int ManySources = 4;
+
+    /// <summary>The list is open: as someone left it, or while it's short.</summary>
+    public bool SourcesExpanded
+    {
+        get => _uiState?.SourcesExpanded ?? Sources.Count < ManySources;
+        set
+        {
+            if (value == SourcesExpanded)
+                return;
+            _uiState?.SaveSourcesExpanded(value);
+            Log.Write($"[{_tag}] the list under Status {(value ? "opened" : "closed"):public}");
+            Raise(nameof(SourcesExpanded));
+        }
+    }
 
     /// <summary>The port Issun listens on, as the settings file has it. Only the file changes it, so the card reads it once.</summary>
     public string PortText => _host.Settings.Port.ToString(CultureInfo.InvariantCulture);

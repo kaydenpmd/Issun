@@ -265,6 +265,37 @@ jobs:
           cat "$LOG" || true
           grep -q '\[receiver\] stopped by SIGTERM' "$LOG"
 
+      # Ammy lists this Mac by the name in System Settings, with its spaces and
+      # its apostrophe. The host name has neither. The receiver runs with a
+      # folder of its own here and stops when its input closes.
+      - name: Try the Mac's name
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          sudo scutil --set ComputerName "Example’s MacBook Air"
+          export ISSUN_HOME="$RUNNER_TEMP/name"
+          mkfifo name-hold
+          receiver/issun-receiver < name-hold > /dev/null &
+          exec 4> name-hold
+          python3 - "$ISSUN_HOME/settings.json" <<'PY'
+          import json, sys, time, urllib.parse, urllib.request
+          heard = problem = ""
+          for _ in range(100):
+              try:
+                  settings = json.load(open(sys.argv[1]))
+                  request = urllib.request.Request(f"http://127.0.0.1:{settings['port']}/status", headers={"X-Relay-Key": settings["key"]})
+                  heard = urllib.parse.unquote(urllib.request.urlopen(request, timeout=5).headers.get("X-Relay-Device-Name", ""))
+              except (OSError, ValueError, KeyError) as error:
+                  problem = type(error).__name__
+              if heard:
+                  break
+              time.sleep(0.1)
+          print("A source hears:", heard or f"no name ({problem})")
+          sys.exit(heard != "Example’s MacBook Air")
+          PY
+          exec 4>&-
+          wait
+
       # The runner's newest Xcode 27 release, never a beta or a release candidate.
       - name: Select Xcode
         run: |
@@ -349,7 +380,10 @@ jobs:
 
       - name: Pictures in light mode
         if: always()
-        run: bash src/Issun.Mac/run-mode.sh light src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
+        run: |
+          # The dark run opened and closed the list under Status, and Issun keeps that.
+          defaults delete com.local.issun sourcesExpanded || true
+          bash src/Issun.Mac/run-mode.sh light src/Issun.Mac/Issun.xcodeproj Issun issun.uitests Issun
 
       # ditto keeps what a zip from Finder keeps, the signature among it.
       - name: Zip the app

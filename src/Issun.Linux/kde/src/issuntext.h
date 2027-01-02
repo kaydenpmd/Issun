@@ -43,6 +43,10 @@ bool offerFunnel(const QJsonObject &tailscale);
 
 // Whether a source is checking in, for the Status row.
 bool sourceConnected(const QJsonObject &snapshot);
+// The Status row's words: "Waiting…", "Connected", or "Connected to 2 devices" when there
+// are several. The owner's, with KDE's capitals (Jan 1, 2027: "i think i want it to just
+// say "Status / Connected" if it's just connected to one device").
+QString sourceStatus(const QJsonObject &snapshot);
 
 // One line for the Background portal's status and the tray icon's tooltip: what's
 // playing, otherwise the thing most worth knowing, in the order and words of Windows'

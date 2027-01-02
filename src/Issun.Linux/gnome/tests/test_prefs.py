@@ -38,7 +38,7 @@ class Settings(unittest.TestCase):
     def test_only_known_settings_of_the_right_kind(self):
         os.makedirs(prefs.folder(), exist_ok=True)
         prefs.path().write_text(json.dumps({"startAtLogin": "yes", "trayIcon": True, "other": 1}), encoding="utf-8")
-        self.assertEqual(prefs.load(self.lines.append), {"startAtLogin": False, "trayIcon": True})
+        self.assertEqual(prefs.load(self.lines.append), {"startAtLogin": False, "trayIcon": True, "sourcesExpanded": None})
 
 
 if __name__ == "__main__":

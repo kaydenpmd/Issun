@@ -18,7 +18,7 @@ public static class HostFactory
         // integration, because the demo is how the window gets looked at without
         // touching the port, Discord or the real settings.
         if (options.UsesDemoHost)
-            return new DemoHost(startPhase: options.DemoPhase, tailscaleState: options.DemoTailscale);
+            return new DemoHost(startPhase: options.DemoPhase, tailscaleState: options.DemoTailscale, sources: options.DemoSources);
 
         return new Core.Host.IssunHost();
     }

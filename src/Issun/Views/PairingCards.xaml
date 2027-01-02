@@ -27,20 +27,43 @@
              called Status, since Dec 16, 2026 (the owner: "move the "source"
              card to the top of the section, and rename said card to
              "status.""). -->
-        <tk:SettingsCard Header="Status" Style="{StaticResource Row}">
-            <Grid>
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            Visibility="{x:Bind v:Bind.Hidden(ViewModel.SourceConnected)}">
-                    <TextBlock x:Name="WaitingText" Text="Waiting..." Style="{StaticResource BodyTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
-                                  MinWidth="16" MinHeight="16" VerticalAlignment="Center" />
-                </StackPanel>
-                <TextBlock x:Name="ConnectedText" Text="Connected" Style="{StaticResource BodyTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
-                           Visibility="{x:Bind v:Bind.Visible(ViewModel.SourceConnected)}" />
-            </Grid>
+        <tk:SettingsCard Header="Status" Style="{StaticResource Row}"
+                         Visibility="{x:Bind v:Bind.Hidden(ViewModel.HasSources)}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.Status}" Style="{StaticResource BodyTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                <ProgressRing IsActive="{x:Bind v:Bind.Not(ViewModel.SourceConnected)}" Width="16" Height="16"
+                              MinWidth="16" MinHeight="16" VerticalAlignment="Center"
+                              Visibility="{x:Bind v:Bind.Hidden(ViewModel.SourceConnected)}" />
+            </StackPanel>
         </tk:SettingsCard>
+
+        <!-- The same card once Issun knows what is connected, with the list of
+             that, open by itself as PowerToys opens an expander that has
+             something to list (PowerDisplayPage.xaml, Custom VCP mappings).
+             The card has no icon, so the toolkit's item padding of 58 would
+             put the names right of the title. 16 is the title's own
+             (SettingsExpanderHeaderPadding). -->
+        <tk:SettingsExpander Header="Status" Margin="0,0,0,4"
+                             AutomationProperties.Name="{x:Bind ViewModel.StatusName}"
+                             IsExpanded="{x:Bind ViewModel.SourcesExpanded, Mode=TwoWay}"
+                             ItemsSource="{x:Bind ViewModel.Sources}"
+                             Visibility="{x:Bind v:Bind.Visible(ViewModel.HasSources)}">
+            <!-- The toolkit puts a card's content under its title when the card
+                 is narrower than 476. The arrow takes 40 of this one's width,
+                 so the words went there while the card above still had them at
+                 the right. -->
+            <tk:SettingsExpander.Resources>
+                <x:Double x:Key="SettingsCardWrapThreshold">436</x:Double>
+            </tk:SettingsExpander.Resources>
+            <TextBlock x:Name="SourcesStatus" Text="{x:Bind ViewModel.Status}" Style="{StaticResource BodyTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <tk:SettingsExpander.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <tk:SettingsCard Header="{x:Bind Mode=OneTime}" Padding="16,8,44,8" />
+                </DataTemplate>
+            </tk:SettingsExpander.ItemTemplate>
+        </tk:SettingsExpander>
 
         <!-- The QR code, first until Dec 16, 2026. It and the key are blurred
              until Show, so a screenshot of the window doesn't give the key away. -->

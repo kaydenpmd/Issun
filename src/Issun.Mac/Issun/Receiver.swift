@@ -50,8 +50,8 @@ final class Receiver {
     }
 
     /// The app's own arguments that the receiver takes too: --demo runs it on
-    /// made-up data for screenshots, and --demo-phase and --demo-tailscale pick
-    /// the demo's state, as on Windows.
+    /// made-up data for screenshots, and --demo-phase, --demo-tailscale and
+    /// --demo-sources pick the demo's state, as on Windows.
     nonisolated static func demoArguments(_ arguments: [String]) -> [String] {
         var passed: [String] = []
         var index = arguments.startIndex
@@ -59,7 +59,7 @@ final class Receiver {
             switch arguments[index] {
             case "--demo":
                 passed.append("--demo")
-            case "--demo-phase", "--demo-tailscale":
+            case "--demo-phase", "--demo-tailscale", "--demo-sources":
                 if index + 1 < arguments.endIndex {
                     passed += [arguments[index], arguments[index + 1]]
                     index += 1

@@ -20,7 +20,7 @@ namespace Issun;
 ///   Issun.exe --background      tray only — what Start with Windows runs
 ///   Issun.exe --demo            made-up data; binds nothing, writes nothing real
 ///   Issun.exe --uninstall       what Settings › Apps runs once the person has said yes there: removes Issun
-///   Issun.exe --screenshot a.png [--theme light|dark] [--expanded] [--demo-phase N] [--setup-page N [--press-next]] [--demo-tailscale N]
+///   Issun.exe --screenshot a.png [--theme light|dark] [--expanded] [--demo-phase N] [--setup-page N [--press-next]] [--demo-tailscale N] [--demo-sources N]
 ///                               render the window's content, or a setup page, to a PNG and exit
 ///
 /// A release opened from anywhere but %LOCALAPPDATA%\Programs\Issun installs
@@ -176,7 +176,7 @@ public partial class App : Application
 
         _host = HostFactory.Create(args);
         _uiState = UiState.Load(_host.DataFolder);
-        _vm = new MainViewModel(_host, _dispatcher) { OpenSetup = () => ShowSetup(firstRun: false) };
+        _vm = new MainViewModel(_host, _dispatcher, _uiState) { OpenSetup = () => ShowSetup(firstRun: false) };
         _tray = new TrayIcon(_vm, ShowMainWindow, () => _ = QuitAsync(), OnSessionEnding);
         _instance.Listen(() => _dispatcher.TryEnqueue(ShowMainWindow));
         _instance.ListenForQuit(() => _dispatcher.TryEnqueue(() => _ = QuitAsync()));
@@ -202,7 +202,7 @@ public partial class App : Application
             return;
         if (_setupWindow is null)
         {
-            var vm = new SetupViewModel(_host, _dispatcher, firstRun: firstRun);
+            var vm = new SetupViewModel(_host, _dispatcher, _uiState, firstRun: firstRun);
             _setupWindow = new SetupWindow(vm);
             _setupWindow.Closed += (_, _) =>
             {

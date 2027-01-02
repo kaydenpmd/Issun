@@ -104,6 +104,20 @@ class Tailscale(unittest.TestCase):
         self.check(tailscale(detail=detail), detail, True)
 
 
+class SourceStatus(unittest.TestCase):
+    def test_the_words(self):
+        for sources, silent, expected in (
+            ([], True, "Waiting…"),
+            ([], False, "Connected"),
+            (["Ammy on iPhone"], False, "Connected"),
+            (["Ammy on iPhone", "Ammy on iPad"], False, "Connected to 2 devices"),
+        ):
+            self.assertEqual(text.source_status({"lastCheckinAt": 1, "phoneSilent": silent, "sources": sources}), expected)
+
+    def test_before_the_first_snapshot(self):
+        self.assertEqual(text.source_status(None), "Waiting…")
+
+
 class StatusLine(unittest.TestCase):
     def test_what_is_playing(self):
         line = text.status_line(snapshot(track={"title": "Don't Chart", "artist": "Cardi B"}))

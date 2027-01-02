@@ -32,6 +32,9 @@ public sealed record StartupOptions
     /// <summary>--demo-tailscale N: the demo's Tailscale state, for screenshots: 0 not installed, 1 not signed in, 2 Funnel and Run unattended off, 3 both on.</summary>
     public int? DemoTailscale { get; init; }
 
+    /// <summary>--demo-sources N: how many sources the demo has connected, for screenshots of the list under Status.</summary>
+    public int DemoSources { get; init; } = 1;
+
     /// <summary>--uninstall: what Settings › Apps runs once the person has said yes there. Removes Issun and leaves the settings and logs.</summary>
     public bool Uninstall { get; init; }
 
@@ -81,6 +84,15 @@ public sealed record StartupOptions
                             options = options with { DemoTailscale = tsn };
                         else
                             problems.Add($"--demo-tailscale takes 0 to 3, not {ts}");
+                    }
+                    break;
+                case "--demo-sources":
+                    if (Next() is { } count)
+                    {
+                        if (int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out var sources) && sources is >= 1 and <= 6)
+                            options = options with { DemoSources = sources };
+                        else
+                            problems.Add($"--demo-sources takes 1 to 6, not {count}");
                     }
                     break;
                 case "--uninstall":

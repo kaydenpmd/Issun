@@ -12,6 +12,7 @@ Options for tests and pictures, as on Windows (StartupOptions.cs):
                           nothing, sends nothing to Discord and writes no settings
   --demo-phase N          start the demo's script at step N
   --demo-tailscale N      0 not installed, 1 not signed in, 2 Funnel off, 3 on
+  --demo-sources N        how many sources are connected, 1 to 6
   --screenshot PNG        draw the window to PNG and quit; always the demo
   --theme light|dark      light or dark instead of the desktop's choice
   --expanded              open the QR code before the picture
@@ -53,6 +54,8 @@ def parse(arguments):
     parser.add_argument("--demo-phase", type=int, metavar="N", help="start the demo's script at step N")
     parser.add_argument("--demo-tailscale", type=int, choices=range(4), metavar="N",
                         help="the demo's Tailscale: 0 not installed, 1 not signed in, 2 Funnel off, 3 on")
+    parser.add_argument("--demo-sources", type=int, choices=range(1, 7), metavar="N",
+                        help="how many sources the demo has connected, 1 to 6")
     parser.add_argument("--screenshot", metavar="PNG", help="draw the window to PNG and quit, on the demo's data")
     parser.add_argument("--theme", choices=["light", "dark"], help="light or dark instead of the desktop's choice")
     parser.add_argument("--expanded", action="store_true", help="open the QR code before the picture")
@@ -74,6 +77,8 @@ def receiver_arguments(options):
         arguments += ["--demo-phase", str(options.demo_phase)]
     if options.demo_tailscale is not None:
         arguments += ["--demo-tailscale", str(options.demo_tailscale)]
+    if options.demo_sources is not None:
+        arguments += ["--demo-sources", str(options.demo_sources)]
     return arguments
 
 
@@ -245,6 +250,12 @@ class Application(Adw.Application):
             self.prefs["startAtLogin"] = on
             prefs.save(self.prefs, self.receiver.log)
         self.window.show_start_at_login(on)
+
+    def keep_sources_expanded(self, expanded):
+        self.receiver.log(f"[ui] the list under Status {'opened' if expanded else 'closed'}")
+        self.prefs["sourcesExpanded"] = expanded
+        if not self.options.demo:
+            prefs.save(self.prefs, self.receiver.log)
 
     def _background_answered(self, background, autostart):
         """At startup, the portal's answer says whether Issun still starts at login,

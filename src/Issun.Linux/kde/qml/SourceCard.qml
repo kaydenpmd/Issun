@@ -17,8 +17,11 @@ FormCard.FormCard {
     readonly property string codePayload: issun.payload(card.codeEndpoint, issun.key)
 
     FormCard.FormTextDelegate {
+        id: statusRow
+
+        visible: issun.sources.length === 0
         text: "Status"
-        description: issun.sourceConnected ? "Connected" : "Waiting…"
+        description: issun.sourceStatus
         trailing: QQC2.BusyIndicator {
             visible: running
             running: !issun.sourceConnected
@@ -27,7 +30,42 @@ FormCard.FormCard {
         }
     }
 
+    // The same row once Issun knows what is connected. It opens into a list of that, as
+    // the row in Ammy does (the owner, Jan 1, 2027: "same approach in issun since i'll
+    // want to connect that to multiple").
+    FormCard.FormDelegateCollapsible {
+        id: sourceList
+
+        visible: issun.sources.length > 0
+        text: "Status"
+        description: issun.sourceStatus
+        expanded: issun.sourcesExpanded
+        onExpandedChanged: issun.keepSourcesExpanded(expanded)
+
+        Repeater {
+            model: issun.sources
+
+            ColumnLayout {
+                id: source
+
+                required property int index
+                required property string modelData
+
+                spacing: 0
+
+                FormCard.FormDelegateSeparator {
+                    visible: source.index > 0
+                }
+
+                FormCard.FormTextDelegate {
+                    text: source.modelData
+                }
+            }
+        }
+    }
+
     FormCard.FormDelegateSeparator {
+        above: issun.sources.length > 0 ? sourceList.itemAboveNext : statusRow
         below: collapsible.itemBelowPrev
     }
 

@@ -1,14 +1,15 @@
 """The window's own settings, which the receiver's settings.json doesn't hold, in
-desktop.json beside it: whether Issun starts at login, and on KDE whether it shows a
-tray icon. Both windows read and write the same file. In the Flatpak, the folder is
-the app's own, ~/.var/app/io.github.kaydenpmd.Issun/config/issun.
+desktop.json beside it: whether Issun starts at login, on KDE whether it shows a tray
+icon, and whether the list under Status is open, once someone has opened or closed it.
+Both windows read and write the same file. In the Flatpak, the folder is the app's own,
+~/.var/app/io.github.kaydenpmd.Issun/config/issun.
 """
 
 import json
 import os
 from pathlib import Path
 
-DEFAULTS = {"startAtLogin": False, "trayIcon": False}
+DEFAULTS = {"startAtLogin": False, "trayIcon": False, "sourcesExpanded": None}
 
 
 def folder():

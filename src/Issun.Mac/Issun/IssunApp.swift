@@ -72,9 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if setupWindow == nil {
             // Its size is its content's, so it has no resize control.
             let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-            // As wide as the settings window, because both show the same rows. 670
-            // points hold the relay page, the tallest, with an address on two lines
-            // under its label, which takes 664 (run 51521717562). So the window keeps
+            // As wide as the settings window, because both show the same rows. 690
+            // points hold the relay page, the tallest, with a source under Status and
+            // an address on two lines under its label, which takes 684, 20 of them for
+            // the source (runs 51521717562 and 53246307920). So the window keeps
             // one size, as Migration Assistant's does. No system value gives it. On a
             // screen too short for that, the window is as tall as the screen leaves,
             // and the page scrolls above the buttons, as on Windows.
@@ -83,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 rootView: SetupView(receiver: receiver, loginItem: loginItem, firstRun: firstRun) { [weak self] in
                     self?.setupWindow?.close()
                 }
-                .frame(width: SettingsView.width, height: min(670, room)))
+                .frame(width: SettingsView.width, height: min(690, room)))
             let window = NSWindow(contentViewController: content)
             window.title = "Set Up Issun"
             window.styleMask = style

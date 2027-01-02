@@ -120,6 +120,15 @@ def source_connected(snapshot):
     return bool(snapshot and snapshot.get("lastCheckinAt", 0) > 0 and not snapshot.get("phoneSilent"))
 
 
+def source_status(snapshot):
+    """The Status row's words. The owner's, with GNOME's capitals (Jan 1, 2027: "i think
+    i want it to just say "Status / Connected" if it's just connected to one device")."""
+    if not source_connected(snapshot):
+        return "Waiting…"
+    count = len(snapshot.get("sources") or [])
+    return f"Connected to {count} devices" if count > 1 else "Connected"
+
+
 STATUS_LIMIT = 95
 
 

@@ -25,6 +25,7 @@ struct Options {
     bool demo = false;
     std::optional<int> demoPhase;
     std::optional<int> demoTailscale;
+    std::optional<int> demoSources;
     QString screenshot;
     QString theme;
     bool expanded = false;
@@ -46,6 +47,10 @@ class Controller : public QObject
     // Its own signal, so the inline messages are made again only when they change.
     Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged)
     Q_PROPERTY(bool sourceConnected READ sourceConnected NOTIFY changed)
+    Q_PROPERTY(QString sourceStatus READ sourceStatus NOTIFY changed)
+    // Its own signal, so the list under Status is made again only when it changes.
+    Q_PROPERTY(QStringList sources READ sources NOTIFY sourcesChanged)
+    Q_PROPERTY(bool sourcesExpanded READ sourcesExpanded NOTIFY sourcesChanged)
     Q_PROPERTY(QString ownEndpoint READ ownEndpoint NOTIFY changed)
     Q_PROPERTY(QString key READ key NOTIFY changed)
     Q_PROPERTY(int port READ port NOTIFY changed)
@@ -68,6 +73,10 @@ public:
     QUrl coverUrl() const;
     QVariantList problems() const;
     bool sourceConnected() const;
+    QString sourceStatus() const;
+    QStringList sources() const { return m_sources; }
+    // The list is open: as someone left it, or while it's short, as in Ammy.
+    bool sourcesExpanded() const { return m_sourcesExpanded.value_or(m_sources.size() < 4); }
     QString ownEndpoint() const;
     QString key() const;
     int port() const;
@@ -92,6 +101,7 @@ public:
     Q_INVOKABLE void checkTailscale();
     Q_INVOKABLE void setStartAtLogin(bool on);
     Q_INVOKABLE void setTrayIcon(bool on);
+    Q_INVOKABLE void keepSourcesExpanded(bool expanded);
     Q_INVOKABLE void openLog(bool folder);
     Q_INVOKABLE void refreshHistory();
     Q_INVOKABLE void dismissProblem(const QString &name);
@@ -106,6 +116,7 @@ public:
 Q_SIGNALS:
     void changed();
     void problemsChanged();
+    void sourcesChanged();
     void showRequested();
     void setupRequested(int page);
     void passiveMessage(const QString &text);
@@ -132,8 +143,11 @@ private:
     std::optional<IssunText::Problem> m_receiverProblem;
     QString m_funnelFailure;
     QVariantList m_problems;
+    QStringList m_sources;
     bool m_startAtLogin = false;
     bool m_trayIcon = false;
+    // Whether the list under Status is open, once someone has opened or closed it.
+    std::optional<bool> m_sourcesExpanded;
     bool m_funnelBusy = false;
     bool m_quitting = false;
     bool m_setupShown = false;

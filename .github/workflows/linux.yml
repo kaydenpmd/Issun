@@ -368,7 +368,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [gnome, kde]
+        # The song that each desktop's pictures show, by its number in Apple's catalog. The
+        # owner chose both on Jan 1, 2027: "kink (anything)" and "uni" by Doja Cat.
+        include:
+          - desktop: gnome
+            song: 6851318028
+          - desktop: kde
+            song: 6851318022
 
     steps:
       - uses: actions/checkout@v7
@@ -380,7 +386,7 @@ jobs:
       # The demo's songs with their covers from Apple's catalog, as the Windows sandbox
       # fetches them. Without them, the demo shows no cover.
       - name: Fetch the demo's songs
-        run: python3 -I tools/demo_songs.py demo-songs
+        run: python3 -I tools/demo_songs.py demo-songs ${{ matrix.song }}
 
       # Flatpak's bubblewrap makes a sandbox as the test's user, which Ubuntu 24.04
       # allows only with AppArmor's leave. KWin renders without a GPU through

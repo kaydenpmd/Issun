@@ -22,4 +22,11 @@ public static class NowPlayingText
         string.IsNullOrWhiteSpace(phoneVersion) || phoneVersion == "unknown" ? null
         : string.IsNullOrWhiteSpace(sourceName) ? $"Source: {phoneVersion}"
         : $"Source: {sourceName} {phoneVersion}";
+
+    /// <summary>
+    /// The Status card's words for the sources listed under it. The owner's
+    /// (Jan 1, 2027), with Windows' capitals: "i think i want it to just say
+    /// "Status / Connected" if it's just connected to one device".
+    /// </summary>
+    public static string Connected(int sources) => sources > 1 ? $"Connected to {sources} devices" : "Connected";
 }

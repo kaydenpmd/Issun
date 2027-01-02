@@ -1666,6 +1666,20 @@ The owner asked, at about 4:42 AM: "make both issun and ammy start reporting the
 
 On the Mac, the waves and the bubble in Issun's icon faded from white to a light blue. The icon had Icon Composer's default for a new icon since Dec 16, 2026, a translucency of 0.5. On Windows the picture is one white on one blurple, as Discord's own icons are. Translucency is off on the Mac too now, as it is in the layered icons of Ammy, Albums and Nuzzle. Icon Composer 27.1 drew the icon both ways, as macOS 26 and 27 show it (kaydenpmd/Ammy, run 52911224520, on a branch that never goes to main). The owner saw both beside each other, and wrote on Dec 31, 2026: "ship new icons too".
 
+## Dec 30, 2026: who is connected
+
+The owner asked, at about 4:14 PM: "also i want to make the description line for "status" in both ammy and issun more descriptive, just for in general and in preparation for connecting to multiple devices. but i want to avoid too much text. i'm thinking put the info in some kind of popup or tooltip situation when you tap "connected," at least on ios. otherwise i think "Connected to Issun on [this PC's name]" would be too much for the main screen".
+
+**What other apps do.** An info button at the end of a row that opens the details is on PowerToys' settings cards (997649d1a9), in GNOME Settings (`cc-list-row-info-button.blp`, 2f15246936), in KDE's System Settings (Kirigami's `ContextualHelpButton`, 0630023370) and in System Settings on the Mac, beside a connected device in Bluetooth. Each window has its own desktop's. The design library's `cross-platform/connection-details/` has the apps with their versions.
+
+**What it says.** `PhoneDiagnostics` takes `device_name` from a push as it takes `app_name`, clipped to 64 code points, and the receiver's JSON has it as `sourceDevice`. The sentence is "Connected to Ammy on iPhone", and a source that sends one of the two names gets the shorter one. The demo's source is "Ammy" on "iPhone" now, in place of "Demo Player".
+
+**A fault found while building it.** WinUI gives a flyout with only words in it no focus (`DefaultFlyoutPresenterStyle` has `IsTabStop` off), so Narrator would have said nothing. `Announce.Line` sends the words when the flyout opens, and GNOME's window announces its popover's the same way.
+
+**A second one, found in the review.** Until then a push without `app_name` kept the last name, and `device_name` did the same at first. After a switch from Ammy to a tool that sends neither, the row would have kept saying "Connected to Ammy on iPhone". Ammy sends both with every push, so both come from the latest push now, and one without them clears them (`RecordSource`).
+
+**The tests.** Issun.Core's tests check that a push's name gets into the JSON and into no log line. linux.yml's desktop test opens the button on GNOME and KDE, in light and dark, and photographs it (run 52873231075). The Mac's UI test opens the popover, reads it and closes it with Escape (run 52868692496). In that second run GNOME's test got the host name in place of the PC's name once, because the container's stand-in for systemd-hostnamed was being started again at that moment. `SYSTEMD_EXIT_ON_IDLE=0` keeps it running since.
+
 ## Jan 1, 2027: the button beside Connected is replaced before it came out
 
 On Dec 30, 2026, the Status row got a button on all four desktops that said "Connected to Ammy on iPhone". It waited for the owner's yes. On Jan 1, 2027, the owner had another idea for Ammy and Issun, a list under Status that opens and closes: "so we're replacing the tooltip method that has the i button". The list comes once Issun can have several sources, so neither is in this version. The list's code and the button's story are on the branch `status-list`, and the button's code is on `status-details`.
@@ -1681,3 +1695,41 @@ The owner said yes to the Mac icon and to Ammy's, Nuzzle's and the site's change
 **The install.** The release's own .exe has been on the owner's PC since 9:57:12 PM, put there by the steps of `tools/install-local.ps1`. Issun was down for 5.0 s.
 
 **Not tried.** The icon on a real Mac. Icon Composer drew it as macOS 26 and 27 show it.
+
+## Jan 1, 2027: a list under Status
+
+The owner wrote on the evening of Jan 1, 2027: "i also want to make "status" in ammy a drop-down list of endpoints that's expanded by default. collapsible in case the list ever gets too long. so it will say "Status / Connected to [x] Devices" (if that doesn't go against guidelines) and i think i want it to just say "Status / Connected" if it's just connected to one device / actually just getting this idea that maybe i want to default to collapsed at a certain number of devices / same approach in issun since i'll want to connect that to multiple / write it and have it ready to release, and show me. i don't want it in yet until i have actual multi-connection functionality". The list takes the place of the button of Dec 30: "so we're replacing the tooltip method that has the i button".
+
+At about 11:15 PM, with the pictures in front of them, the owner asked for its release: "also i DO want the drop-down released when it's done, actually looks fine for one device since it just says "connected.""
+
+**The words.** No platform's guidelines are against them. A count that the code makes is a numeral. The Mac writes "Connected to 2 Devices", and Windows, GNOME and KDE write "devices" small.
+
+**When it starts closed.** From four sources on. The number comes from Ammy. With three rows its Key field is still above the Stop button on an iPhone SE, and a fourth row pushes it under. Both apps use it, so that they act alike.
+
+**What other apps do.** PowerToys opens an expander by itself when it has something to list (`PowerDisplayPage.xaml`, `IsExpanded="{x:Bind ViewModel.HasProfiles}"`, 89a9da41bf). Home Assistant, Element X and Swiftfin have SwiftUI's `DisclosureGroup` in their lists on the iPhone. libadwaita's own style guide puts the `property` style, which makes a row's value the bigger text, on `AdwExpanderRow` too. The design library's `cross-platform/connection-details/` has them with their versions.
+
+**What it took.** `HostSnapshot.Sources` has the names, and so does `sources` in the JSON for the Mac and Linux. It's empty while the source is quiet. Each push comes from one source, so the list has one name today. The demo's source is "Ammy" on "iPhone" now, and `--demo-sources 1..6` shows more.
+
+**What building it showed on Windows.** The toolkit puts a card's content under its title when the card is narrower than 476. The title row of a `SettingsExpander` is a card of its own, 40 narrower than the whole because of the arrow. So at the window's normal width "Connected" dropped under "Status", while the plain card had it at the right. The expander's threshold is 436 now. A screen reader gets an expander's title alone, so the expander's name is "Status, Connected to 2 devices", and a change of the words is announced.
+
+**What it showed on the Mac.** In setup's grouped form a `DisclosureGroup` centers its names, so they're in a `VStack` as wide as the row. Its triangle had no name for VoiceOver there. With the row's label as one combined element, VoiceOver got "Status" alone, so the name is set now, "Status, Connected to 2 Devices". A click on the words does nothing, because a Mac opens and closes on a click on the triangle alone. One name makes setup's relay page 20 points taller, and with a longer address it got a scroll bar. So setup's window is 690 points high, where it was 670.
+
+**On KDE** the window in the site's picture ended after Start at login. With a row more, that end is under Plasma's panel, so the window can end after Port too. The test's pointer starts in the middle of the screen. There it lay over the Status row, which was highlighted in the picture, so the test moves the pointer to the wallpaper now.
+
+**Tested on Windows** in a real window on a desktop that nobody sees. A press through UI Automation and the space bar each closed the list and opened it, `window.json` kept the choice, and the next start had it. With four sources it started closed. A screen reader gets a button named "Status, Connected to 2 devices" that says whether it's open. All 1,427 .NET tests pass.
+
+**Tested on GitHub.** In run 53249671133 (c44986b) every job passed. A real window on the Mac, on GNOME and on KDE started with the list of two open, closed it and opened it again, in dark mode and light. One source, two and four have pictures. Run 53251257160 (1f09899) tested Linux again after the pointer moved. Every job passed, and Status isn't highlighted in KDE's picture. Narrator, VoiceOver and Orca themselves weren't tried, only the names they're given.
+
+**The Mac's name.** The owner asked that evening: "does macos let issun see the device's full name". It does, and no Mac test had checked it. build.yml's step "Try the Mac's name" gives the runner the name "Example’s MacBook Air" with `scutil --set ComputerName`, starts the receiver with a folder of its own, and reads `X-Relay-Device-Name` from `/status`. The source hears that name whole, on macOS 27.0.1 (run 53249671133).
+
+**The text for its release.** "Status shows what's connected / Under Status, Issun names the app that sends to it and the device it's on, such as "Ammy on iPhone". The name can be hidden and shown again. Ammy has to be 2026.12.30-dev or later." It leaves out the count, because nobody can have several connected yet. It doesn't say where to select, because on a Mac it's the triangle and elsewhere the whole row.
+
+## Jan 1, 2027: the owner's songs in the GNOME and KDE pictures
+
+At about 11:01 PM the owner sent two screenshots of songs in Apple Music, "uni" and "kink (anything)" from Doja Cat's GIRLJUNK MIXTAPE, with the words "put these in the kde and gnome screenshots respectively". So KDE's pictures show "uni", 6851318022 in Apple's catalog, and GNOME's show "kink (anything)", 6851318028. Apple's search doesn't return either one by its name. A lookup of the album, 6851317781, lists both.
+
+The app didn't change. The demo plays a song from its list that isn't its own in place of "Some Years". linux.yml gives each desktop's test a number, and `tools/demo_songs.py` adds that song to the list it fetches.
+
+**The pointer on KDE.** KWin starts with the pointer in the middle of the screen. On the branch `status-list`, whose window has one row more, it lay over the Status row, which was highlighted in the picture (run 53249671133). KDE's test moves it over the wallpaper now, as GNOME's does.
+
+Run 53251638429 (ad63e2b) made both pictures from the released version, and they're right. By then the owner had asked for the release of the list under Status, which is in these pictures too. So the site gets the songs in that release's pictures.

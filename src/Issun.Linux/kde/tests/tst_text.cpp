@@ -2,6 +2,7 @@
 // test_text.py where the two windows share a rule.
 #include "issuntext.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QTest>
@@ -148,6 +149,19 @@ private Q_SLOTS:
         const QString line = statusLine(snapshot({{u"track"_s, longTrack}}), QString());
         QVERIFY(line.size() < 96);
         QVERIFY(line.endsWith(u'…'));
+    }
+
+    // The same cases as the GNOME window's test_text.py.
+    void theStatusRowsWords()
+    {
+        const auto words = [](const QJsonArray &sources, bool silent) {
+            return sourceStatus({{u"lastCheckinAt"_s, 1}, {u"phoneSilent"_s, silent}, {u"sources"_s, sources}});
+        };
+        QCOMPARE(words({}, true), u"Waiting…"_s);
+        QCOMPARE(words({}, false), u"Connected"_s);
+        QCOMPARE(words({u"Ammy on iPhone"_s}, false), u"Connected"_s);
+        QCOMPARE(words({u"Ammy on iPhone"_s, u"Ammy on iPad"_s}, false), u"Connected to 2 devices"_s);
+        QCOMPARE(sourceStatus({}), u"Waiting…"_s);
     }
 
     void coverUrls()

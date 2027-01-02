@@ -52,9 +52,11 @@ rm -f /usr/share/dbus-1/system-services/org.freedesktop.Accounts.service
 dbus-daemon --system --fork || log "the system bus didn't start"
 # The PC's name, where GNOME's settings keep it, for the receiver to tell a source.
 # systemd-hostnamed ends once nobody has asked it for 30 seconds, and the system bus can't
-# start it again here, for the reason above.
+# start it again here, for the reason above. With this variable, which systemd has since 257,
+# it stays. Before that a loop started it again, and Issun once asked in between (CI run
+# 52868692496).
 echo 'PRETTY_HOSTNAME="Example’s PC"' >/etc/machine-info
-while sleep 0.1; do /usr/lib/systemd/systemd-hostnamed; done >"$out/hostnamed.log" 2>&1 &
+SYSTEMD_EXIT_ON_IDLE=0 /usr/lib/systemd/systemd-hostnamed >"$out/hostnamed.log" 2>&1 &
 # KWin renders without a GPU through /dev/udmabuf, which the desktop's user opens.
 if [ -e /dev/udmabuf ]; then chmod 666 /dev/udmabuf; else log "no /dev/udmabuf"; fi
 # GNOME Shell takes systemd's seats folder to mean that logind runs, which a container

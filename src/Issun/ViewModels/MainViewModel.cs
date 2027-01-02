@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Media;
 using Issun.Artwork;
 using Issun.Core;
 using Issun.Presentation;
+using Issun.Startup;
 using Issun.Threading;
 using Issun.Views;
 
@@ -35,7 +36,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
     private HostSnapshot _snapshot = new();
     private bool _disposed;
 
-    public MainViewModel(IIssunHost host, DispatcherQueue dispatcher)
+    public MainViewModel(IIssunHost host, DispatcherQueue dispatcher, UiState? uiState = null)
     {
         _host = host;
         _dispatcher = dispatcher;
@@ -45,7 +46,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         // section, and everything it shows now changes only when the host does.
         _refresh = new Coalescer(dispatcher, RefreshInterval, "window refresh", Refresh);
 
-        Pairing = new PairingViewModel(host, dispatcher, "ui");
+        Pairing = new PairingViewModel(host, dispatcher, uiState, "ui");
         LogCopied = new Flash(dispatcher);
 
         InitPairing();

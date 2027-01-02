@@ -40,8 +40,12 @@ class SourceRows:
     Windows' setup and main window share one control, which the owner asked for on
     Nov 12, 2026."""
 
-    def __init__(self, receiver, toast):
-        self.receiver = receiver
+    # The list under Status starts closed from this many sources on, as in Ammy.
+    MANY = 4
+
+    def __init__(self, app, toast):
+        self.app = app
+        self.receiver = receiver = app.receiver
         self.log = receiver.log
         self.toast = toast
         self._updating = False
@@ -53,6 +57,16 @@ class SourceRows:
         self.spinner = Adw.Spinner()
         self.status.add_suffix(self.spinner)
         self.rows.append(self.status)
+
+        # The same row once Issun knows what is connected. It opens into a list of that,
+        # as the row in Ammy does (the owner, Jan 1, 2027: "same approach in issun since
+        # i'll want to connect that to multiple").
+        self.sources = Adw.ExpanderRow(title="Status", use_markup=False, visible=False)
+        self.sources.add_css_class("property")
+        self.sources.connect("notify::expanded", self._sources_expanded)
+        self.names = []
+        self.name_rows = []
+        self.rows.append(self.sources)
 
         self.code_row = Adw.ExpanderRow(title="QR Code")
         self.code = QrCode()
@@ -97,9 +111,7 @@ class SourceRows:
         snapshot = self.receiver.snapshot
         settings = self.receiver.settings or {}
         self._updating = True
-        connected = text.source_connected(snapshot)
-        self.status.set_subtitle("Connected" if connected else "Waiting…")
-        self.spinner.set_visible(not connected)
+        self._update_status(snapshot)
         own = self.own_endpoint() or ""
         if not self._edited and self.endpoint.get_text() != own:
             self.endpoint.set_text(own)
@@ -109,6 +121,27 @@ class SourceRows:
         self.port.set_subtitle(str(settings.get("port", "")))
         self._updating = False
         self._update_code()
+
+    def _update_status(self, snapshot):
+        names = (snapshot or {}).get("sources") or []
+        for row in (self.status, self.sources):
+            row.set_subtitle(text.source_status(snapshot))
+        self.spinner.set_visible(not text.source_connected(snapshot))
+        self.status.set_visible(not names)
+        self.sources.set_visible(bool(names))
+        if names != self.names:
+            self.names = names
+            for row in self.name_rows:
+                self.sources.remove(row)
+            self.name_rows = [Adw.ActionRow(title=name, use_markup=False) for name in names]
+            for row in self.name_rows:
+                self.sources.add_row(row)
+        choice = self.app.prefs["sourcesExpanded"]
+        self.sources.set_expanded(len(names) < self.MANY if choice is None else choice)
+
+    def _sources_expanded(self, row, _):
+        if not self._updating:
+            self.app.keep_sources_expanded(row.get_expanded())
 
     def _update_code(self):
         key = (self.receiver.settings or {}).get("key")
@@ -257,7 +290,7 @@ class Window(Adw.ApplicationWindow):
         self.toasts.set_child(self.navigation)
         self.set_content(self.toasts)
 
-        self.source = SourceRows(receiver, self.toast)
+        self.source = SourceRows(app, self.toast)
         self.navigation.add(self._main_page())
         self.diagnostics = Diagnostics(self)
         self.navigation.connect("pushed", lambda nav: receiver.log(f"[ui] page: {nav.get_visible_page().get_title()}"))

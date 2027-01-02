@@ -14,6 +14,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMenu>
 #include <QQuickWindow>
@@ -54,6 +55,8 @@ QStringList Options::receiverArguments() const
         arguments << QStringLiteral("--demo-phase") << QString::number(*demoPhase);
     if (demoTailscale)
         arguments << QStringLiteral("--demo-tailscale") << QString::number(*demoTailscale);
+    if (demoSources)
+        arguments << QStringLiteral("--demo-sources") << QString::number(*demoSources);
     return arguments;
 }
 
@@ -113,6 +116,11 @@ QVariantList Controller::problems() const
 bool Controller::sourceConnected() const
 {
     return IssunText::sourceConnected(m_receiver->snapshot());
+}
+
+QString Controller::sourceStatus() const
+{
+    return IssunText::sourceStatus(m_receiver->snapshot());
 }
 
 QString Controller::ownEndpoint() const
@@ -203,6 +211,14 @@ void Controller::receiverChanged(const QString &kind)
         log(QStringLiteral("[setup] the first run, so setup opens"));
         Q_EMIT showRequested();
         Q_EMIT setupRequested(0);
+    }
+    QStringList sources;
+    const QJsonArray named = m_receiver->snapshot().value(u"sources").toArray();
+    for (const QJsonValue &source : named)
+        sources << source.toString();
+    if (sources != m_sources) {
+        m_sources = sources;
+        Q_EMIT sourcesChanged();
     }
     Q_EMIT changed();
 }
@@ -401,6 +417,18 @@ void Controller::setTrayIcon(bool on)
     Q_EMIT changed();
 }
 
+void Controller::keepSourcesExpanded(bool expanded)
+{
+    // The list itself follows sourcesExpanded, which is no choice of a person's.
+    if (expanded == sourcesExpanded())
+        return;
+    log(QStringLiteral("[ui] the list under Status %1").arg(expanded ? QStringLiteral("opened") : QStringLiteral("closed")));
+    m_sourcesExpanded = expanded;
+    if (!m_options.demo)
+        savePrefs();
+    Q_EMIT sourcesChanged();
+}
+
 void Controller::openLog(bool folder)
 {
     const QString path = m_receiver->hello().value(u"logFile").toString();
@@ -497,6 +525,8 @@ void Controller::loadPrefs()
     const QJsonObject values = document.object();
     m_startAtLogin = values.value(u"startAtLogin").toBool();
     m_trayIcon = values.value(u"trayIcon").toBool();
+    if (const QJsonValue expanded = values.value(u"sourcesExpanded"); expanded.isBool())
+        m_sourcesExpanded = expanded.toBool();
 }
 
 void Controller::savePrefs()
@@ -504,7 +534,9 @@ void Controller::savePrefs()
     const QString path = prefsPath();
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
-    const QJsonObject values{{QStringLiteral("startAtLogin"), m_startAtLogin}, {QStringLiteral("trayIcon"), m_trayIcon}};
+    const QJsonObject values{{QStringLiteral("startAtLogin"), m_startAtLogin},
+                             {QStringLiteral("trayIcon"), m_trayIcon},
+                             {QStringLiteral("sourcesExpanded"), m_sourcesExpanded ? QJsonValue(*m_sourcesExpanded) : QJsonValue()}};
     if (file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(values).toJson(QJsonDocument::Indented)) >= 0 && file.commit())
         log(QStringLiteral("[ui] saved the window's settings to %1: %2").arg(path, QString::fromUtf8(QJsonDocument(values).toJson(QJsonDocument::Compact))));
     else

@@ -14,10 +14,10 @@ final class IssunUITests: LabTestCase {
     private static let longAddress = "https://a-mac-with-quite-a-long-name-of-its-own.example-tailnet.ts.net/now-playing"
 
     /// Issun on its demo. -setupShown overrides the saved setting for this launch only.
-    private func launch(setupShown: Bool, tailscale: Int, phase: Int = IssunUITests.demoPhase) -> XCUIApplication {
+    private func launch(setupShown: Bool, tailscale: Int, phase: Int = IssunUITests.demoPhase, sources: Int = 1) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--demo", "--demo-phase", String(phase), "--demo-tailscale", String(tailscale),
-                               "-setupShown", setupShown ? "YES" : "NO"]
+                               "--demo-sources", String(sources), "-setupShown", setupShown ? "YES" : "NO"]
         app.launch()
         return app
     }
@@ -319,6 +319,50 @@ final class IssunUITests: LabTestCase {
         // The pane people saw last opens next time, so the next run starts on General.
         _ = choosePane(window, "General")
         window.typeKey("w", modifierFlags: .command)
+    }
+
+    /// The list under Status with one source, four and two, in the settings window and
+    /// in setup: its words, whether it starts open, and its triangle. Two come last,
+    /// because Issun keeps what the triangle's clicks choose. build.yml forgets it
+    /// between the dark run and the light one.
+    func testSources() {
+        for (count, words, startsOpen) in [(1, "Connected", true), (4, "Connected to 4 Devices", false), (2, "Connected to 2 Devices", true)] {
+            let app = launch(setupShown: true, tailscale: 3, sources: count)
+            defer { app.terminate() }
+            guard let opened = openMenu(app, "sources-\(count)-menu"),
+                  let window = openSettings(from: opened.menu, of: app), choosePane(window, "Source")
+            else { return }
+            // The triangle's element has the words beside it too.
+            let triangle = window.disclosureTriangles.firstMatch
+            guard triangle.waitForExistence(timeout: 10) else { return XCTFail("the list of \(count) has no triangle") }
+            XCTAssertEqual(triangle.label, words, "Status says something else")
+            XCTAssertEqual(window.staticTexts["Ammy on iPhone"].exists, startsOpen, "the list of \(count) starts \(startsOpen ? "closed" : "open")")
+            saveWindow(window, "sources-\(count)")
+            saveText(window.debugDescription, "sources-\(count)-tree")
+            if count == 2 {
+                // A click on the words does nothing, as everywhere on a Mac. The triangle
+                // starts where the names do.
+                let inset = window.staticTexts["Ammy on iPhone"].frame.minX - triangle.frame.minX + 4
+                let middle = triangle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: inset, dy: 0))
+                middle.click()
+                settle(window)
+                XCTAssertFalse(window.staticTexts["Ammy on iPhone"].exists, "the triangle left the list open")
+                saveWindow(window, "sources-2-closed")
+                middle.click()
+                settle(window)
+                XCTAssertTrue(window.staticTexts["Ammy on iPhone"].exists, "the triangle left the list closed")
+            }
+            window.typeKey("w", modifierFlags: .command)
+        }
+        let first = launch(setupShown: false, tailscale: 3, sources: 2)
+        defer { first.terminate() }
+        let setup = first.windows["Set Up Issun"]
+        guard appears(setup) else { return XCTFail("no setup window") }
+        setup.buttons["Continue"].click()
+        XCTAssertNotNil(frame(ofText: "Ammy on iPad", in: setup), "setup doesn't list the sources")
+        XCTAssertEqual(setup.disclosureTriangles.firstMatch.label, "Status, Connected to 2 Devices", "setup's triangle has another name")
+        settle(setup)
+        saveWindow(setup, "sources-2-setup")
     }
 
     /// The Source pane's heading, over the rows at the pane's leading edge, and its

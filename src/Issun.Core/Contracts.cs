@@ -68,8 +68,11 @@ public interface IPhoneDiagnostics
     /// </summary>
     string PhoneVersionAndCommit { get; }
 
-    /// <summary>What the source calls itself, from app_name; null until one sends it.</summary>
+    /// <summary>What the source calls itself, from the latest push's app_name; null when it has none.</summary>
     string? SourceName { get; }
+
+    /// <summary>The source and its device, such as "Ammy on iPhone", or as much of that as the latest push says; null when it says neither. People put their own names in a device's, so no log line has it.</summary>
+    string? SourceLabel { get; }
 
     /// <summary>The most recent diag snapshot; null before the first.</summary>
     JsonObject? Latest { get; }
@@ -381,6 +384,9 @@ public sealed record HostSnapshot
 
     /// <summary>What the source calls itself, such as "Ammy"; null when it sends no name.</summary>
     public string? SourceName { get; init; }
+
+    /// <summary>The sources checking in now, such as "Ammy on iPhone", for the list under Status. One that says nothing about itself isn't here.</summary>
+    public IReadOnlyList<string> Sources { get; init; } = [];
     public string DiagSummary { get; init; } = "";
 
     public DiscordStatus Discord { get; init; } = new(DiscordLinkState.Disconnected, null, null);

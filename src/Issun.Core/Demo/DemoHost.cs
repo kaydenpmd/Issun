@@ -90,10 +90,21 @@ public sealed class DemoHost : IIssunHost
     private DiscordLinkState _discordWas = DiscordLinkState.Disconnected;
     private string? _activityWas;
 
+    // Apple tells Ammy only "iPhone" or "iPad", so a third device is another app's.
+    private static readonly string[] DemoSources =
+    [
+        "Ammy on iPhone", "Ammy on iPad", "Demo Player on MacBook Pro",
+        "Demo Player on Work Laptop", "Demo Player on Steam Deck", "Demo Player on Living Room PC",
+    ];
+
+    private readonly string[] _sources;
+
     /// <param name="startPhase">Which step of the script to open on, from --demo-phase, for screenshotting one state.</param>
     /// <param name="tailscaleState">--demo-tailscale: 0 not installed, 1 not signed in, 2 Funnel and Run unattended off (the default), 3 both on.</param>
-    public DemoHost(IClock? clock = null, int startPhase = 0, int? tailscaleState = null)
+    /// <param name="sources">How many sources the list under Status has, from --demo-sources, 6 at most.</param>
+    public DemoHost(IClock? clock = null, int startPhase = 0, int? tailscaleState = null, int sources = 1)
     {
+        _sources = [.. DemoSources.Take(sources)];
         _clock = clock ?? SystemClock.Instance;
         _createdAt = _clock.Now;
         _startPhase = ((startPhase % Script.Length) + Script.Length) % Script.Length;
@@ -449,7 +460,8 @@ public sealed class DemoHost : IIssunHost
             LastCheckinAt = _lastCheckin,
             PhoneSilent = phase.Kind == Kind.PhoneQuiet,
             PhoneVersion = DemoVersion,
-            SourceName = "Demo Player",
+            SourceName = "Ammy",
+            Sources = phase.Kind is Kind.NoPushYet or Kind.PhoneQuiet ? [] : _sources,
             DiagSummary = phase.Kind == Kind.NoPushYet ? "" : Diag(_lastCheckin),
             Discord = discord,
             Server = new ServerStatus(true, _settings.Port, null),

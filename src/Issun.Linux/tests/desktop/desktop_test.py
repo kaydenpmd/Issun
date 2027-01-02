@@ -68,7 +68,7 @@ SETUP = "Set Up Issun"
 # Part of the window's name on the accessibility bus, in both windows.
 WINDOW = "issun"
 # The demo's explicit song from Apple's catalog (DemoHost.cs), pushed as Ammy pushes it.
-SONG = {"playing": True, "title": "Don't Chart", "artist": "Cardi B", "album": "Grand Theft Auto VI: The Album",
+SONG = {"app_name": "Ammy", "device_name": "Kitchen iPad", "playing": True, "title": "Don't Chart", "artist": "Cardi B", "album": "Grand Theft Auto VI: The Album",
         "duration": 164, "elapsed": 12, "store_id": "6812477308", "explicit": True,
         "activity_name": "Apple Music", "app_version": "desktop test"}
 # The receiver's words for a Discord it can't reach (PresenceWorker.cs): Discord gone, the
@@ -670,7 +670,11 @@ class Kde:
         returns KWin's outputs with their scale, which session.sh sets to 200%. The keyboard
         is KWin's own, from its protocol for made-up input, which container.sh makes a
         module of. KWin keeps the protocol from programs it doesn't know, unless its
-        permission checks are off, as they are here (session.sh)."""
+        permission checks are off, as they are here (session.sh).
+
+        It also moves the pointer, which starts in the middle of the screen, to the wallpaper
+        on the right. In CI run 53249671133 it lay over the Status row, which was highlighted
+        in the site's picture."""
         sys.path.append("/opt/wayland")
         from fake_input import OrgKdeKwinFakeInput
         from pywayland.client import Display
@@ -687,6 +691,8 @@ class Kde:
         registry.dispatcher["global"] = bind
         self.display.roundtrip()
         self.keyboard.authenticate("desktop_test.py", "types as a person would")
+        # In points, on a screen of 1440 by 900 with the windows in its middle.
+        self.keyboard.pointer_motion_absolute(1400, 450)
         self.display.roundtrip()
         try:
             (info,) = call("org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
@@ -750,12 +756,13 @@ class Kde:
         self.key(self.SPACE)
         press("Set Up Again…")
 
-    # The Settings card's rows in the page's order, and the Diagnostics row under that card.
+    # The last row of the relay's card and the Settings card's rows, in the page's order, with
+    # what comes after each card.
     # The KDE window is as tall as KDE Connect's, and its page scrolls. In the site's picture
     # of Dec 23, 2026, the window's bottom edge cut through a row's second line.
     LOGIN = "Start at login"
     TRAY = "Show icon in system tray"
-    LISTING_ROWS = ((LOGIN, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
+    LISTING_ROWS = (("Port", "list item"), ("Settings", "heading"), (LOGIN, "check box"), (TRAY, "check box"), ("Diagnostics", "button"))
 
     def fit_listing(self, results):
         """For the site's picture alone, makes the window as tall as the lowest row end that
@@ -776,7 +783,7 @@ class Kde:
             return
         # Where each row ends, in the window's coordinates, which start under its title bar.
         ends = {name: (rect[1] + rect[3] + following[1]) // 2
-                for (name, _), rect, following in zip(self.LISTING_ROWS, rects, rects[1:])}
+                for (name, role), rect, following in zip(self.LISTING_ROWS, rects, rects[1:]) if role != "heading"}
         say(f"listing window: {before[2]} by {before[3]} points, the rows end at {ends}")
         # KWin's frame has the title bar too, and its area for maximized windows ends above
         # the panel.
@@ -956,13 +963,13 @@ def finish_setup(results, opened, closed):
     results.need(wait_text(SETUP, 20, present=False), closed)
 
 
-def render(desktop, results, out, scheme, name, songs):
+def render(desktop, results, out, scheme, name, songs, *options):
     """The window's own picture, with nothing round it, which GTK draws on GNOME at 2 pixels
     a point and Qt Quick on KDE at 4. SONGS is the folder of the demo's songs. Returns its
     copy in OUT, or None when --screenshot failed."""
     path = APP_HOME / "pictures" / f"{name}-{scheme}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    app = App(out, name, "--screenshot", str(path), "--expanded", env=[f"ISSUN_DEMO_SONGS={songs}"])
+    app = App(out, name, "--screenshot", str(path), *options, env=[f"ISSUN_DEMO_SONGS={songs}"])
     code = app.wait(90)
     if code is None:
         app.kill()
@@ -1014,7 +1021,7 @@ def pictures(desktop, results, out, scheme):
         app.kill()
     save_log(out, "pictures")
 
-    path = render(desktop, results, out, scheme, "render", SONGS)
+    path = render(desktop, results, out, scheme, "render", SONGS, "--expanded")
     if path:
         check_picture(results, path, scheme, "--screenshot's main page", page=True)
         if desktop.name == "gnome":
@@ -1031,7 +1038,7 @@ def covers(desktop, results, out, scheme):
         (songs / "covers").mkdir(parents=True)
         draw_cover(songs / "covers" / "cover.jpg", size)
         (songs / "songs.json").write_text(json.dumps([{"title": f"A {shape} cover", "artist": "The desktop test", "cover": "cover.jpg"}]))
-        path = render(desktop, results, out, scheme, f"{shape}-cover", songs)
+        path = render(desktop, results, out, scheme, f"{shape}-cover", songs, "--expanded")
         place = places[shape] = path and cover_box(path)
         lines = place and hairline(path, place)
         results.check(lines == [1, 1, 1, 1], f"a {shape} cover's hairline is one pixel wide", f"{lines} at its left, top, right and bottom")
@@ -1048,6 +1055,30 @@ def covers(desktop, results, out, scheme):
         # 2 pixels, for the hairline and for whole pixels.
         results.check(place and max(abs(a - b) for a, b in zip(place, expected)) <= 2,
                       f"a {shape} cover shows whole, in the middle", f"{place}, and {expected} expected")
+
+
+def sources(desktop, results, out, scheme):
+    """The list under Status: pictures with one source, two and four, its words, and that
+    it starts open and closes with a press on its row."""
+    for count in (1, 2, 4):
+        path = render(desktop, results, out, scheme, f"sources-{count}", SONGS, "--demo-sources", str(count))
+        if path:
+            check_picture(results, path, scheme, f"the list with {count}", page=True)
+    clear_state()
+    app = App(out, "sources", "--demo", "--demo-sources", "2", env=[DEMO_SONGS])
+    try:
+        finish_setup(results, "the demo opens setup before the list", "and its setup closes")
+        results.check(wait_text("Connected to 2 devices", 10, on_screen=True), "Status counts its sources")
+        results.check(wait_text("Ammy on iPad", 10, on_screen=True), "the list of them starts open")
+        dump(out, "sources")
+        desktop.picture(out / f"{desktop.name}-sources-open-{scheme}.png")
+        desktop.open_row("Status")
+        results.check(wait_text("Ammy on iPad", 10, present=False, on_screen=True), "a press on Status closes it")
+        desktop.picture(out / f"{desktop.name}-sources-closed-{scheme}.png")
+        desktop.open_row("Status")
+        results.check(wait_text("Ammy on iPad", 10, on_screen=True), "another press opens it")
+    finally:
+        app.kill()
 
 
 def behavior(desktop, results, out, scheme):
@@ -1079,6 +1110,7 @@ def behavior(desktop, results, out, scheme):
         # container.sh gives the PC this name.
         results.check(name == "Example’s PC", "the source hears the PC's name from its settings", repr(name))
         results.check(wait_text("Chart", 20), "the window shows the song")
+        results.check(wait_text("Ammy on Kitchen iPad", 10), "and which app and device it's from")
         results.check(bool(atspi.named(window_app(), SONG["album"])) == desktop.album, "and its album, if the desktop's own player shows one")
         sent = wait_until(lambda: [a for a in discord.activities if "Chart" in json.dumps(a)], 20)
         results.check(bool(sent), "Discord gets the song")
@@ -1156,7 +1188,7 @@ def main():
     # first, so no dialog asks, as for someone who said yes before.
     done = subprocess.run(["flatpak", "permission-set", "background", "background", APP, "yes"], capture_output=True, text=True)
     say(f"background permission: exit code {done.returncode} {done.stderr.strip()}")
-    for part in (pictures, covers, behavior, listing):
+    for part in (pictures, covers, sources, behavior, listing):
         try:
             part(desktop, results, out, scheme)
         except Stop as stop:

@@ -13,6 +13,7 @@ using Issun.Core.Receiver;
 //   issun-receiver --demo           the demo host: made-up data, receives nothing, sends nothing to Discord
 //     [--demo-phase N]              start the demo's script at step N
 //     [--demo-tailscale N]          0 not installed, 1 not signed in, 2 Funnel off, 3 Funnel on
+//     [--demo-sources N]            how many sources are connected, 1 unless given, 6 at most
 //   issun-receiver --probe-sandbox  prints what this sandbox reaches of Discord and tailscaled, and stops
 //
 // The demo keeps its log and lock in its own temp folder, as the Windows demo
@@ -72,7 +73,8 @@ if (instance is null)
 try
 {
     await using IIssunHost host = demo
-        ? new DemoHost(startPhase: Number("--demo-phase") ?? 0, tailscaleState: Number("--demo-tailscale"))
+        ? new DemoHost(startPhase: Number("--demo-phase") ?? 0, tailscaleState: Number("--demo-tailscale"),
+            sources: Number("--demo-sources") ?? 1)
         : new IssunHost();
     using var input = new StreamReader(Console.OpenStandardInput());
     using var output = Console.OpenStandardOutput();

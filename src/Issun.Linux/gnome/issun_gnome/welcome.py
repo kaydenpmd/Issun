@@ -57,7 +57,7 @@ class Setup(Adw.Dialog):
             "_Next")]
 
         # 2. The relay.
-        self.source = SourceRows(self.receiver, self.toast)
+        self.source = SourceRows(self.app, self.toast)
         self.pages.append(self._page(
             "relay",
             "Connect Your Relay",

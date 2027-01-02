@@ -45,7 +45,7 @@ public sealed class CheckinProcessor : ICheckinProcessor
             // push. A push without a version keeps the last build's pair.
             if (_diag.RecordVersion(push.Raw["app_version"]))
                 _diag.RecordCommit(push.Raw["app_commit"]);
-            _diag.RecordName(push.Raw["app_name"]);
+            _diag.RecordSource(push.Raw["app_name"], push.Raw["device_name"]);
             // The raw node rather than push.Diag, because record_phone_diag took whatever
             // json.loads produced, and the log's rendering of it depends on that.
             var diag = _diag.RecordDiag(push.Raw["diag"], now);

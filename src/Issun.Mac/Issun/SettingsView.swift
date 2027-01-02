@@ -275,20 +275,7 @@ struct SourceRows: View {
 
         // First since Dec 16, 2026, as on Windows (the owner: "move the "source"
         // card to the top of the section, and rename said card to "status."").
-        LabeledContent(label("Status")) {
-            // Until a source checks in, Windows shows a progress ring and the
-            // owner's "Waiting...", then "Connected" (Nov 12, 2026), with no
-            // mark since Dec 17, 2026 (the owner: "remove the checkmark from
-            // the "status" card").
-            if let s = receiver.snapshot, s.lastCheckinAt > 0, !s.phoneSilent {
-                Text("Connected")
-            } else {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("Waiting…")
-                }
-            }
-        }
+        StatusRow(receiver: receiver, grouped: grouped)
         // The label lines up with the first line of text beside it, so the
         // button comes first and the code goes on its own row under it.
         LabeledContent(label("QR code")) {
